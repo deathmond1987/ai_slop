@@ -624,7 +624,7 @@ Client component game card/modal renderer.
 
 ### `lib/cache-store.ts`
 - SQLite KV-кэш `cache_entries` с JSON-значениями и TTL.
-- Экспортирует `cacheGet<T>`, `cacheSet`, `cacheGetMany(keys)`, `cacheSetMany(entries)`, `deleteCacheByPrefix`, `deleteCacheByExactOrPrefix`, `listCacheEntriesByExactOrPrefix`.
+- Экспортирует `cacheGet<T>`, `cacheSet`, `cacheGetMany(keys)`, `cacheSetMany(entries)`, `deleteCacheByExactOrPrefix`, `listCacheEntriesByExactOrPrefix`.
 - `cacheGetMany`/`cacheSetMany` — пакетные варианты: чтение идёт запросами по 400 ключей, запись одной транзакцией. Используются при массовой проверке библиотеки через GetItems.
 - Периодически удаляет протухшие записи; повреждённый JSON удаляется; невалидный TTL или не-сериализуемое значение молча не записывается.
 
@@ -746,12 +746,12 @@ Client component game card/modal renderer.
 - `realReleaseDateFor` отдаёт настоящую дату релиза только когда игра уже вышла из раннего доступа (`earlyAccess === false`), беря `fullReleaseTs`, иначе `releaseTs`. Пока игра в раннем доступе, дата пользователя остаётся в силе.
 
 ### `lib/manual-release-dates.ts`
-- Серверное хранилище ручных дат: `listManualReleaseDates`, `setManualReleaseDate`, `removeManualReleaseDate`, `removeManualReleaseDates` (пакетно внутри транзакции), `reconcileManualReleaseDates`.
+- Серверное хранилище ручных дат: `listManualReleaseDates`, `setManualReleaseDate`, `removeManualReleaseDate`, `reconcileManualReleaseDates`.
 - `reconcileManualReleaseDates` перед сборкой календаря сверяет ручные даты со Steam и, если игра уже вышла, заменяет дату настоящей и сохраняет её в базу.
 
 ### `lib/pagination.ts`
 - Небольшая сборка query-строки из произвольных параметров.
-- Экспортирует `GRID_DAY_CAP = 1` и `buildQuery(params)`.
+- Экспортирует `buildQuery(params)`.
 - Пропускает `undefined`, `null` и пустые строки; для массивов добавляет несколько значений одного ключа, для остальных перезаписывает значение.
 
 ### `lib/process-singleton.ts`
@@ -766,7 +766,7 @@ Client component game card/modal renderer.
 
 ### `lib/rawg.ts`
 - Серверный поиск игр в RAWG API с кэшем и дедупликацией.
-- Экспортирует `searchRawg(name, key, cachedKeyHash?)`, `rawgGameUrl(slug)`.
+- Экспортирует `searchRawg(name, key, cachedKeyHash?)`.
 - Ошибки и HTTP-неуспехи возвращают `null` и кэшируются как негативный ответ на 15 минут; дата берётся только если совпадает формат `YYYY-MM-DD`.
 
 ### `lib/release-dates.ts`
@@ -811,7 +811,7 @@ Client component game card/modal renderer.
 - `reserveSteamStoreRequest(url, maxWaitMs?)` сразу резервирует конкретное время старта в очереди и ждёт его, поэтому параллельные вызовы не просыпаются вместе и не пересчитывают ожидание наперегонки. Окно — скользящее, есть минимальный интервал между запросами.
 - Возвращает `{ allowed, waitedMs, blockedMs }`; отказ возможен, если ожидание превышает лимит или хост на паузе после `403`/`429`.
 - `registerSteamStoreFailure(url, status, retryAfter)` ставит хост на паузу (`Retry-After` учитывается, но не превышает максимум кулдауна).
-- `resetSteamStoreRateLimitState()` и `steamStoreRateLimitStats()` — для тестов и диагностики.
+- `resetSteamStoreRateLimitState()` — для тестов.
 
 ### `lib/store-cc.ts`
 - Нормализация регионального Steam store code.

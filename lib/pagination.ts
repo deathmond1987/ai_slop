@@ -1,5 +1,3 @@
-export const GRID_DAY_CAP = 1;
-
 export function buildQuery(params: Record<string, unknown>): string {
   const usp = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {

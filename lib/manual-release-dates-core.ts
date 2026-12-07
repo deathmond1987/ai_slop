@@ -35,13 +35,7 @@ DELETE FROM manual_release_dates
 WHERE steam_id = ? AND appid = ?
 `;
 
-/** Bulk delete: placeholders are filled with one "?" per appid. */
-export function manualReleaseDatesDeleteManySql(count: number): string {
-  return `DELETE FROM manual_release_dates WHERE steam_id = ? AND appid IN (${Array.from(
-    { length: Math.max(1, count) },
-    () => "?"
-  ).join(",")})`;
-}
+
 
 /**
  * A manual date is replaced once Steam reports the game actually released

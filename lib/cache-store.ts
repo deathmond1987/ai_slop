@@ -18,7 +18,6 @@ const UPSERT_SQL = `INSERT INTO cache_entries (key, value, expires_at, updated_a
    updated_at = excluded.updated_at`;
 const DELETE_SQL = "DELETE FROM cache_entries WHERE key = ?";
 const PRUNE_SQL = "DELETE FROM cache_entries WHERE expires_at <= ?";
-const DELETE_BY_PREFIX_SQL = "DELETE FROM cache_entries WHERE key LIKE ? ESCAPE '\\'";
 const DELETE_BY_EXACT_OR_PREFIX_SQL =
   "DELETE FROM cache_entries WHERE key = ? OR key LIKE ? ESCAPE '\\'";
 const LIST_BY_EXACT_OR_PREFIX_SQL =
@@ -75,26 +74,7 @@ function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
-export async function deleteCacheByPrefix(prefix: string): Promise<boolean> {
-  if (!prefix) return false;
 
-  pruneExpired();
-
-  const likePattern = `${escapeLikePattern(prefix)}%`;
-  const statement = await prepare(DELETE_BY_PREFIX_SQL);
-  if (!statement) return false;
-
-  try {
-    statement.run(likePattern);
-    return true;
-  } catch (error) {
-    logDebug("cacheStore.deleteByPrefix.failed", {
-      prefix,
-      error: String(error),
-    });
-    return false;
-  }
-}
 
 export async function deleteCacheByExactOrPrefix(prefix: string): Promise<boolean> {
   if (!prefix) return false;

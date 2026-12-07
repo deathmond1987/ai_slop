@@ -29,17 +29,12 @@ test("cacheGetMany and cacheSetMany round-trip values and skip expired entries",
   assert.equal((await cacheGetMany(["bulk:expired"])).has("bulk:expired"), false);
 });
 
-test("bulk delete SQL builders keep one placeholder per appid", async () => {
+test("bulk delete SQL builder keeps one placeholder per appid", async () => {
   const { earlyAccessBlacklistDeleteManySql } = await import("../lib/early-access-core.ts");
-  const { manualReleaseDatesDeleteManySql } = await import("../lib/manual-release-dates-core.ts");
 
   assert.equal(
     earlyAccessBlacklistDeleteManySql(3),
     "DELETE FROM early_access_blacklist WHERE steam_id = ? AND appid IN (?,?,?)"
-  );
-  assert.equal(
-    manualReleaseDatesDeleteManySql(2),
-    "DELETE FROM manual_release_dates WHERE steam_id = ? AND appid IN (?,?)"
   );
   assert.match(earlyAccessBlacklistDeleteManySql(0), /IN \(\?\)/);
 });

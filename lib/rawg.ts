@@ -98,7 +98,3 @@ export async function searchRawg(
     cacheSet,
   });
 }
-
-export function rawgGameUrl(slug: string) {
-  return `https://rawg.io/games/${slug}`;
-}

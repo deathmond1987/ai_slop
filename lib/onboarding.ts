@@ -118,9 +118,7 @@ export async function clearPendingOnboardingSettings(): Promise<void> {
   });
 }
 
-export function hasPendingOnboardingSettings(data: PendingOnboardingSettings): boolean {
-  return hasPendingSettings(data);
-}
+
 
 export async function savePendingOnboardingSettings(
   settings: PendingOnboardingSettings

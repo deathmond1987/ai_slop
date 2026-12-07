@@ -596,5 +596,3 @@ export function extractSteamIdFromOpenId(claimedId: string): string | null {
   const m = claimedId.match(/\/id\/(\d{17})\/?$/) || claimedId.match(/(\d{17})\/?$/);
   return m ? m[1] : null;
 }
-
-export { STORE as STEAM_STORE_BASE, API as STEAM_API_BASE };

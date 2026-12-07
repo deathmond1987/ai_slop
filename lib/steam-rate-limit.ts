@@ -22,12 +22,6 @@ interface StoreRateLimitState {
 }
 
 const storeRateLimitStates = processSingleton("steamStoreRateLimit.states", () => new Map<string, StoreRateLimitState>());
-const storeRateLimitStats = processSingleton("steamStoreRateLimit.stats", () => ({
-  reservations: 0,
-  waits: 0,
-  blocked: 0,
-  failures: 0,
-}));
 
 function sleep(ms: number): Promise<void> {
   return new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -71,23 +65,6 @@ function parseRetryAfterMs(value: string | null | undefined): number | undefined
 
 export function resetSteamStoreRateLimitState(): void {
   storeRateLimitStates.clear();
-  storeRateLimitStats.reservations = 0;
-  storeRateLimitStats.waits = 0;
-  storeRateLimitStats.blocked = 0;
-  storeRateLimitStats.failures = 0;
-}
-
-export function steamStoreRateLimitStats(): {
-  reservations: number;
-  waits: number;
-  blocked: number;
-  failures: number;
-  buckets: number;
-} {
-  return {
-    ...storeRateLimitStats,
-    buckets: storeRateLimitStates.size,
-  };
 }
 
 export async function reserveSteamStoreRequest(
@@ -110,7 +87,6 @@ export async function reserveSteamStoreRequest(
   pruneStoreRateLimitRequests(state, now, windowMs);
 
   if (state.blockedUntilMs > now) {
-    storeRateLimitStats.blocked += 1;
     return { allowed: false, waitedMs: 0, blockedMs: state.blockedUntilMs - now };
   }
 
@@ -124,19 +100,15 @@ export async function reserveSteamStoreRequest(
 
   const waitMs = startAtMs - now;
   if (waitMs > maxAllowedWaitMs) {
-    storeRateLimitStats.blocked += 1;
     return { allowed: false, waitedMs: 0, blockedMs: waitMs };
   }
 
   state.requests.push(startAtMs);
   state.nextAllowedAtMs = startAtMs + intervalMs;
-  storeRateLimitStats.reservations += 1;
-  storeRateLimitStats.waits += waitMs;
 
   if (waitMs > 0) await sleep(waitMs);
 
   if (state.blockedUntilMs > Date.now()) {
-    storeRateLimitStats.blocked += 1;
     return { allowed: false, waitedMs: waitMs, blockedMs: state.blockedUntilMs - Date.now() };
   }
 
@@ -163,6 +135,5 @@ export function registerSteamStoreFailure(
   );
 
   state.blockedUntilMs = Math.max(state.blockedUntilMs, now + waitMs);
-  storeRateLimitStats.failures += 1;
   return waitMs;
 }

@@ -43,9 +43,7 @@ export function runWithRequestId<T>(requestId: string, fn: () => T): T {
   return storage.run(requestId, fn);
 }
 
-export function runWithRequest<T>(request: { headers: Headers }, fn: () => T): T {
-  return runWithRequestId(requestIdFromRequest(request), fn);
-}
+
 
 export function withRequestIdHeader(
   headers?: HeadersInit | null,

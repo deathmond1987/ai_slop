@@ -3,14 +3,13 @@ import { logDebug, sanitizeDebugError } from "./debug";
 import { getEarlyAccessStatusBatch } from "./early-access-getitems";
 import {
   MANUAL_RELEASE_DATES_DELETE_ONE_SQL,
-  manualReleaseDatesDeleteManySql,
   MANUAL_RELEASE_DATES_LIST_SQL,
   MANUAL_RELEASE_DATES_UPSERT_SQL,
   isValidReleaseDate,
   realReleaseDateFor,
   type ManualReleaseDateEntry,
 } from "./manual-release-dates-core.ts";
-import { prepare, runStatement, withTransaction } from "./sqlite";
+import { prepare, runStatement } from "./sqlite";
 
 export async function listManualReleaseDates(steamId: string): Promise<ManualReleaseDateEntry[]> {
   const statement = await prepare(MANUAL_RELEASE_DATES_LIST_SQL);
@@ -70,27 +69,7 @@ export async function removeManualReleaseDate(steamId: string, appid: number): P
   return runStatement(MANUAL_RELEASE_DATES_DELETE_ONE_SQL, steamId, appid);
 }
 
-export async function removeManualReleaseDates(
-  steamId: string,
-  appids: readonly number[]
-): Promise<number> {
-  const valid = [
-    ...new Set(appids.filter((appid) => Number.isSafeInteger(appid) && appid > 0)),
-  ];
-  if (valid.length === 0) return 0;
 
-  const ok = await withTransaction((db) => {
-    let removed = 0;
-    for (let i = 0; i < valid.length; i += 400) {
-      const chunk = valid.slice(i, i + 400);
-      const statement = db.prepare(manualReleaseDatesDeleteManySql(chunk.length));
-      const result = statement.run(steamId, ...chunk) as { changes?: number | bigint };
-      removed += Number(result.changes) || 0;
-    }
-    return removed;
-  });
-  return ok ?? 0;
-}
 
 /**
  * Manual dates reconciled with Steam: once a game really released, its real
