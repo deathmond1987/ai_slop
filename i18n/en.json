@@ -66,11 +66,7 @@
   "settings.storeCc.save": "Save region",
   "settings.storeCc.placeholder": "DE",
   "settings.storeCc.remove": "Remove region",
-  "settings.experimentalEarlyAccess.label": "Fallback Early Access search",
-  "settings.experimentalEarlyAccess.help": "Early Access is checked via Steam GetItems. If Steam fails, this option enables the legacy method: catalog search plus per-game genre validation (slow).",
-  "settings.experimentalEarlyAccess.enabled": "Enabled",
-  "settings.experimentalEarlyAccess.disabled": "Disabled",
-  "settings.experimentalEarlyAccess.save": "Save",
+
   "calendar.title": "Release calendar",
   "calendar.today": "Today",
   "calendar.prev": "←",

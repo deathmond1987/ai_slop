@@ -196,13 +196,12 @@ Dynamic wishlist total API:
 
 ### `app/api/early-access/route.ts`
 Dynamic Early Access API:
-- читает query-параметры `refresh`, `full`, `pages`, `wait` и legacy `k=...|refresh=1`;
-- если передан `appids`, вызывает `lookupEarlyAccessAppIds(...)` и возвращает matched Early Access appids после appdetails genre validation; при enabled `experimentalEarlyAccess` matched candidates проверяются без partial budget, а при disabled experimental Early Access применяются ограничения `EARLY_ACCESS_LOOKUP_VALIDATE_MAX`;
-- иначе по умолчанию вызывает non-blocking `getEarlyAccessSessionSnapshot(...)` (стартует фоновый расчёт и сразу возвращает текущий progress/`in_progress`);
+- читает query-параметры `refresh`, `wait` и legacy `k=...|refresh=1`;
+- по умолчанию вызывает non-blocking `getEarlyAccessSessionSnapshot(...)` (стартует фоновый расчёт и сразу возвращает `in_progress`);
 - при `wait=1` вызывает blocking `getEarlyAccessSessionResult(...)` и ждёт финальный `EarlyAccessSessionResult`;
 - перед ответом убирает заблокированные игры пользователя через `applyEarlyAccessBlacklist`.
 
-Основной путь сборки — `GetItems` (`lib/early-access-getitems.ts`): список купленных игр проверяется пачками по 200, флаг `release.is_early_access` сразу даёт готовый список за несколько секунд. Каталог по тегу 493, проверка жанров и таблица отрицательных результатов остались запасным путём и включаются опцией в настройках (или `EARLY_ACCESS_GETITEMS=0`), если `GetItems` не ответил.
+Сборка идёт через `GetItems` (`lib/early-access-getitems.ts`): список купленных игр проверяется пачками по 200, флаг `release.is_early_access` сразу даёт готовый список за несколько секунд; статусы кэшируются по appid на сутки, а session result — на 10 минут.
 
 ### `app/api/early-access/blacklist/route.ts`
 Персональный блеклист Early Access-игр (GET/POST/DELETE).
@@ -210,7 +209,7 @@ Dynamic Early Access API:
 - `GET` возвращает `{ ok, entries: [{ appid, name, headerImage, createdAt }] }`.
 - `POST` принимает `{ appid, name?, headerImage? }`; пишет в `early_access_blacklist` (upsert, привязано к `steam_id`).
 - `DELETE` принимает `{ appids: number[] }` и удаляет их одним запросом `IN (...)` внутри транзакции.
-- `GET /api/early-access` (и `wait=1`) дополнительно фильтрует заблокированные игры через `applyEarlyAccessBlacklist`; кэш и прогресс при этом не меняются, поэтому разблокировка действует сразу.
+- `GET /api/early-access` (и `wait=1`) дополнительно фильтрует заблокированные игры через `applyEarlyAccessBlacklist`; кэш при этом не меняется, поэтому разблокировка действует сразу.
 
 ### `app/api/release-date/route.ts`
 Ручные даты релиза (GET/POST/DELETE), привязаны к пользователю.
@@ -360,7 +359,6 @@ Settings page `/settings`.
 - Steam API key и RAWG key inputs всегда пустые (`defaultValue=""`) и type password.
 - Store country code input limited to 2 letters и показывает formatted value через `formatSteamStoreCc`.
 - Для каждого saved значения показывает отдельный remove form с submit button `name="remove"`, `value="steam"|"rawg"|"store"` для удаления из сохранённых settings.
-- Содержит форму опции «Запасной поиск Early Access» (fallback на старый способ проверки через поиск по каталогу и жанры), если Steam `GetItems` не отвечает.
 - Подвал страницы: слева кнопка «Заблокированные игры» (`EarlyAccessBlacklistButton`), справа «Статистика» (`AccountStatsButton`).
 
 ### `app/theme/route.ts`
@@ -670,28 +668,22 @@ Client component game card/modal renderer.
 - `calendarSideQueryValue(side)` возвращает canonical URL value `tbd` или `early-access` для query, hidden form fields и side panel links.
 
 ### `lib/early-access-core.ts`
-- Чистые константы, SQL, query helpers и парсеры Steam Early Access index без `server-only`.
-- Экспортирует `EARLY_ACCESS_TAG_ID = 493`, search URL/base, cache prefix/TTL, page/sort/delay/timeout env helpers, `EARLY_ACCESS_TABLE_SQL`, `EARLY_ACCESS_UPSERT_SQL`, `EARLY_ACCESS_LIST_SQL`, `EARLY_ACCESS_META_SQL`.
-- Типы: `EarlyAccessSearchPage`, `EarlyAccessCatalogStatus`, `EarlyAccessGame`, `EarlyAccessAppDetailsInput`, `EarlyAccessSessionResult`, `EarlyAccessLookupResult`.
+- Чистые константы, SQL и helpers без `server-only`.
+- Экспортирует env helpers `earlyAccessStoreCc` (default `us`, env `EARLY_ACCESS_STORE_CC`) и `earlyAccessTimeoutMs` (default 15s, cap 60s, env `EARLY_ACCESS_TIMEOUT_MS`), кэш-префикс `EARLY_ACCESS_OWNED_CACHE_PREFIX = "earlyaccess:owned:details:v4:"` и negative TTL `EARLY_ACCESS_NEGATIVE_TTL_MS`.
+- Типы: `EarlyAccessGame`, `EarlyAccessSessionResult`, `EarlyAccessBlacklistEntry`.
 - `EarlyAccessGame` хранит минимум `appid`, `name`, `steamUrl`, `playtimeForever`, а также опциональные enriched-поля `headerImage`, `steamType`, `isFree`, `releaseDate`, `releaseYear` и `price`.
-- Функции: `applyEarlyAccessAppDetails`, `parseAppIdList`, `earlyAccessStoreCc`, `earlyAccessCatalogCacheKey`, `earlyAccessPageSize`, `earlyAccessMaxPages`, `earlyAccessLookupValidateMax`, `earlyAccessFullMaxPages`, `earlyAccessSearchDelayMs`, `earlyAccessTimeoutMs`, `earlyAccessSearchSort`, `earlyAccessSearchUrl`, `parseEarlyAccessSearchPage`, `shouldFetchNextEarlyAccessPage`, `createEarlyAccessCatalogStatus`, `hasEarlyAccessGenre`, `isEarlyAccessConfirmedAppDetails`, `isEarlyAccessConfirmedGame`, `normalizeEarlyAccessGame`, `earlyAccessGameToUpcoming`.
-- Таблица `early_access_appids` хранит appid + store_cc + checked_at с индексами по store_cc и checked_at.
-- Здесь же объявлены таблицы блеклиста (`early_access_blacklist`), отрицательных результатов старого пути (`early_access_negative_appids`) и хелперы `applyEarlyAccessBlacklist`, `excludeRecentlyNegativeAppids`, `earlyAccessBlacklistDeleteManySql`.
-- `EarlyAccessSessionResult` содержит `games`, `indexedCount`, `checkedAt`, `totalKnown`, `partial`, `warnings`; поля прогресса проверки нет.
+- `EarlyAccessSessionResult` содержит `games`, `indexedCount`, `checkedAt`, `partial`, `warnings` и `reason` (`signed_out`/`no_api_key`/`steam_api`/`in_progress`/`error`); поля прогресса проверки нет.
+- Функции: `normalizeEarlyAccessGame`, `earlyAccessGameToUpcoming`, `applyEarlyAccessBlacklist`, `earlyAccessBlacklistDeleteManySql`.
+- Здесь же объявлена таблица блеклиста (`early_access_blacklist`, PK `steam_id, appid`) с upsert/list/delete-one SQL.
 
 ### `lib/early-access.ts`
-- Server-side слой сборки Early Access каталога и intersection с owned Steam games.
-- `startEarlyAccessSessionBuild` сначала пробует `buildEarlyAccessGetItemsResult` (весь список купленных игр через GetItems, без каталога). При его падении: если включён «Запасной поиск Early Access» — уходит в `buildEarlyAccessSessionResult`, иначе возвращает ошибку. `EARLY_ACCESS_GETITEMS=0` принудительно выбирает старый путь.
-- Экспортирует `EarlyAccessFetchOptions`, `EarlyAccessLookupOptions`, `ensureEarlyAccessCatalog`, `getEarlyAccessSessionResult`, `getEarlyAccessSessionSnapshot`, `lookupEarlyAccessAppIds`.
-- `ensureEarlyAccessCatalog` нормализует `storeCc`, читает DB meta, использует SQLite KV cache и `pendingCatalogStatuses` для dedup, fetchит Steam search pages tag `493` и сохраняет appids в `early_access_appids`.
-- Catalog TTL: normal full/partial index — 24h, partial index — 6h, negative/empty fetch — 1min; fetch failure сохраняет fallback DB status и warning `early_access_fetch_failed`.
-- `getEarlyAccessSessionSnapshot` стартует фоновый session build и сразу возвращает cached/progress/`in_progress` snapshot без ожидания финала; progress публикуется по мере нахождения confirmed games.
-- `getEarlyAccessSessionResult` требует signed-in session и Steam API key, ждёт финальный результат, кэширует session result по `earlyaccess:owned:details:v4:getitems2:<steamId>:<apiKeyHash>:<storeCc>:<experimentalFlag>` на 10min (сегмент `getitems2` отделяет результат нового пути от старого), затем фильтрует owned games через Early Access appid index и подтверждает membership по `steamGenres` / `Early Access` genre label.
-- После intersection Early Access games обогащаются через `getAppDetails` для всех initial known owned appids с low priority и текущим `storeCc`; при enabled `experimentalEarlyAccess` дополнительно проверяются все missing owned candidates chunks через unbounded appdetails validation с progressive publish; результат сохраняет `name`, `header_image`, `type`, `is_free`, `price_overview`, `steamGenres` и нормализованную release date/year через `applyEarlyAccessAppDetails`.
-- Если appdetails enrichment падает, session result остаётся с fallback `Steam App <appid>` names и warning `early_access_details_failed`.
-- Если enrichированная игра имеет confirmed `steamGenres` без `Early Access`, она удаляется из session result с warning `early_access_nonconfirmed_filtered`; игры без genre metadata остаются unknown/retained.
-- `lookupEarlyAccessAppIds` принимает список/строку appids, парсит positive integers, при необходимости гарантирует catalog, возвращает subset appids из `early_access_appids` и фильтрует confirmed non-EA appids через appdetails genres; при enabled `experimentalEarlyAccess` matched candidates проверяются без partial budget, а при disabled experimental Early Access применяются ограничения `earlyAccessLookupValidateMax()` (default 100, env cap 200).
-- Если disabled lookup validation пропущена из-за слишком большого matched list, возвращается `early_access_lookup_validation_skipped` warning; при enabled `experimentalEarlyAccess` validation выполняется без skip/partial warning; при фильтрации — `early_access_nonconfirmed_filtered`.
+- Server-side слой сборки Early Access через Steam `GetItems` поверх owned Steam games.
+- Экспортирует `EarlyAccessFetchOptions { refresh }`, `getEarlyAccessSessionSnapshot`, `getEarlyAccessSessionResult`.
+- `buildEarlyAccessGetItemsResult` берёт owned games (`getOwnedGames`), проверяет их через `getEarlyAccessStatusBatch`, оставляет игры с подтверждённым `earlyAccess: true` и обогащает их через `applyGetItemsToGame`; при `steam_api`-ошибке owned games возвращает `reason: "steam_api"`.
+- `startEarlyAccessSessionBuild` дедупирует фоновые сборки через `pendingSessionResults`, кэширует успех по session key на 10 минут, а при ошибке пишет negative-результат `reason: "error"` с warning `early_access_session_failed` на `EARLY_ACCESS_NEGATIVE_TTL_MS`.
+- `getEarlyAccessSessionSnapshot` стартует фоновый build и сразу возвращает cached/`in_progress` snapshot; `getEarlyAccessSessionResult` ждёт финальный результат.
+- Оба требуют signed-in session и Steam API key; иначе возвращают `signed_out`/`no_api_key`.
+- Session result кэшируется по `earlyaccess:owned:details:v4:getitems2:<steamId>:<apiKeyHash>:<storeCc>` (сегмент `getitems2` исторически отделяет результат GetItems-пути); games сортируются по убыванию playtime, затем по имени.
 
 ### `lib/early-access-blacklist.ts`
 - Персональный блеклист Early Access-игр в SQLite (`early_access_blacklist`, PK `steam_id, appid`, `ON DELETE CASCADE`).
@@ -701,7 +693,7 @@ Client component game card/modal renderer.
 
 ### `lib/early-access-getitems-core.ts`
 - Чистый слой Steam `IStoreBrowseService/GetItems` без `server-only`: построение запроса, разбор ответа, нарезка батчей.
-- Экспортирует `STEAM_GET_ITEMS_URL`, `STEAM_GET_ITEMS_BATCH_MAX = 200`, `STEAM_GET_ITEMS_NOT_IN_STORE = 15`, `chunkAppids`, `buildGetItemsUrl`, `parseGetItemsEarlyAccess`, `applyGetItemsToGame`, `earlyAccessGetItemsEnabled`.
+- Экспортирует `STEAM_GET_ITEMS_URL`, `STEAM_GET_ITEMS_BATCH_MAX = 200`, `STEAM_GET_ITEMS_NOT_IN_STORE = 15`, `chunkAppids`, `buildGetItemsUrl`, `parseGetItemsEarlyAccess`, `applyGetItemsToGame`.
 - Батч ограничен 200 appid: 500 Steam отвергает с `400`, а 250 семизначных appid уже упираются в длину URL (`414 URI Too Long`), потому что `input_json` передаётся в query string.
 - `parseGetItemsEarlyAccess` отдаёт `earlyAccess`, `name`, `headerImage`, `itemType`, `releaseTs` (первый выход, включая старт раннего доступа) и `fullReleaseTs` (выход из раннего доступа).
 - Снятые с продажи и скрытые в регионе игры приходят с `success: 15` и `appid: 0`; они считаются «проверенными, не Early Access», а appid восстанавливается по позиции в ответе.
@@ -709,7 +701,7 @@ Client component game card/modal renderer.
 ### `lib/early-access-getitems.ts`
 - Серверная загрузка статусов через GetItems: `getEarlyAccessStatusBatch(appids, storeCc)`.
 - Кэш по appid: сутки для уверенного ответа, 10 минут для неизвестного (`earlyAccess: null`); чтение и запись пакетные (`cacheGetMany`/`cacheSetMany`).
-- Бросает исключение только если не удалось получить ничего вообще — тогда вызывающий код переходит на старый механизм.
+- Бросает исключение только если не удалось получить ничего вообще — session build превращает это в negative-результат `reason: "error"`.
 
 ### `lib/i18n-core.ts`
 - Doменно-независимая переводческая и форматтирующая логика ru/en.
@@ -798,6 +790,7 @@ Client component game card/modal renderer.
 - `withTransaction` выполняет `BEGIN IMMEDIATE` → `fn(db)` → `COMMIT` с `ROLLBACK` при ошибке; используется для пакетных записей и массовых `DELETE ... IN (...)`.
 - Соединение одно на процесс и синхронное (`node:sqlite`), поэтому вложенных транзакций и параллельных писателей нет — на этом держится безопасность `withTransaction`.
 - Путь БД берётся из `DB_SQLITE_PATH` → `CACHE_SQLITE_PATH` → `data/steam-calendar.sqlite`; включаются WAL, `busy_timeout`, foreign keys.
+- При открытии выполняет миграции: добавляет отсутствующую колонку `user_settings.store_cc`, снимает устаревшую колонку `experimental_early_access` и удаляет legacy-таблицы старого Early Access-сборщика (`early_access_appids`, `early_access_experimental_appids`, `early_access_catalog_state`, `early_access_negative_appids`).
 
 ### `lib/steam-core.ts`
 - Чистые константы, TTL, ключи и парсеры Steam, переиспользуемые в тестах и без `server-only`.
@@ -917,7 +910,7 @@ Client component game card/modal renderer.
 - Проверяет наличие всех side panel/early access labels в ru/en dictionaries.
 
 ### `tests/early-access.test.ts`
-- Проверяет pure core helpers Early Access: store cc normalization, regional cache key, page size clamp, safe sort sanitization, bounded max pages, bounded `earlyAccessLookupValidateMax`, `parseAppIdList`, Steam search page parsing, page-loop stop conditions, URL tag `493`/cc/start/count, appdetails genre confirmation helpers, `steamGenres` enrichment and partial catalog status warnings.
+- Проверяет pure core helpers Early Access: store cc normalization, bounded timeout env helpers, `normalizeEarlyAccessGame`, `earlyAccessGameToUpcoming` date-source mapping, owned cache prefix, blacklist SQL/helpers (`applyEarlyAccessBlacklist`, `earlyAccessBlacklistDeleteManySql`).
 
 ### `tests/google-calendar-desktop.test.ts`
 - Проверяет, что `createCalendarFeedLink` не редиректит напрямую в Google Calendar import URL, а возвращает пользователя на локальный `/calendar?feed=created&openGoogle=1`.
@@ -947,6 +940,10 @@ Client component game card/modal renderer.
 ### `tests/settings-save-flow.test.ts`
 - Проверяет независимые save/remove формы на `/settings`.
 - Проверяет, что последовательные сохранения Steam/RAWG/store не затирают друг друга.
+- Проверяет регрессию: устаревшая experimental Early Access опция отсутствует в page/actions/i18n.
+
+### `tests/sqlite-legacy-migration.test.ts`
+- Засекает БД со схемой до рефакторинга (legacy-таблицы Early Access + колонка `experimental_early_access`) и проверяет, что открытие через `lib/sqlite.ts` сносит их, сохраняя `store_cc`, блеклист и ручные даты.
 
 ### `tests/theme-toggle.test.ts`
 - Проверяет, что header использует один theme icon button с hidden input и submit handler.
@@ -981,7 +978,7 @@ Client component game card/modal renderer.
 - Проверяет валютную изоляцию, owned exclusion, inference скидок, merge candidates и фильтрацию устаревших wishlist candidates.
 
 ### `tests/early-access.test.ts`
-- Кроме схемы каталога и констант проверяет, что недавно отклонённые игры пропускаются, и что `realReleaseDateFor` отдаёт настоящую дату только после выхода из раннего доступа.
+- Отдельно проверяет, что `realReleaseDateFor` отдаёт настоящую дату только после выхода из раннего доступа.
 
 ### `tests/wishlist-total-cache.test.ts`
 - Интеграционный тест `getWishlistTotalForSession` с временным SQLite и mocked fetch.

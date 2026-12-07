@@ -6,13 +6,7 @@ import { logDebug, sanitizeDebugError } from "./debug";
 import {
   MANUAL_RELEASE_DATES_TABLE_SQL,
 } from "./manual-release-dates-core.ts";
-import {
-  EARLY_ACCESS_BLACKLIST_TABLE_SQL,
-  EARLY_ACCESS_CATALOG_STATE_TABLE_SQL,
-  EARLY_ACCESS_EXPERIMENTAL_TABLE_SQL,
-  EARLY_ACCESS_NEGATIVE_TABLE_SQL,
-  EARLY_ACCESS_TABLE_SQL,
-} from "./early-access-core.ts";
+import { EARLY_ACCESS_BLACKLIST_TABLE_SQL } from "./early-access-core.ts";
 
 const DB_FILE =
   process.env.DB_SQLITE_PATH ||
@@ -49,7 +43,6 @@ CREATE TABLE IF NOT EXISTS user_settings (
   store_cc TEXT,
   calendar_view TEXT,
   lang TEXT,
-  experimental_early_access INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL
 );
 
@@ -72,10 +65,6 @@ CREATE TABLE IF NOT EXISTS calendar_feeds (
 );
 CREATE INDEX IF NOT EXISTS calendar_feeds_steam_id_idx ON calendar_feeds (steam_id);
 
-${EARLY_ACCESS_TABLE_SQL}
-${EARLY_ACCESS_EXPERIMENTAL_TABLE_SQL}
-${EARLY_ACCESS_CATALOG_STATE_TABLE_SQL}
-${EARLY_ACCESS_NEGATIVE_TABLE_SQL}
 ${EARLY_ACCESS_BLACKLIST_TABLE_SQL}
 ${MANUAL_RELEASE_DATES_TABLE_SQL}
 `;
@@ -93,11 +82,19 @@ function migrateUserSettings(db: DatabaseSync): void {
   if (!columns.some((column) => column.name === "store_cc")) {
     db.exec("ALTER TABLE user_settings ADD COLUMN store_cc TEXT");
   }
-  if (!columns.some((column) => column.name === "experimental_early_access")) {
-    db.exec(
-      "ALTER TABLE user_settings ADD COLUMN experimental_early_access INTEGER NOT NULL DEFAULT 0"
-    );
+  if (columns.some((column) => column.name === "experimental_early_access")) {
+    db.exec("ALTER TABLE user_settings DROP COLUMN experimental_early_access");
   }
+}
+
+/** Drops tables left over by the retired catalog-search Early Access builder. */
+function dropLegacyEarlyAccessTables(db: DatabaseSync): void {
+  db.exec(`
+    DROP TABLE IF EXISTS early_access_appids;
+    DROP TABLE IF EXISTS early_access_experimental_appids;
+    DROP TABLE IF EXISTS early_access_catalog_state;
+    DROP TABLE IF EXISTS early_access_negative_appids;
+  `);
 }
 
 async function openDb(): Promise<DatabaseSync | undefined> {
@@ -115,6 +112,7 @@ async function openDb(): Promise<DatabaseSync | undefined> {
     db.exec("PRAGMA foreign_keys = ON");
     db.exec(SCHEMA);
     migrateUserSettings(db);
+    dropLegacyEarlyAccessTables(db);
 
     return db;
   } catch (error) {

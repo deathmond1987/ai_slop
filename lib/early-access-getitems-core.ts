@@ -10,12 +10,6 @@ export const STEAM_GET_ITEMS_BATCH_MAX = 200;
 export const STEAM_GET_ITEMS_NOT_IN_STORE = 15;
 export const STEAM_GET_ITEMS_ASSET_BASE = "https://shared.akamai.steamstatic.com/store_item_assets/";
 
-/** EARLY_ACCESS_GETITEMS=0 forces the legacy search/genre path. */
-export function earlyAccessGetItemsEnabled(): boolean {
-  const raw = process.env.EARLY_ACCESS_GETITEMS?.trim().toLowerCase();
-  return !(raw === "0" || raw === "false" || raw === "off");
-}
-
 export interface GetItemsEarlyAccessItem {
   appid: number;
   /** null = Steam did not return a usable item (unknown, retry later). */

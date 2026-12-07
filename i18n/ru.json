@@ -66,11 +66,7 @@
   "settings.storeCc.save": "Сохранить регион",
   "settings.storeCc.placeholder": "DE",
   "settings.storeCc.remove": "Удалить регион",
-  "settings.experimentalEarlyAccess.label": "Запасной поиск Early Access",
-  "settings.experimentalEarlyAccess.help": "Основная проверка идёт через Steam GetItems. Если Steam её не отдаст, при включённой опции используется старый способ: поиск по каталогу и проверка жанров по одной игре (медленно).",
-  "settings.experimentalEarlyAccess.enabled": "Включено",
-  "settings.experimentalEarlyAccess.disabled": "Выключено",
-  "settings.experimentalEarlyAccess.save": "Сохранить",
+
   "calendar.title": "Календарь релизов",
   "calendar.today": "Сегодня",
   "calendar.prev": "←",

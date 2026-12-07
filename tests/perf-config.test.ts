@@ -35,11 +35,6 @@ import {
   steamStoreRateLimitWindowMs,
 } from "../lib/steam-core.ts";
 import {
-  EARLY_ACCESS_DEFAULT_DETAILS_MAX,
-  EARLY_ACCESS_DETAILS_MAX_LIMIT,
-  earlyAccessDetailsMax,
-} from "../lib/early-access-core.ts";
-import {
   WISHLIST_PAGE_FALLBACK_DEFAULT_ENABLED,
   shouldFetchWishlistPage,
   wishlistPageFallbackEnabled,
@@ -191,23 +186,7 @@ test("Steam Store rate limit env overrides are parsed and can disable pacing", (
   );
 });
 
-test("early access details max restores a finite bounded default", () => {
-  withEnv({ EARLY_ACCESS_DETAILS_MAX: undefined }, () => {
-    assert.equal(earlyAccessDetailsMax(), EARLY_ACCESS_DEFAULT_DETAILS_MAX);
-  });
 
-  withEnv({ EARLY_ACCESS_DETAILS_MAX: "120" }, () => {
-    assert.equal(earlyAccessDetailsMax(), 120);
-  });
-
-  withEnv({ EARLY_ACCESS_DETAILS_MAX: String(EARLY_ACCESS_DETAILS_MAX_LIMIT + 1) }, () => {
-    assert.equal(earlyAccessDetailsMax(), EARLY_ACCESS_DETAILS_MAX_LIMIT);
-  });
-
-  withEnv({ EARLY_ACCESS_DETAILS_MAX: "0" }, () => {
-    assert.equal(earlyAccessDetailsMax(), EARLY_ACCESS_DEFAULT_DETAILS_MAX);
-  });
-});
 
 test("wishlist page fetch defaults to fallback only when JSON API is not usable", () => {
   withEnv({ WISHLIST_PAGE_FALLBACK_ENABLED: undefined }, () => {
