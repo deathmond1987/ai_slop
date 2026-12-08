@@ -795,6 +795,82 @@ body:has(.onboarding-page) .settings-remove-btn:hover {
   display: grid;
   min-width: 0;
   gap: var(--calendar-feed-gap);
+  position: relative;
+}
+
+.calendar-feed-with-tbd > div:not(.calendar-bg-layer),
+.calendar-feed-with-tbd > aside {
+  position: relative;
+  z-index: 1;
+}
+
+.calendar-bg-layer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
+}
+
+header.app-shell {
+  position: relative;
+  z-index: 10;
+  background: var(--background);
+}
+
+.calendar-bg-image {
+  position: absolute;
+  inset: -30%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(28px) saturate(1.05);
+  animation: calendar-bg-fade-in 320ms ease both;
+}
+
+@keyframes calendar-bg-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-bg-image {
+    animation: none;
+  }
+}
+
+.calendar-bg-wash {
+  position: absolute;
+  inset: 0;
+  background: rgba(244, 244, 245, 0.45);
+}
+
+.dark .calendar-bg-wash {
+  background: rgba(10, 10, 10, 0.5);
+}
+
+.calendar-month-swap {
+  animation: calendar-month-swap 220ms ease-out both;
+}
+
+@keyframes calendar-month-swap {
+  from {
+    opacity: 0.35;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-month-swap {
+    animation: none;
+  }
 }
 
 .calendar-week-row,
@@ -1192,7 +1268,7 @@ body:has(.onboarding-page) .settings-remove-btn:hover {
     min-height: 0;
   }
 
-  html.calendar-fit-viewport main .calendar-feed-with-tbd > div {
+  html.calendar-fit-viewport main .calendar-feed-with-tbd > div:not(.calendar-bg-layer) {
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
     height: 100%;

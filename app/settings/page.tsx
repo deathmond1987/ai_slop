@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getUserPreferences } from "@/lib/auth-store";
 import { logDebug } from "@/lib/debug";
 import { getLang, getT } from "@/lib/i18n";
 import { requireSteamSession } from "@/lib/session";
@@ -11,6 +12,7 @@ import { getThemePreference, type ThemePreference } from "@/lib/theme-mode";
 const SETTINGS_SAVED_TARGETS = new Set<string>([
   "lang",
   "theme",
+  "calendar-bg",
   "steam-save",
   "steam-remove",
   "rawg-save",
@@ -44,13 +46,15 @@ export default async function SettingsPage({
     redirect("/auth/login");
   }
 
-  const [t, lang, sp, theme] = await Promise.all([
+  const [t, lang, sp, theme, prefs] = await Promise.all([
     getT(session.steamId),
     getLang(session.steamId),
     searchParams,
     getThemePreference(),
+    getUserPreferences(session.steamId),
   ]);
 
+  const experimentalCalendarBg = prefs?.experimentalCalendarBg === true;
   const savedTarget = getSettingsSavedTarget(sp.saved);
   logDebug("settings.page.render", { savedTarget });
 
@@ -131,6 +135,35 @@ export default async function SettingsPage({
             )}
             <button type="submit" className="settings-save-btn">
               {t("settings.theme.save")}
+            </button>
+          </form>
+        </div>
+
+        <div className="settings-card">
+          <h2>{t("settings.experimentalCalendarBg.label")}</h2>
+          <span className="settings-status">
+            {experimentalCalendarBg
+              ? t("settings.experimentalCalendarBg.on")
+              : t("settings.experimentalCalendarBg.off")}
+          </span>
+          <p>{t("settings.experimentalCalendarBg.help")}</p>
+          <form action="/auth/calendar-bg" method="post">
+            <label>
+              <input
+                type="checkbox"
+                name="enabled"
+                value="1"
+                defaultChecked={experimentalCalendarBg}
+              />
+              {t("settings.experimentalCalendarBg.enable")}
+            </label>
+            {savedTarget === "calendar-bg" && (
+              <span className="settings-applied settings-applied-save">
+                {t("settings.applied")}
+              </span>
+            )}
+            <button type="submit" className="settings-save-btn">
+              {t("settings.experimentalCalendarBg.save")}
             </button>
           </form>
         </div>

@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS user_settings (
   store_cc TEXT,
   calendar_view TEXT,
   lang TEXT,
+  experimental_calendar_bg INTEGER,
   updated_at INTEGER NOT NULL
 );
 
@@ -81,6 +82,9 @@ function migrateUserSettings(db: DatabaseSync): void {
   const columns = db.prepare("PRAGMA table_info(user_settings)").all() as ColumnInfoRow[];
   if (!columns.some((column) => column.name === "store_cc")) {
     db.exec("ALTER TABLE user_settings ADD COLUMN store_cc TEXT");
+  }
+  if (!columns.some((column) => column.name === "experimental_calendar_bg")) {
+    db.exec("ALTER TABLE user_settings ADD COLUMN experimental_calendar_bg INTEGER");
   }
   if (columns.some((column) => column.name === "experimental_early_access")) {
     db.exec("ALTER TABLE user_settings DROP COLUMN experimental_early_access");

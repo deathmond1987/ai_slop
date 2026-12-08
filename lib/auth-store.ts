@@ -51,7 +51,8 @@ const UPDATE_USER_SETTINGS_SQL = `UPDATE user_settings
   WHERE steam_id = ?`;
 
 const GET_USER_SQL = `SELECT u.steam_id, u.display_name, u.avatar,
-  us.steam_api_key_cipher, us.rawg_api_key_cipher, us.store_cc, us.calendar_view, us.lang
+  us.steam_api_key_cipher, us.rawg_api_key_cipher, us.store_cc, us.calendar_view, us.lang,
+  us.experimental_calendar_bg
   FROM users u
   LEFT JOIN user_settings us ON us.steam_id = u.steam_id
   WHERE u.steam_id = ?`;
@@ -64,6 +65,7 @@ const TOUCH_SESSION_SQL = "UPDATE sessions SET last_seen_at = ? WHERE token_hash
 const DELETE_SESSION_SQL = "DELETE FROM sessions WHERE token_hash = ?";
 const PURGE_SESSIONS_SQL = "DELETE FROM sessions WHERE expires_at <= ?";
 const UPDATE_CALENDAR_VIEW_SQL = "UPDATE user_settings SET calendar_view = ?, updated_at = ? WHERE steam_id = ?";
+const UPDATE_CALENDAR_BG_SQL = "UPDATE user_settings SET experimental_calendar_bg = ?, updated_at = ? WHERE steam_id = ?";
 const UPDATE_LANG_SQL = "UPDATE user_settings SET lang = ?, updated_at = ? WHERE steam_id = ?";
 const SELECT_FEED_CIPHER_SQL = `SELECT token_cipher FROM calendar_feeds
  WHERE steam_id = ?
@@ -89,6 +91,7 @@ export interface UserSettingsUpdate {
 export interface UserPreferences {
   calendarView?: "grid" | "list" | "history";
   lang?: Lang;
+  experimentalCalendarBg?: boolean;
 }
 
 interface UserRow {
@@ -100,6 +103,7 @@ interface UserRow {
   store_cc?: string | null;
   calendar_view?: string | null;
   lang?: string | null;
+  experimental_calendar_bg?: number | null;
 }
 
 interface SessionTokenRow {
@@ -469,6 +473,7 @@ export async function getUserPreferences(steamId: string): Promise<UserPreferenc
         ? row.calendar_view
         : undefined,
     lang: row.lang === "ru" || row.lang === "en" ? row.lang : undefined,
+    experimentalCalendarBg: row.experimental_calendar_bg === 1,
   };
 }
 
@@ -479,6 +484,15 @@ export async function saveUserCalendarView(
   const ok = await ensureUserSettingsRow(steamId);
   if (!ok) return false;
   return runStatement(UPDATE_CALENDAR_VIEW_SQL, calendarView, Date.now(), steamId);
+}
+
+export async function saveUserExperimentalCalendarBg(
+  steamId: string,
+  enabled: boolean
+): Promise<boolean> {
+  const ok = await ensureUserSettingsRow(steamId);
+  if (!ok) return false;
+  return runStatement(UPDATE_CALENDAR_BG_SQL, enabled ? 1 : 0, Date.now(), steamId);
 }
 
 export async function saveUserLang(steamId: string, lang: Lang): Promise<boolean> {

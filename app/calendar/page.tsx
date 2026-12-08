@@ -6,7 +6,7 @@ import { CalendarFeedSkeleton } from "@/components/CalendarFeedSkeleton";
 import { CalendarSubscriptionMenu } from "@/components/CalendarSubscriptionMenu";
 import { CalendarViewToggle } from "@/components/CalendarViewToggle";
 import { HistoryView } from "@/components/HistoryView";
-import { getCalendarFeedToken } from "@/lib/auth-store";
+import { getCalendarFeedToken, getUserPreferences } from "@/lib/auth-store";
 import {
   calendarFeedPath,
   calendarFeedUrl,
@@ -64,10 +64,11 @@ export default async function CalendarPage({
 
   const sp = await searchParams;
   const { year, month1 } = parseMonth(sp.month);
-  const [lang, t, cookieView] = await Promise.all([
+  const [lang, t, cookieView, prefs] = await Promise.all([
     getLang(session.steamId),
     getT(session.steamId),
     getCalendarView(session.steamId),
+    getUserPreferences(session.steamId),
   ]);
   const view = parseView(sp.view) ?? cookieView;
   const side = parseCalendarSide(sp.side);
@@ -91,7 +92,7 @@ export default async function CalendarPage({
 
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
+      <div className="relative z-10 flex items-center justify-between flex-wrap gap-2 text-xs">
         <div className="flex items-center gap-1 flex-wrap">
           <h1 className="sr-only">{t("calendar.title")}</h1>
           <CalendarViewToggle
@@ -123,7 +124,7 @@ export default async function CalendarPage({
         <HistoryView lang={lang} />
       ) : (
         <Suspense fallback={<CalendarFeedSkeleton view={view} />}>
-          <CalendarFeed session={session} lang={lang} view={view} side={side} year={year} month1={month1} />
+          <CalendarFeed session={session} lang={lang} view={view} side={side} year={year} month1={month1} bgExperimental={prefs?.experimentalCalendarBg === true} />
         </Suspense>
       )}
     </section>
