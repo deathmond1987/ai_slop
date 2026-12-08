@@ -1,4 +1,5 @@
 import type { GetItemsEarlyAccessItem } from "./early-access-getitems-core.ts";
+import { steamAppUrl } from "./steam-app.ts";
 
 /** GetItems type 0 = game. Tools, soundtracks, standalone MP clients etc. are hidden. */
 export const HISTORY_GAME_ITEM_TYPE = 0;
@@ -42,7 +43,7 @@ export function buildHistoryGames(
       appid: game.appid,
       name: item?.name ?? (game.name?.trim() || `Steam App ${game.appid}`),
       headerImage: item?.headerImage,
-      steamUrl: `https://store.steampowered.com/app/${game.appid}/`,
+      steamUrl: steamAppUrl(game.appid),
       releaseDate: isoDateFromUnix(item?.releaseTs),
       fullReleaseDate: isoDateFromUnix(item?.fullReleaseTs),
       earlyAccess: item?.earlyAccess === true || undefined,

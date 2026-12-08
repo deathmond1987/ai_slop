@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import { isValidAppid, parseAppid } from "./steam-app.ts";
 
 export interface WishlistItem {
   appid: number;
@@ -168,14 +169,10 @@ export function aggregateWishlistGuardReason(
   return undefined;
 }
 
-function isValidWishlistAppid(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
-}
-
 export function wishlistPageItemMap(pageItems: WishlistItem[]): Map<number, WishlistItem> {
   const map = new Map<number, WishlistItem>();
   for (const item of pageItems) {
-    if (isValidWishlistAppid(item.appid) && !map.has(item.appid)) {
+    if (isValidAppid(item.appid) && !map.has(item.appid)) {
       map.set(item.appid, item);
     }
   }
@@ -185,7 +182,7 @@ export function wishlistPageItemMap(pageItems: WishlistItem[]): Map<number, Wish
 export function wishlistApiAppidMap(apiItems: ApiWishlistItem[]): Map<number, ApiWishlistItem> {
   const map = new Map<number, ApiWishlistItem>();
   for (const item of apiItems) {
-    if (isValidWishlistAppid(item.appid) && !map.has(item.appid)) {
+    if (isValidAppid(item.appid) && !map.has(item.appid)) {
       map.set(item.appid, item);
     }
   }
@@ -305,8 +302,7 @@ export function storeItemCacheKey(appid: number, part: string): string {
 
 export function appidFromAppSlot(value: unknown): number | null {
   if (typeof value !== "string" || !value.startsWith("app_")) return null;
-  const appid = Number(value.slice(4));
-  return Number.isSafeInteger(appid) && appid > 0 ? appid : null;
+  return parseAppid(value.slice(4)) ?? null;
 }
 
 export function buildWishlistPageQueryIndex(
@@ -495,7 +491,7 @@ function parseWishlistItem(buf: Buffer): ApiWishlistItem | null {
     if (next === null) return null;
     pos = next;
   }
-  return appid > 0 && Number.isSafeInteger(appid) ? { appid } : null;
+  return isValidAppid(appid) ? { appid } : null;
 }
 
 export function parseGetWishlistResponse(buf: Buffer): ApiWishlistItem[] {

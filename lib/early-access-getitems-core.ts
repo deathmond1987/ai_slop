@@ -1,4 +1,5 @@
 import type { EarlyAccessGame } from "./early-access-core.ts";
+import { isValidAppid, parseAppid } from "./steam-app.ts";
 
 export const STEAM_GET_ITEMS_URL = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/";
 /**
@@ -25,7 +26,7 @@ export interface GetItemsEarlyAccessItem {
 }
 
 export function chunkAppids(appids: readonly number[], size = STEAM_GET_ITEMS_BATCH_MAX): number[][] {
-  const unique = [...new Set(appids.filter((id) => Number.isSafeInteger(id) && id > 0))];
+  const unique = [...new Set(appids.filter(isValidAppid))];
   const out: number[][] = [];
   for (let i = 0; i < unique.length; i += size) out.push(unique.slice(i, i + size));
   return out;
@@ -81,8 +82,8 @@ export function parseGetItemsEarlyAccess(
     for (const raw of items) {
       if (!raw || typeof raw !== "object") continue;
       const item = raw as Record<string, unknown>;
-      const appid = Number(item.appid);
-      if (!Number.isSafeInteger(appid) || appid <= 0) continue;
+      const appid = parseAppid(item.appid);
+      if (appid === undefined) continue;
       if (item.success === STEAM_GET_ITEMS_NOT_IN_STORE) {
         // Delisted or region-locked: not purchasable, so not an active Early Access title.
         byAppid.set(appid, { appid, earlyAccess: false });

@@ -12,6 +12,7 @@ import {
   ownedCacheKey,
 } from "./steam-core";
 import { normalizeSteamStoreCc } from "./store-cc";
+import { parseAppid } from "./steam-app";
 import { collectUpcoming, type UpcomingResult } from "./upcoming";
 import type { IdentifiedSession, SteamSession } from "./types";
 import {
@@ -52,9 +53,8 @@ function emptyTotal(items: WishlistTotalResponse["items"] = []): WishlistTotalRe
 
 
 function addCachedAppid(appids: Set<number>, value: unknown): void {
-  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
-    appids.add(value);
-  }
+  const appid = parseAppid(value);
+  if (appid !== undefined) appids.add(appid);
 }
 
 function addUpcomingAppids(appids: Set<number>, result: UpcomingResult): void {

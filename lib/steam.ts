@@ -11,6 +11,7 @@ import {
 } from "./app-details-retry.ts";
 import { UPCOMING_CACHE_PREFIX } from "./aggregate-cache.ts";
 import { normalizeSteamStoreCc } from "./store-cc.ts";
+import { parseAppid } from "./steam-app.ts";
 import { WISHLIST_CACHE_PREFIX } from "./wishlist-cache-core.ts";
 import {
   registerSteamStoreFailure,
@@ -299,8 +300,8 @@ async function fetchOwnedGames(steamId: string, key: string): Promise<OwnedGame[
   const out: OwnedGame[] = [];
   for (const g of data?.response?.games ?? []) {
     if (!g) continue;
-    const appid = Number(g.appid);
-    if (!Number.isFinite(appid) || appid <= 0) continue;
+    const appid = parseAppid(g.appid);
+    if (appid === undefined) continue;
     out.push({
       appid,
       name: g.name || `Steam App ${appid}`,

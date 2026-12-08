@@ -7,6 +7,7 @@ import { consumeDropHandled } from "./drag-drop-state";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import { tFor, formatDateWithYear, formatPlaytime, formatTemplate } from "@/lib/i18n-core";
+import { steamAppUrl } from "@/lib/steam-app";
 import type { Lang, UpcomingGame } from "@/lib/types";
 
 function priceParts(game: UpcomingGame): {
@@ -471,7 +472,7 @@ function GameModal({
             <div className="mt-2 text-sm">
               <span className="opacity-70 text-xs">{t("modal.fullGame")}: </span>
               <a
-                href={`https://store.steampowered.com/app/${game.fullgame.appid}/`}
+                        href={steamAppUrl(game.fullgame.appid)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:underline"

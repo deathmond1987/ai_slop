@@ -5,6 +5,7 @@ import {
   steamAppDetailsRetryQueueMax,
   steamAppDetailsRetrySteamIdsMax,
 } from "./steam-core.ts";
+import { isValidAppid } from "./steam-app.ts";
 import { processSingleton } from "./process-singleton.ts";
 import { normalizeSteamStoreCc } from "./store-cc.ts";
 
@@ -88,7 +89,7 @@ function normalizeSteamId(steamId?: string | null): string | undefined {
 }
 
 function normalizeRequest(request: AppDetailsRetryRequest): RetryEntry | undefined {
-  if (!Number.isSafeInteger(request.appid) || request.appid <= 0) return undefined;
+  if (!isValidAppid(request.appid)) return undefined;
   const storeCc = normalizeSteamStoreCc(request.storeCc);
   const hasSteamId = request.steamId !== undefined && request.steamId !== null;
   const steamId = normalizeSteamId(request.steamId);

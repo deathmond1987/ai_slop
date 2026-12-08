@@ -1,3 +1,4 @@
+import { steamAppUrl } from "./steam-app.ts";
 import { normalizeSteamStoreCc } from "./store-cc.ts";
 import type { SteamPriceOverview, UpcomingGame } from "./types";
 
@@ -108,7 +109,7 @@ export function normalizeEarlyAccessGame(
   return {
     appid: value.appid,
     name: value.name?.trim() || `Steam App ${value.appid}`,
-    steamUrl: `https://store.steampowered.com/app/${value.appid}/`,
+    steamUrl: steamAppUrl(value.appid),
     playtimeForever: Number.isFinite(value.playtime_forever) ? Math.max(0, Math.floor(value.playtime_forever as number)) : 0,
   };
 }

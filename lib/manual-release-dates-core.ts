@@ -1,3 +1,4 @@
+import { steamAppUrl } from "./steam-app.ts";
 import type { UpcomingGame } from "./types.ts";
 
 export const MANUAL_RELEASE_DATES_TABLE_SQL = `
@@ -77,7 +78,7 @@ export function manualEntryToUpcoming(entry: ManualReleaseDateEntry): UpcomingGa
     sources: ["library"],
     releaseDate: entry.releaseDate,
     dateSource: "manual",
-    steamUrl: `https://store.steampowered.com/app/${entry.appid}/`,
+    steamUrl: steamAppUrl(entry.appid),
     steamType: "game",
     fromEarlyAccess: true,
   };

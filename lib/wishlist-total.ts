@@ -1,3 +1,4 @@
+import { parseAppid, steamAppUrl } from "./steam-app.ts";
 import { normalizeSteamStoreCc } from "./store-cc.ts";
 import {
   applySteamDateInfo,
@@ -117,14 +118,10 @@ export interface OwnedAppIdEntryLike {
 export function ownedAppIdSet(entries: OwnedAppIdEntryLike[] | undefined): Set<number> {
   const owned = new Set<number>();
   for (const entry of entries ?? []) {
-    const appid = Number(entry?.appid);
-    if (Number.isFinite(appid) && appid > 0) owned.add(appid);
+    const appid = parseAppid(entry?.appid);
+    if (appid !== undefined) owned.add(appid);
   }
   return owned;
-}
-
-export function steamAppUrl(appid: number): string {
-  return `https://store.steampowered.com/app/${appid}/`;
 }
 
 export interface WishlistCacheItemLike {
@@ -145,13 +142,13 @@ export function wishlistAppIdSetFromCacheResult(
   const appids = new Set<number>();
 
   for (const item of result?.items ?? []) {
-    const appid = Number(item?.appid);
-    if (Number.isFinite(appid) && appid > 0) appids.add(appid);
+    const appid = parseAppid(item?.appid);
+    if (appid !== undefined) appids.add(appid);
   }
 
   for (const entry of result?.details ?? []) {
-    const appid = Number(entry?.appid);
-    if (Number.isFinite(appid) && appid > 0) appids.add(appid);
+    const appid = parseAppid(entry?.appid);
+    if (appid !== undefined) appids.add(appid);
   }
 
   return appids;
@@ -166,8 +163,8 @@ export function filterWishlistPriceCandidatesByCurrentWishlist(
   return candidates.filter((candidate) => {
     if (!candidate.sources?.includes("wishlist")) return true;
 
-    const appid = Number(candidate.appid);
-    return Number.isFinite(appid) && appid > 0 && currentWishlistAppids.has(appid);
+    const appid = parseAppid(candidate.appid);
+    return appid !== undefined && currentWishlistAppids.has(appid);
   });
 }
 
@@ -186,8 +183,8 @@ function cleanCardFields(fields: WishlistCardFields): WishlistCardFields {
   if (fields.steamType) card.steamType = fields.steamType;
   if (fields.isFree === true) card.isFree = true;
 
-  const fullgameAppid = Number(fields.fullgame?.appid);
-  if (Number.isFinite(fullgameAppid) && fullgameAppid > 0) {
+  const fullgameAppid = parseAppid(fields.fullgame?.appid);
+  if (fullgameAppid !== undefined) {
     card.fullgame = fields.fullgame?.name
       ? { appid: fullgameAppid, name: fields.fullgame.name }
       : { appid: fullgameAppid };
@@ -260,8 +257,8 @@ export function wishlistCardFieldsFromAppDetails(
 
   if (details.is_free === true) fields.isFree = true;
 
-  const fullgameAppid = Number(details.fullgame?.appid);
-  if (Number.isFinite(fullgameAppid) && fullgameAppid > 0) {
+  const fullgameAppid = parseAppid(details.fullgame?.appid);
+  if (fullgameAppid !== undefined) {
     fields.fullgame = details.fullgame?.name
       ? { appid: fullgameAppid, name: details.fullgame.name }
       : { appid: fullgameAppid };
@@ -439,8 +436,8 @@ export function wishlistCandidatesFromCacheDetails(
   const candidates: WishlistPriceCandidate[] = [];
 
   for (const entry of entries ?? []) {
-    const appid = Number(entry?.appid);
-    if (!Number.isFinite(appid) || appid <= 0) continue;
+    const appid = parseAppid(entry?.appid);
+    if (appid === undefined) continue;
 
     candidates.push(
       withWishlistCardFields(
@@ -470,14 +467,14 @@ export function wishlistCandidatesFromCacheResult(
   const detailsByAppid = new Map<number, WishlistCacheDetailsEntryLike>();
 
   for (const entry of result?.details ?? []) {
-    const appid = Number(entry?.appid);
-    if (!Number.isFinite(appid) || appid <= 0) continue;
+    const appid = parseAppid(entry?.appid);
+    if (appid === undefined) continue;
     if (!detailsByAppid.has(appid)) detailsByAppid.set(appid, entry);
   }
 
   for (const item of result?.items ?? []) {
-    const appid = Number(item?.appid);
-    if (!Number.isFinite(appid) || appid <= 0) continue;
+    const appid = parseAppid(item?.appid);
+    if (appid === undefined) continue;
     if (seen.has(appid)) continue;
     seen.add(appid);
 
@@ -527,8 +524,8 @@ export function markOwnedCandidates<T extends WishlistPriceCandidate>(
 ): T[] {
   if (ownedAppIds.size === 0) return candidates;
   return candidates.map((candidate) => {
-    const appid = Number(candidate.appid);
-    if (!Number.isFinite(appid) || !ownedAppIds.has(appid)) return candidate;
+    const appid = parseAppid(candidate.appid);
+    if (appid === undefined || !ownedAppIds.has(appid)) return candidate;
     const sources = new Set<GameSource>(candidate.sources ?? []);
     sources.add("library");
     return { ...candidate, sources: [...sources] };
@@ -543,36 +540,39 @@ export function mergeWishlistPriceCandidates(
   const indexByAppid = new Map<number, number>();
 
   for (let i = 0; i < merged.length; i++) {
-    const appid = Number(merged[i]?.appid);
-    if (Number.isFinite(appid) && appid > 0) indexByAppid.set(appid, i);
+    const appid = parseAppid(merged[i]?.appid);
+    if (appid !== undefined) indexByAppid.set(appid, i);
   }
 
   for (const candidate of secondary) {
-    const appid = Number(candidate.appid);
-    const hasAppid = Number.isFinite(appid) && appid > 0;
-    const currentIndex = hasAppid ? indexByAppid.get(appid) : undefined;
+    const appid = parseAppid(candidate.appid);
 
-    if (currentIndex !== undefined) {
-      const current = merged[currentIndex];
-      const cardFields = mergeWishlistCardFields(current, candidate);
-      merged[currentIndex] = withWishlistCardFields(
-        {
-          appid: current.appid ?? candidate.appid,
-          name: current.name || candidate.name,
-          steamUrl: current.steamUrl || candidate.steamUrl,
-          sources: Array.from(new Set<GameSource>([
-            ...(current.sources ?? []),
-            ...(candidate.sources ?? []),
-          ])),
-          price: current.price ?? candidate.price,
-          priceCc: current.priceCc ?? candidate.priceCc,
-        },
-        cardFields
-      );
-      continue;
+    if (appid !== undefined) {
+      const currentIndex = indexByAppid.get(appid);
+
+      if (currentIndex !== undefined) {
+        const current = merged[currentIndex];
+        const cardFields = mergeWishlistCardFields(current, candidate);
+        merged[currentIndex] = withWishlistCardFields(
+          {
+            appid: current.appid ?? candidate.appid,
+            name: current.name || candidate.name,
+            steamUrl: current.steamUrl || candidate.steamUrl,
+            sources: Array.from(new Set<GameSource>([
+              ...(current.sources ?? []),
+              ...(candidate.sources ?? []),
+            ])),
+            price: current.price ?? candidate.price,
+            priceCc: current.priceCc ?? candidate.priceCc,
+          },
+          cardFields
+        );
+        continue;
+      }
+
+      indexByAppid.set(appid, merged.length);
     }
 
-    if (hasAppid) indexByAppid.set(appid, merged.length);
     merged.push(candidate);
   }
 
@@ -600,8 +600,8 @@ export function wishlistItemEntriesFromCandidates(
       if (candidate.sources.includes("library")) continue;
     }
 
-    const appid = Number(candidate.appid);
-    if (!Number.isFinite(appid) || appid <= 0) continue;
+    const appid = parseAppid(candidate.appid);
+    if (appid === undefined) continue;
 
     const price = candidate.price;
     const finalCents = price?.final;

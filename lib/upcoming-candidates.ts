@@ -1,4 +1,5 @@
 import type { RawgHit, SteamPriceOverview, UpcomingGame } from "./types";
+import { isValidAppid, parseAppid, steamAppUrl } from "./steam-app.ts";
 import { normalizeSteamStoreCc } from "./store-cc.ts";
 import { wishlistResultStatus, type WishlistResultStatus } from "./wishlist-core.ts";
 import {
@@ -138,8 +139,8 @@ export function applyAppDetails(
     game.isFree = details.is_free === true;
   }
 
-  const fullgameAppid = Number(details?.fullgame?.appid);
-  if (Number.isFinite(fullgameAppid) && fullgameAppid > 0) {
+  const fullgameAppid = parseAppid(details?.fullgame?.appid);
+  if (fullgameAppid !== undefined) {
     game.fullgame = {
       appid: fullgameAppid,
       name: details?.fullgame?.name,
@@ -210,8 +211,9 @@ export function initializeCandidatesFromWishlist(
   }
 
   for (const item of wishlist.items) {
-    if (!Number.isFinite(item.appid) || item.appid <= 0) continue;
-    const existing = result.map.get(item.appid);
+    const appid = parseAppid(item.appid);
+    if (appid === undefined) continue;
+    const existing = result.map.get(appid);
     if (existing) {
       if (!existing.sources.includes("wishlist")) existing.sources.push("wishlist");
       if (!existing.headerImage) existing.headerImage = item.coverImage;
@@ -219,26 +221,27 @@ export function initializeCandidatesFromWishlist(
       applyKnownWishlistDate(existing, item.releaseDateText);
     } else {
       const game: ScratchGame = {
-        appid: item.appid,
-        name: item.title || `App ${item.appid}`,
+        appid,
+        name: item.title || `App ${appid}`,
         headerImage: item.coverImage,
         sources: ["wishlist"],
         releaseDate: null,
         dateSource: "unknown",
-        steamUrl: `https://store.steampowered.com/app/${item.appid}/`,
+        steamUrl: steamAppUrl(appid),
         wishlistDateText: item.releaseDateText,
       };
       applyKnownWishlistDate(game, item.releaseDateText);
-      result.map.set(item.appid, game);
+      result.map.set(appid, game);
     }
-    setScore(result.candidateScores, item.appid, 10000);
+    setScore(result.candidateScores, appid, 10000);
   }
 
   for (const entry of wishlist.details ?? []) {
-    if (!Number.isFinite(entry.appid) || entry.appid <= 0) continue;
+    const appid = parseAppid(entry.appid);
+    if (appid === undefined) continue;
     if (!entry.details) continue;
-    result.prefetchedAppDetails.set(entry.appid, entry.details);
-    applyAppDetails(result.map, entry.appid, entry.details, normalizedStoreCc);
+    result.prefetchedAppDetails.set(appid, entry.details);
+    applyAppDetails(result.map, appid, entry.details, normalizedStoreCc);
   }
 
   return result;
@@ -254,32 +257,33 @@ export function addOwnedCandidates(
   const ownedCandidates: OwnedCandidate[] = [];
 
   for (const g of owned) {
-    if (!Number.isFinite(g.appid) || g.appid <= 0) continue;
-    const libraryName = g.name || `Steam App ${g.appid}`;
-    const existing = result.map.get(g.appid);
+    const appid = parseAppid(g.appid);
+    if (appid === undefined) continue;
+    const libraryName = g.name || `Steam App ${appid}`;
+    const existing = result.map.get(appid);
     if (existing) {
       if (!existing.sources.includes("library")) existing.sources.push("library");
       if (
         !existing.name ||
-        existing.name === `App ${g.appid}` ||
-        existing.name === `Steam App ${g.appid}`
+        existing.name === `App ${appid}` ||
+        existing.name === `Steam App ${appid}`
       ) {
         existing.name = libraryName;
       }
       existing.playtimeForever = g.playtime_forever;
-      setScore(result.candidateScores, g.appid, 10000);
+      setScore(result.candidateScores, appid, 10000);
       continue;
     }
 
     const score = scoreOwnedCandidate(g, nowMs);
     if (isSmallLibrary) {
       ownedCandidates.push({
-        appid: g.appid,
+        appid,
         owned: g,
         score: Math.max(score, SMALL_LIBRARY_BASE_SCORE),
       });
     } else if (score > 0) {
-      ownedCandidates.push({ appid: g.appid, owned: g, score });
+      ownedCandidates.push({ appid, owned: g, score });
     }
   }
 
@@ -299,7 +303,7 @@ export function addOwnedCandidates(
         sources: ["library"],
         releaseDate: null,
         dateSource: "unknown",
-        steamUrl: `https://store.steampowered.com/app/${candidate.appid}/`,
+        steamUrl: steamAppUrl(candidate.appid),
         playtimeForever: g.playtime_forever,
       });
       setScore(result.candidateScores, candidate.appid, candidate.score);
@@ -335,7 +339,7 @@ export function selectDetailCandidates(
   for (const [appid, score] of result.candidateScores) {
     const game = result.map.get(appid);
     if (!game) continue;
-    if (!Number.isFinite(appid) || appid <= 0) continue;
+    if (!isValidAppid(appid)) continue;
 
     const hasPrefetched = result.prefetchedAppDetails.has(appid);
     const prefetchedDetails = result.prefetchedAppDetails.get(appid);

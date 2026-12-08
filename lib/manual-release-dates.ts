@@ -10,6 +10,7 @@ import {
   type ManualReleaseDateEntry,
 } from "./manual-release-dates-core.ts";
 import { prepare, runStatement } from "./sqlite";
+import { isValidAppid, parseAppid } from "./steam-app.ts";
 
 export async function listManualReleaseDates(steamId: string): Promise<ManualReleaseDateEntry[]> {
   const statement = await prepare(MANUAL_RELEASE_DATES_LIST_SQL);
@@ -24,8 +25,8 @@ export async function listManualReleaseDates(steamId: string): Promise<ManualRel
     }[];
     const out: ManualReleaseDateEntry[] = [];
     for (const row of rows) {
-      const appid = Number(row.appid);
-      if (!Number.isSafeInteger(appid) || appid <= 0) continue;
+      const appid = parseAppid(row.appid);
+      if (appid === undefined) continue;
       if (!isValidReleaseDate(row.release_date)) continue;
       out.push({
         appid,
@@ -46,7 +47,7 @@ export async function setManualReleaseDate(
   steamId: string,
   entry: { appid: number; releaseDate: string; name?: string; headerImage?: string }
 ): Promise<boolean> {
-  if (!Number.isSafeInteger(entry.appid) || entry.appid <= 0) return false;
+  if (!isValidAppid(entry.appid)) return false;
   if (!isValidReleaseDate(entry.releaseDate)) return false;
   const name = (entry.name ?? "").trim().slice(0, 300) || `Steam App ${entry.appid}`;
   const headerImage =
@@ -65,7 +66,7 @@ export async function setManualReleaseDate(
 }
 
 export async function removeManualReleaseDate(steamId: string, appid: number): Promise<boolean> {
-  if (!Number.isSafeInteger(appid) || appid <= 0) return false;
+  if (!isValidAppid(appid)) return false;
   return runStatement(MANUAL_RELEASE_DATES_DELETE_ONE_SQL, steamId, appid);
 }
 
