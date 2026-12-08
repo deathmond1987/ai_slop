@@ -338,12 +338,35 @@ async function defaultHealthCheck(url: string): Promise<boolean> {
 
 const defaultSleep: Sleeper = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function withSessionLogging(
+  session: BridgeSshSession,
+  emit: (message: string) => void
+): BridgeSshSession {
+  return {
+    exec: async (command: string) => {
+      emit(`$ ${command}`);
+      const result = await session.exec(command);
+      if (result.code !== 0) {
+        const detail = sanitizeRemoteDetail(result.stderr || result.stdout);
+        emit(`! exit ${result.code}${detail ? `: ${detail}` : ""}`);
+      }
+      return result;
+    },
+    writeFile: async (remotePath: string, content: string, mode?: number) => {
+      emit(`write ${remotePath}`);
+      await session.writeFile(remotePath, content, mode);
+    },
+    end: () => session.end(),
+  };
+}
+
 export interface BridgeDeployDeps {
   connect?: SshConnector;
   checkHealth?: HealthChecker;
   sleep?: Sleeper;
   healthAttempts?: number;
   healthIntervalMs?: number;
+  onLog?: (message: string) => void;
 }
 
 export async function deployBridge(
@@ -380,6 +403,10 @@ export async function deployBridge(
   const sleep = deps.sleep ?? defaultSleep;
   const healthAttempts = deps.healthAttempts ?? 15;
   const healthIntervalMs = deps.healthIntervalMs ?? 5_000;
+  const emit = deps.onLog ?? (() => undefined);
+
+  emit(`ssh ${sshUser}@${sshHost}:${sshPort}`);
+  emit(`image ${imageRef}`);
 
   let connected: SshConnectResult;
   try {
@@ -392,14 +419,18 @@ export async function deployBridge(
     });
   } catch (error) {
     const code = (error as { bridgeCode?: BridgeDeployErrorCode }).bridgeCode;
+    emit(`ssh connection failed (${code ?? "connect"})`);
     if (code === "auth") return { ok: false, code: "auth", detail: sanitizeRemoteDetail((error as Error).message) };
     if (code === "host_key") return { ok: false, code: "host_key" };
     return { ok: false, code: "connect", detail: sanitizeRemoteDetail((error as Error).message) };
   }
 
   const session = connected.session;
+  emit(`ssh connected (fingerprint ${connected.hostKeyFingerprint})`);
+  const logged = withSessionLogging(session, emit);
   try {
-    const composeCmd = await detectComposeCommand(session);
+    const composeCmd = await detectComposeCommand(logged);
+    emit(composeCmd ? `compose: ${composeCmd}` : "compose: not found");
     if (!composeCmd) {
       return {
         ok: false,
@@ -409,31 +440,33 @@ export async function deployBridge(
     }
 
     const dirArg = `'${remoteDir}'`;
-    const mkdir = await session.exec(`mkdir -p ${dirArg}`);
+    const mkdir = await logged.exec(`mkdir -p ${dirArg}`);
     if (mkdir.code !== 0) {
       return { ok: false, code: "remote", detail: sanitizeRemoteDetail(mkdir.stderr || mkdir.stdout) };
     }
 
-    await session.writeFile(`${remoteDir}/compose.yml`, buildRemoteCompose({
+    await logged.writeFile(`${remoteDir}/compose.yml`, buildRemoteCompose({
       imageRef,
       ingestKey,
       domain,
       bridgeVersion: imageTag,
     }));
-    await session.writeFile(`${remoteDir}/Caddyfile`, buildRemoteCaddyfile(domain));
+    await logged.writeFile(`${remoteDir}/Caddyfile`, buildRemoteCaddyfile(domain));
 
-    const pull = await session.exec(`cd ${dirArg} && ${composeCmd} pull`);
+    const pull = await logged.exec(`cd ${dirArg} && ${composeCmd} pull`);
     if (pull.code !== 0) {
       return { ok: false, code: "pull", detail: sanitizeRemoteDetail(pull.stderr || pull.stdout) };
     }
 
-    const up = await session.exec(`cd ${dirArg} && ${composeCmd} up -d --remove-orphans`);
+    const up = await logged.exec(`cd ${dirArg} && ${composeCmd} up -d --remove-orphans`);
     if (up.code !== 0) {
       return { ok: false, code: "up", detail: sanitizeRemoteDetail(up.stderr || up.stdout) };
     }
 
     for (let attempt = 0; attempt < healthAttempts; attempt += 1) {
+      emit(`health: attempt ${attempt + 1}/${healthAttempts} ${bridgeUrl}/healthz`);
       if (await checkHealth(`${bridgeUrl}/healthz`)) {
+        emit("health: ok");
         return {
           ok: true,
           domain,
@@ -448,6 +481,7 @@ export async function deployBridge(
       if (attempt < healthAttempts - 1) await sleep(healthIntervalMs);
     }
 
+    emit(`health: failed after ${healthAttempts} attempts`);
     return {
       ok: false,
       code: "health",
@@ -469,7 +503,7 @@ export async function disconnectBridge(
     remoteDir: string;
     expectedHostKeyFingerprint?: string;
   },
-  deps: { connect?: SshConnector } = {}
+  deps: { connect?: SshConnector; onLog?: (message: string) => void } = {}
 ): Promise<BridgeDisconnectOutcome> {
   const sshHost = normalizeSshHost(config.sshHost);
   const sshUser = normalizeSshUser(config.sshUser);
@@ -480,6 +514,7 @@ export async function disconnectBridge(
   }
 
   const connect = deps.connect ?? connectWithSsh2;
+  const emit = deps.onLog ?? (() => undefined);
   let connected: SshConnectResult;
   try {
     connected = await connect({
@@ -491,17 +526,21 @@ export async function disconnectBridge(
     });
   } catch (error) {
     const code = (error as { bridgeCode?: BridgeDeployErrorCode }).bridgeCode;
+    emit(`ssh connection failed (${code ?? "connect"})`);
     if (code === "auth") return { ok: false, code: "auth" };
     if (code === "host_key") return { ok: false, code: "host_key" };
     return { ok: false, code: "connect" };
   }
 
   const session = connected.session;
+  emit(`ssh connected (fingerprint ${connected.hostKeyFingerprint})`);
+  const logged = withSessionLogging(session, emit);
   try {
-    const composeCmd = await detectComposeCommand(session);
+    const composeCmd = await detectComposeCommand(logged);
+    emit(composeCmd ? `compose: ${composeCmd}` : "compose: not found");
     if (!composeCmd) return { ok: false, code: "compose_missing" as const };
 
-    const down = await session.exec(`cd '${remoteDir}' && ${composeCmd} down --remove-orphans`);
+    const down = await logged.exec(`cd '${remoteDir}' && ${composeCmd} down --remove-orphans`);
     if (down.code !== 0) {
       return { ok: false, code: "remote", detail: sanitizeRemoteDetail(down.stderr || down.stdout) };
     }

@@ -1,6 +1,6 @@
 import "server-only";
 import { decryptString, encryptString } from "./auth-store";
-import { getStatementRow, runStatement } from "./sqlite";
+import { getStatementRow, prepare, runStatement, withTransaction } from "./sqlite";
 
 const GET_DEPLOYMENT_SQL = `SELECT bridge_url, key_cipher, ssh_host, ssh_port, ssh_user,
   ssh_key_cipher, host_key_fingerprint, remote_dir, image_tag, deployed_at,
@@ -33,6 +33,17 @@ const UPDATE_PUSH_STATE_SQL = `UPDATE bridge_deployments
   WHERE steam_id = ?`;
 
 const DELETE_DEPLOYMENT_SQL = "DELETE FROM bridge_deployments WHERE steam_id = ?";
+
+const INSERT_BRIDGE_EVENT_SQL =
+  "INSERT INTO bridge_events (steam_id, created_at, message) VALUES (?, ?, ?)";
+
+const PRUNE_BRIDGE_EVENTS_SQL = `DELETE FROM bridge_events
+  WHERE steam_id = ? AND id NOT IN (
+    SELECT id FROM bridge_events WHERE steam_id = ? ORDER BY id DESC LIMIT 200
+  )`;
+
+const SELECT_BRIDGE_EVENTS_SQL = `SELECT id, created_at, message FROM bridge_events
+  WHERE steam_id = ? ORDER BY id DESC LIMIT ?`;
 
 export interface BridgeDeploymentInput {
   steamId: string;
@@ -82,6 +93,46 @@ interface BridgeDeploymentRow {
   last_hash?: string | null;
   last_push_at?: number | null;
   last_error?: string | null;
+}
+
+export interface BridgeEvent {
+  id?: number;
+  createdAt: number;
+  message: string;
+}
+
+interface BridgeEventRow {
+  id?: number;
+  created_at?: number;
+  message?: string;
+}
+
+export async function appendBridgeEvents(steamId: string, events: BridgeEvent[]): Promise<boolean> {
+  if (!events.length) return true;
+  return (
+    (await withTransaction((db) => {
+      const insert = db.prepare(INSERT_BRIDGE_EVENT_SQL);
+      for (const event of events) {
+        insert.run(steamId, event.createdAt, event.message);
+      }
+      db.prepare(PRUNE_BRIDGE_EVENTS_SQL).run(steamId, steamId);
+      return true;
+    })) ?? false
+  );
+}
+
+export async function getBridgeEvents(steamId: string, limit = 25): Promise<BridgeEvent[]> {
+  const statement = await prepare(SELECT_BRIDGE_EVENTS_SQL);
+  if (!statement) return [];
+  try {
+    const rows = statement.all(steamId, limit) as BridgeEventRow[];
+    return rows
+      .filter((row) => typeof row.message === "string")
+      .map((row) => ({ id: row.id ?? 0, createdAt: row.created_at ?? 0, message: row.message as string }))
+      .reverse();
+  } catch {
+    return [];
+  }
 }
 
 export async function getBridgeDeployment(steamId: string): Promise<BridgeDeployment | undefined> {

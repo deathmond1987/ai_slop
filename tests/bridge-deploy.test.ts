@@ -261,6 +261,80 @@ test("deploy happy path writes files, pulls, starts and health-checks", async ()
   assert.equal(connector.calls[0]?.expectedHostKeyFingerprint, undefined);
 });
 
+test("deploy logs each step without leaking secrets", async () => {
+  const fake = makeFakeSession();
+  const lines: string[] = [];
+  const ingestKey = generateIngestKey();
+  const outcome = await deployBridge(
+    { ...BASE_CONFIG, ingestKey },
+    {
+      connect: makeConnector(fake).connect,
+      ...HEALTHY_DEPS,
+      onLog: (message: string) => {
+        lines.push(message);
+      },
+    }
+  );
+
+  assert.equal(outcome.ok, true);
+  assert.ok(lines.includes("ssh deploy@203.0.113.10:22"));
+  assert.ok(lines.some((line) => line.startsWith("image ")));
+  assert.ok(lines.some((line) => line.startsWith("ssh connected")));
+  assert.ok(lines.includes("compose: docker compose"));
+  assert.ok(lines.includes(`$ mkdir -p '${DEFAULT_REMOTE_DIR}'`));
+  assert.ok(lines.some((line) => line.includes(`write ${DEFAULT_REMOTE_DIR}/compose.yml`)));
+  assert.ok(lines.some((line) => line.includes(`write ${DEFAULT_REMOTE_DIR}/Caddyfile`)));
+  assert.ok(lines.some((line) => line.includes("docker compose pull")));
+  assert.ok(lines.some((line) => line.includes("up -d --remove-orphans")));
+  assert.ok(lines.includes("health: ok"));
+  assert.ok(!lines.some((line) => line.includes(ingestKey)));
+  assert.ok(!lines.some((line) => line.includes("BEGIN OPENSSH PRIVATE KEY")));
+});
+
+test("deploy logs remote command failures", async () => {
+  const fake = makeFakeSession({
+    pullCode: 1,
+    pullStderr: "denied: requested access to the resource is denied",
+  });
+  const lines: string[] = [];
+  const outcome = await deployBridge(BASE_CONFIG, {
+    connect: makeConnector(fake).connect,
+    ...HEALTHY_DEPS,
+    onLog: (message: string) => {
+      lines.push(message);
+    },
+  });
+
+  assert.equal(outcome.ok, false);
+  if (outcome.ok) return;
+  assert.equal(outcome.code, "pull");
+  assert.ok(lines.includes("! exit 1: denied: requested access to the resource is denied"));
+});
+
+test("disconnect logs remote steps", async () => {
+  const fake = makeFakeSession();
+  const lines: string[] = [];
+  const outcome = await disconnectBridge(
+    {
+      sshHost: BASE_CONFIG.sshHost,
+      sshPort: 22,
+      sshUser: BASE_CONFIG.sshUser,
+      sshKey: BASE_CONFIG.sshKey,
+      remoteDir: DEFAULT_REMOTE_DIR,
+    },
+    {
+      connect: makeConnector(fake).connect,
+      onLog: (message: string) => {
+        lines.push(message);
+      },
+    }
+  );
+
+  assert.equal(outcome.ok, true);
+  assert.ok(lines.some((line) => line.startsWith("ssh connected")));
+  assert.ok(lines.some((line) => line.includes("down --remove-orphans")));
+});
+
 test("deploy rejects invalid input before connecting", async () => {
   let connected = false;
   const connector = makeConnector(null, {

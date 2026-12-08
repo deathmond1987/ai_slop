@@ -10,7 +10,7 @@ import {
 import { BridgeDeployForm } from "@/components/BridgeDeployForm";
 import { CalendarExportButton } from "@/components/CalendarExportButton";
 import { CalendarSubscriptionModalTrigger } from "@/components/CalendarSubscriptionModalTrigger";
-import type { BridgeStatus } from "@/lib/bridge-store";
+import type { BridgeEvent, BridgeStatus } from "@/lib/bridge-store";
 import { getT } from "@/lib/i18n";
 
 const BRIDGE_ERROR_STATUSES = new Set([
@@ -32,6 +32,22 @@ function formatPushTime(ms: number): string {
   return `${new Date(ms).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
+function BridgeLogBox({ events, title }: { events: BridgeEvent[]; title: string }) {
+  if (!events.length) return null;
+  return (
+    <div className="rounded border border-zinc-200 dark:border-zinc-800 px-2 py-1 flex flex-col gap-1">
+      <span className="text-xs font-medium">{title}</span>
+      <div className="max-h-36 overflow-y-auto font-mono text-[11px] leading-4 opacity-80 whitespace-pre-wrap break-all">
+        {events.map((event) => (
+          <div key={event.id}>
+            {`${new Date(event.createdAt).toISOString().slice(11, 19)} ${event.message}`}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export async function CalendarSubscriptionMenu({
   steamId,
   feedPath,
@@ -42,6 +58,7 @@ export async function CalendarSubscriptionMenu({
   feedStatus,
   bridge,
   bridgeFlash,
+  bridgeEvents,
   openGoogle = false,
 }: {
   steamId: string;
@@ -53,6 +70,7 @@ export async function CalendarSubscriptionMenu({
   feedStatus?: string;
   bridge?: BridgeStatus;
   bridgeFlash?: string;
+  bridgeEvents?: BridgeEvent[];
   openGoogle?: boolean;
 }) {
   const t = await getT(steamId);
@@ -82,6 +100,9 @@ export async function CalendarSubscriptionMenu({
       {t(`calendar.bridge.flash.${bridgeFlash}`)}
     </div>
   ) : null;
+  const bridgeLogBox = (
+    <BridgeLogBox events={bridgeEvents ?? []} title={t("calendar.bridge.logs.title")} />
+  );
   const bridgeSection = bridge?.configured ? (
     <div className="rounded border border-zinc-200 dark:border-zinc-800 px-2 py-2 flex flex-col gap-1">
       <span className="text-xs font-medium">
@@ -148,6 +169,7 @@ export async function CalendarSubscriptionMenu({
     <>
       {feedFlash}
       {bridgeFlashBox}
+      {bridgeLogBox}
       {bridgeSection}
       {googleHelp}
       {googleUrl && !showGoogleHelp ? (
@@ -196,6 +218,7 @@ export async function CalendarSubscriptionMenu({
     <>
       {feedFlash}
       {bridgeFlashBox}
+      {bridgeLogBox}
       {bridgeSection}
       <p className="text-xs opacity-70">{t("calendar.feed.noToken")}</p>
       <div className="flex items-center gap-2 flex-wrap">

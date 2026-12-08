@@ -124,6 +124,7 @@
   "calendar.bridge.deploy.sshKeyPlaceholder": "Paste the private key file contents (BEGIN ... END)",
   "calendar.bridge.deploy.remoteDir": "Remote directory (optional)",
   "calendar.bridge.deploy.submit": "Deploy bridge",
+  "calendar.bridge.logs.title": "Deploy log",
   "calendar.bridge.flash.deployed": "Bridge deployed. The feed URL below now points at your server — add it in Google Calendar.",
   "calendar.bridge.flash.redeployed": "Bridge redeployed and feed updated.",
   "calendar.bridge.flash.synced": "Feed synced to the bridge.",

@@ -84,6 +84,14 @@ CREATE TABLE IF NOT EXISTS bridge_deployments (
   last_error TEXT
 );
 
+CREATE TABLE IF NOT EXISTS bridge_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  steam_id TEXT NOT NULL REFERENCES users(steam_id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  message TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS bridge_events_steam_id_idx ON bridge_events (steam_id, id);
+
 ${EARLY_ACCESS_BLACKLIST_TABLE_SQL}
 ${MANUAL_RELEASE_DATES_TABLE_SQL}
 `;

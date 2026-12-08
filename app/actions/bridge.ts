@@ -16,6 +16,7 @@ import {
 } from "@/lib/bridge-deploy";
 import { pushCalendarSnapshot } from "@/lib/calendar-bridge";
 import {
+  appendBridgeEvents,
   deleteBridgeDeployment,
   getBridgeDeployment,
   saveBridgeDeployment,
@@ -52,6 +53,24 @@ function firstInvalidCode(values: Array<string | undefined>): string | undefined
   return values.find((value) => value === undefined) ? "invalid_input" : undefined;
 }
 
+function createBridgeLogger(steamId: string): {
+  onLog: (message: string) => void;
+  drain: () => Promise<void>;
+} {
+  const lines: Array<{ createdAt: number; message: string }> = [];
+  return {
+    onLog: (message: string) => {
+      lines.push({ createdAt: Date.now(), message });
+      logDebug("bridge.log", { steamId, message });
+    },
+    drain: async () => {
+      if (!lines.length) return;
+      const batch = lines.splice(0, lines.length);
+      await appendBridgeEvents(steamId, batch);
+    },
+  };
+}
+
 export async function deployBridgeAction(formData: FormData): Promise<void> {
   const session = await requireSteamSession();
   if (!session) {
@@ -65,10 +84,13 @@ export async function deployBridgeAction(formData: FormData): Promise<void> {
   const sshPort = normalizeSshPort(stringField(formData, "sshPort")) ?? 22;
   const sshKey = String(stringField(formData, "sshKey") ?? "").trim();
   const remoteDir = normalizeRemoteDir(stringField(formData, "remoteDir"));
+  const logger = createBridgeLogger(session.steamId);
 
   const invalid = firstInvalidCode([domain, sshHost, sshUser, sshKey || undefined, remoteDir]);
   if (invalid || !sshKey) {
     logDebug("bridge.deploy.invalid_input");
+    logger.onLog("deploy stopped: invalid input");
+    await logger.drain();
     redirectBridge(invalid ?? "invalid_input", formData);
   }
   if (!domain || !sshHost || !sshUser || !remoteDir) {
@@ -76,18 +98,23 @@ export async function deployBridgeAction(formData: FormData): Promise<void> {
   }
 
   const existing = await getBridgeDeployment(session.steamId);
-  const outcome = await deployBridge({
-    domain,
-    sshHost,
-    sshPort,
-    sshUser,
-    sshKey,
-    remoteDir,
-    expectedHostKeyFingerprint: existing?.hostKeyFingerprint,
-  });
+  const outcome = await deployBridge(
+    {
+      domain,
+      sshHost,
+      sshPort,
+      sshUser,
+      sshKey,
+      remoteDir,
+      expectedHostKeyFingerprint: existing?.hostKeyFingerprint,
+    },
+    { onLog: logger.onLog }
+  );
 
   if (!outcome.ok) {
     logDebug("bridge.deploy_failed", { code: outcome.code, detail: outcome.detail });
+    logger.onLog(`deploy failed (${outcome.code})${outcome.detail ? `: ${outcome.detail}` : ""}`);
+    await logger.drain();
     redirectBridge(outcome.code, formData);
   }
 
@@ -105,6 +132,8 @@ export async function deployBridgeAction(formData: FormData): Promise<void> {
   });
   if (!saved) {
     logDebug("bridge.deploy.save_failed");
+    logger.onLog("deploy failed (save_failed): could not store bridge settings");
+    await logger.drain();
     redirectBridge("save_failed", formData);
   }
 
@@ -115,9 +144,12 @@ export async function deployBridgeAction(formData: FormData): Promise<void> {
   if (feedToken) {
     const push = await pushCalendarSnapshot(session.steamId, { force: true });
     logDebug("bridge.deploy.initial_push", { pushed: push.pushed, reason: push.reason });
+    logger.onLog(`initial push: ${push.pushed ? "ok" : push.reason}`);
   }
 
+  logger.onLog(`deploy ok: ${outcome.bridgeUrl}`);
   logDebug("bridge.deployed", { domain });
+  await logger.drain();
   redirectBridge("deployed", formData);
 }
 
@@ -128,6 +160,7 @@ export async function redeployBridgeAction(formData: FormData): Promise<void> {
     redirect("/auth/login");
   }
 
+  const logger = createBridgeLogger(session.steamId);
   const deployment = await getBridgeDeployment(session.steamId);
   if (!deployment) {
     redirectBridge("not_configured", formData);
@@ -141,23 +174,30 @@ export async function redeployBridgeAction(formData: FormData): Promise<void> {
   }
   if (!domain) {
     logDebug("bridge.redeploy.invalid_stored_url");
+    logger.onLog("redeploy stopped: stored bridge URL is invalid");
+    await logger.drain();
     redirectBridge("not_configured", formData);
   }
 
-  const outcome = await deployBridge({
-    domain,
-    sshHost: deployment.sshHost,
-    sshPort: deployment.sshPort,
-    sshUser: deployment.sshUser,
-    sshKey: deployment.sshKey,
-    remoteDir: deployment.remoteDir,
-    imageTag: deployment.imageTag,
-    ingestKey: deployment.ingestKey,
-    expectedHostKeyFingerprint: deployment.hostKeyFingerprint,
-  });
+  const outcome = await deployBridge(
+    {
+      domain,
+      sshHost: deployment.sshHost,
+      sshPort: deployment.sshPort,
+      sshUser: deployment.sshUser,
+      sshKey: deployment.sshKey,
+      remoteDir: deployment.remoteDir,
+      imageTag: deployment.imageTag,
+      ingestKey: deployment.ingestKey,
+      expectedHostKeyFingerprint: deployment.hostKeyFingerprint,
+    },
+    { onLog: logger.onLog }
+  );
 
   if (!outcome.ok) {
     logDebug("bridge.redeploy_failed", { code: outcome.code, detail: outcome.detail });
+    logger.onLog(`redeploy failed (${outcome.code})${outcome.detail ? `: ${outcome.detail}` : ""}`);
+    await logger.drain();
     redirectBridge(outcome.code, formData);
   }
 
@@ -176,6 +216,9 @@ export async function redeployBridgeAction(formData: FormData): Promise<void> {
 
   const push = await pushCalendarSnapshot(session.steamId, { force: true });
   logDebug("bridge.redeploy.done", { pushed: push.pushed, reason: push.reason });
+  logger.onLog(`redeploy ok: ${outcome.bridgeUrl}`);
+  logger.onLog(`feed push: ${push.pushed ? "ok" : push.reason}`);
+  await logger.drain();
   redirectBridge("redeployed", formData);
 }
 
@@ -191,7 +234,10 @@ export async function syncBridgeNowAction(formData: FormData): Promise<void> {
     redirectBridge("not_configured", formData);
   }
 
+  const logger = createBridgeLogger(session.steamId);
   const push = await pushCalendarSnapshot(session.steamId, { force: true });
+  logger.onLog(`sync: ${push.pushed ? "ok" : push.reason}${push.detail ? `: ${push.detail}` : ""}`);
+  await logger.drain();
   if (push.pushed) redirectBridge("synced", formData);
   if (push.reason === "unchanged") redirectBridge("sync_unchanged", formData);
   if (push.reason === "no_feed") redirectBridge("no_feed", formData);
@@ -211,21 +257,31 @@ export async function disconnectBridgeAction(formData: FormData): Promise<void> 
     redirectBridge("not_configured", formData);
   }
 
-  const outcome = await disconnectBridge({
-    sshHost: deployment.sshHost,
-    sshPort: deployment.sshPort,
-    sshUser: deployment.sshUser,
-    sshKey: deployment.sshKey,
-    remoteDir: deployment.remoteDir,
-    expectedHostKeyFingerprint: deployment.hostKeyFingerprint,
-  });
+  const logger = createBridgeLogger(session.steamId);
+  const outcome = await disconnectBridge(
+    {
+      sshHost: deployment.sshHost,
+      sshPort: deployment.sshPort,
+      sshUser: deployment.sshUser,
+      sshKey: deployment.sshKey,
+      remoteDir: deployment.remoteDir,
+      expectedHostKeyFingerprint: deployment.hostKeyFingerprint,
+    },
+    { onLog: logger.onLog }
+  );
 
   if (!outcome.ok) {
     logDebug("bridge.disconnect_failed", { code: outcome.code, detail: outcome.detail });
+    logger.onLog(
+      `disconnect failed (${outcome.code ?? "remote"})${outcome.detail ? `: ${outcome.detail}` : ""}`
+    );
+    await logger.drain();
     redirectBridge(outcome.code ?? "remote", formData);
   }
 
   await deleteBridgeDeployment(session.steamId);
   logDebug("bridge.disconnected");
+  logger.onLog("disconnect ok: remote stack removed");
+  await logger.drain();
   redirectBridge("disconnected", formData);
 }

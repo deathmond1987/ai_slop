@@ -13,8 +13,10 @@ process.env.DB_SQLITE_PATH = path.join(tempDir, "bridge-store.sqlite");
 
 const { createDbSession } = await import("../lib/auth-store.ts");
 const {
+  appendBridgeEvents,
   saveBridgeDeployment,
   getBridgeDeployment,
+  getBridgeEvents,
   getBridgeStatus,
   updateBridgePushState,
   deleteBridgeDeployment,
@@ -139,6 +141,53 @@ test("bridge sync paths are inert without a deployment", async () => {
 
   const revoke = await notifyBridgeRevocation(unknownSteamId, "sometoken");
   assert.equal(revoke, false);
+});
+
+test("bridge events roundtrip, limit and pruning", async () => {
+  const appended = await appendBridgeEvents(steamId, [
+    { createdAt: 1000, message: "ssh deploy@203.0.113.10:22" },
+    { createdAt: 1001, message: "image ghcr.io/example/bridge:1.0.18" },
+    { createdAt: 1002, message: "health: ok" },
+  ]);
+  assert.equal(appended, true);
+
+  const events = await getBridgeEvents(steamId, 25);
+  assert.equal(events.length, 3);
+  assert.deepEqual(
+    events.map((event) => event.message),
+    [
+      "ssh deploy@203.0.113.10:22",
+      "image ghcr.io/example/bridge:1.0.18",
+      "health: ok",
+    ]
+  );
+  assert.ok(events.every((event) => typeof event.id === "number" && event.id > 0));
+  assert.ok((events[0]?.createdAt ?? 0) < (events[1]?.createdAt ?? 0));
+
+  const limited = await getBridgeEvents(steamId, 2);
+  assert.equal(limited.length, 2);
+  assert.deepEqual(
+    limited.map((event) => event.message),
+    ["image ghcr.io/example/bridge:1.0.18", "health: ok"]
+  );
+
+  const many = Array.from({ length: 250 }, (_, index) => ({
+    createdAt: 2000 + index,
+    message: `line ${index}`,
+  }));
+  assert.equal(await appendBridgeEvents(steamId, many), true);
+  const pruned = await getBridgeEvents(steamId, 500);
+  assert.equal(pruned.length, 200);
+  assert.equal(pruned[0]?.message, "line 50");
+  assert.equal(pruned[199]?.message, "line 249");
+
+  assert.equal(
+    await appendBridgeEvents(unknownSteamId, [{ createdAt: 1, message: "orphan" }]),
+    false
+  );
+  assert.deepEqual(await getBridgeEvents(unknownSteamId, 25), []);
+
+  assert.equal(await appendBridgeEvents(steamId, []), true);
 });
 
 test("delete removes the deployment row", async () => {

@@ -124,6 +124,7 @@
   "calendar.bridge.deploy.sshKeyPlaceholder": "Вставьте содержимое файла приватного ключа (BEGIN ... END)",
   "calendar.bridge.deploy.remoteDir": "Удалённая папка (необязательно)",
   "calendar.bridge.deploy.submit": "Задеплоить мост",
+  "calendar.bridge.logs.title": "Журнал деплоя",
   "calendar.bridge.flash.deployed": "Мост задеплоен. Ссылка фида ниже теперь указывает на ваш сервер — добавьте её в Google Calendar.",
   "calendar.bridge.flash.redeployed": "Мост переразвёрнут, фид обновлён.",
   "calendar.bridge.flash.synced": "Фид синхронизирован с мостом.",

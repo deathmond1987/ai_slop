@@ -12,7 +12,7 @@ import {
   calendarFeedUrl,
   googleCalendarImportUrl,
 } from "@/lib/calendar-feed-link";
-import { getBridgeStatus } from "@/lib/bridge-store";
+import { getBridgeEvents, getBridgeStatus } from "@/lib/bridge-store";
 import { getCalendarView, parseCalendarSide, parseView } from "@/lib/display-mode";
 import { logDebug } from "@/lib/debug";
 import { getLang, getT } from "@/lib/i18n";
@@ -75,9 +75,10 @@ export default async function CalendarPage({
   const side = parseCalendarSide(sp.side);
   const requestHeaders = await headers();
   const origin = getExternalOriginFromHeaders(requestHeaders);
-  const [feedToken, bridgeStatus] = await Promise.all([
+  const [feedToken, bridgeStatus, bridgeEvents] = await Promise.all([
     getCalendarFeedToken(session.steamId),
     getBridgeStatus(session.steamId),
+    getBridgeEvents(session.steamId, 25),
   ]);
   const feedPath = feedToken ? calendarFeedPath(feedToken) : undefined;
   const localFeedUrl = feedToken && origin ? calendarFeedUrl(origin, feedToken) : undefined;
@@ -130,6 +131,7 @@ export default async function CalendarPage({
           feedStatus={feedStatus}
           bridge={bridgeStatus}
           bridgeFlash={bridgeFlash}
+          bridgeEvents={bridgeEvents}
           openGoogle={openGoogle}
         />
       </div>

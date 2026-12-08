@@ -133,6 +133,14 @@ test("calendar subscription button opens the wishlist-style modal shell", () => 
   assert.ok(modalShellSource.includes("aria-modal=\"true\""));
 });
 
+test("calendar subscription menu shows the bridge deploy log", () => {
+  assert.ok(pageSource.includes("getBridgeEvents(session.steamId, 25)"));
+  assert.ok(pageSource.includes("bridgeEvents={bridgeEvents}"));
+  assert.ok(subscriptionMenuSource.includes("<BridgeLogBox"));
+  assert.ok(subscriptionMenuSource.includes('t("calendar.bridge.logs.title")'));
+  assert.ok(subscriptionMenuSource.includes("max-h-36 overflow-y-auto font-mono"));
+});
+
 test("google calendar desktop translation keys exist in both dictionaries", () => {
   for (const dict of [en, ru]) {
     assert.ok(dict["calendar.google.help"]);
