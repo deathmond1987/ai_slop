@@ -125,9 +125,9 @@ body {
   border-radius: 0.375rem;
   background: var(--surface);
   color: var(--foreground);
-  padding: calc(0.25rem * var(--ui-scale)) calc(0.5rem * var(--ui-scale));
-  font-size: var(--text-scale-10);
-  line-height: 1;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
 }
 
 .calendar-subscription-trigger:hover {
