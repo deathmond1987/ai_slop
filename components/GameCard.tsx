@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { DRAG_MIME } from "./DayDropZone";
 import { consumeDropHandled } from "./drag-drop-state";
 import { createPortal } from "react-dom";
@@ -9,6 +9,14 @@ import Image from "next/image";
 import { tFor, formatDateWithYear, formatPlaytime, formatTemplate } from "@/lib/i18n-core";
 import { steamAppUrl } from "@/lib/steam-app";
 import type { Lang, UpcomingGame } from "@/lib/types";
+
+const subscribeToNothing = () => () => {};
+const desktopSnapshot = () => Boolean(window.__TAURI__);
+const serverSnapshot = () => false;
+
+function useIsDesktop() {
+  return useSyncExternalStore(subscribeToNothing, desktopSnapshot, serverSnapshot);
+}
 
 function priceParts(game: UpcomingGame): {
   priceText?: string;
@@ -72,6 +80,12 @@ export function GameCard({
 }) {
   const t = tFor(lang);
   const [open, setOpen] = useState(false);
+  const desktop = useIsDesktop();
+  const desktopCard = desktop && !disableNestedModal;
+  const cardHref = desktopCard ? undefined : game.steamUrl;
+  const cardTarget = desktopCard ? undefined : "_blank";
+  const cardRel = desktopCard ? undefined : "noopener noreferrer";
+  const cardExternal = desktop && disableNestedModal ? "true" : undefined;
 
   const close = useCallback(() => setOpen(false), []);
 
@@ -179,9 +193,10 @@ export function GameCard({
     return (
       <>
         <a
-          href={game.steamUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+          href={cardHref}
+          target={cardTarget}
+          rel={cardRel}
+          data-external={cardExternal}
           onClick={(e) => {
             if (disableNestedModal || e.metaKey || e.ctrlKey || e.shiftKey) return;
             e.preventDefault();
@@ -234,9 +249,10 @@ export function GameCard({
     return (
       <>
         <a
-          href={game.steamUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+          href={cardHref}
+          target={cardTarget}
+          rel={cardRel}
+          data-external={cardExternal}
           onClick={(e) => {
             if (disableNestedModal || e.metaKey || e.ctrlKey || e.shiftKey) return;
             e.preventDefault();
@@ -277,9 +293,10 @@ export function GameCard({
   return (
     <>
       <a
-        href={game.steamUrl}
-        target="_blank"
-        rel="noopener noreferrer"
+        href={cardHref}
+        target={cardTarget}
+        rel={cardRel}
+        data-external={cardExternal}
         onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey) return;
           e.preventDefault();
@@ -423,6 +440,7 @@ function GameModal({
                   href={game.dateSourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  data-external="true"
                   className="rounded bg-amber-200 text-amber-900 px-2 py-0.5 font-medium hover:bg-amber-300"
                 >
                   {t("calendar.notFromSteam")}
@@ -475,6 +493,7 @@ function GameModal({
                         href={steamAppUrl(game.fullgame.appid)}
                 target="_blank"
                 rel="noopener noreferrer"
+                data-external="true"
                 className="hover:underline"
               >
                 {fullgameName}
@@ -547,6 +566,7 @@ function GameModal({
               href={game.steamUrl}
               target="_blank"
               rel="noopener noreferrer"
+              data-external="true"
               className="inline-flex items-center justify-center rounded bg-blue-600 hover:bg-blue-700 text-white text-sm px-3 py-1.5 font-medium"
             >
               {t("modal.openSteam")}
