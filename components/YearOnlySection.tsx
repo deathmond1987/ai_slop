@@ -16,7 +16,7 @@ export function YearOnlySection({
   const t = tFor(lang);
   if (!games.length) return null;
 
-  const rows = Math.ceil(games.length / 4);
+  const rows = Math.ceil(games.length / 5);
   const yearOnlyStyle = {
     "--calendar-year-block-min": `calc(${rows} * var(--compact-card-height) + var(--calendar-year-block-title-min))`,
   } as CSSProperties;

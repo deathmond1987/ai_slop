@@ -1076,8 +1076,7 @@ body:has(.onboarding-page) .settings-remove-btn:hover {
 }
 
 .compact-grid.year-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  max-width: calc(100% * var(--compact-grid-scale));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .compact-grid .compact-game-card,
