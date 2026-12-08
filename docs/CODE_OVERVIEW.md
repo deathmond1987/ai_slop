@@ -154,6 +154,7 @@ Workflow "Release desktop packages and container image from main tag":
 - `preflight` uses tag name as release version, marks pre-release when version contains `-`, и вычисляет `image_path` вида `<repository-owner>/steam-calendar`;
 - `checks` job выполняет `npm ci` и `npm run check`, передавая release version в `STEAM_CALENDAR_VERSION`;
 - `docker` job собирает production container image и публикует его в GHCR через встроенный `secrets.GITHUB_TOKEN` и `github.actor`, без внешних PAT или `GHCR_TOKEN`, и передает release version в `STEAM_CALENDAR_VERSION` как Docker build arg;
+- `docker-bridge` job собирает образ моста Google Calendar из `bridge/Dockerfile` (context `bridge/`) и публикует его в `ghcr.io/<repository-owner>/steam-calendar-bridge` с той же схемой тегов; release notes и summary содержат секцию bridge-образа;
 - GitHub может автоматически связать GHCR-пакет с репозиторием и показать его в Packages главной страницы репозитория;
 - `docker` job использует `linux/amd64`, `linux/arm64`, GHA cache и добавляет `latest` только для non-pre-release версий;
 - `desktop` job использует matrix `linux`/`windows`, вызывает `bash desktop/build.sh <platform>` и загружает artifacts из `out/linux` или `out/windows`; desktop builder images собираются локально внутри этих задач и не публикуются в registry;
@@ -991,3 +992,29 @@ Client component game card/modal renderer.
 - Типы артефактов: HTML dumps календаря/настроек/home, текстовые headers, stdout/stderr логи, JSON ответы wishlist total, SQLite test DB/SHM/WAL файлы, Playwright smoke logs, временные инспекционные `.mjs`/`.ts` скрипты.
 - Некоторые файлы имеют `.ts` расширения и формально могут попадать в TypeScript project include из-за `tsconfig.json` include patterns; они не должны рассматриваться как production source.
 - Каталог не описан в main file inventory и используется как рабочий scratch space для отладки calendar, session, wishlist, Steam API и Playwright проверок.
+
+## Google Calendar bridge
+
+- `bridge/README.md` — описание моста: API, env-переменные, ручной деплой.
+- `bridge/server.mjs` — точка входа: конфиг, store, ключи, rate limiters, graceful shutdown.
+- `bridge/lib/config.mjs` — чтение env: `BRIDGE_HOST`, `BRIDGE_PORT` (3001), `BRIDGE_DB_PATH`, `BRIDGE_INGEST_KEYS`, `BRIDGE_VERSION`, `BRIDGE_FEED_TTL_DAYS` (60), `BRIDGE_MAX_INGEST_BYTES` (5 MB), rate limits.
+- `bridge/lib/keys.mjs` — sha256-хэши ingest-ключей из env, constant-time сравнение.
+- `bridge/lib/store.mjs` — SQLite (`node:sqlite`): таблица `feeds` (token_hash, ics, generated_at), TTL-purge.
+- `bridge/lib/validation.mjs` — проверка токена фида (base64url 16–128), валидность VCALENDAR, `generatedAt`.
+- `bridge/lib/ratelimit.mjs` — скользящий limit per-IP с periodic sweep.
+- `bridge/lib/handler.mjs` — маршруты: `GET /healthz`, `POST|DELETE /ingest` (Bearer), `GET /f/<token>` (ETag/Last-Modified/no-cache/noindex, 304); маскирование токенов в логах.
+- `bridge/Dockerfile` — `node:24-alpine`, без build-шага, non-root, HEALTHCHECK через `/healthz`.
+- `bridge/compose.yml` — сервис `bridge` + `caddy:2-alpine` в профиле `tls` (порты 80/443, volume `bridge_data`).
+- `bridge/Caddyfile` — site-адрес из `BRIDGE_DOMAIN`, `reverse_proxy bridge:3001`, automatic HTTPS.
+- `bridge/tests/*.test.mjs` — 30 тестов: keys, validation, store, handler (через реальный HTTP-сервер). Запуск: `npm run test:bridge`.
+- `lib/bridge-store.ts` — таблица `bridge_deployments`: шифрование ingest-ключа и SSH-ключа, `getBridgeStatus` без секретов, частичный update push-state, upsert сбрасывает `last_hash`/`last_push_at`/`last_error`.
+- `lib/bridge-deploy.ts` — нормализация и валидация ввода домена/SSH/каталога/тега, шаблоны remote `compose.yml` и `Caddyfile`, TOFU host key, оркестрация `deployBridge` (detect compose → mkdir → write files → pull → up -d → health retries 15×5s) и `disconnectBridge` (`down --remove-orphans`); dependency injection (`connect`/`checkHealth`/`sleep`) для тестов; коды ошибок `invalid_*`, `connect`, `auth`, `host_key`, `compose_missing`, `remote`, `pull`, `up`, `health`.
+- `lib/calendar-bridge.ts` — `pushCalendarSnapshot` (sha256 по `.ics`, пропуск при `unchanged`, POST `/ingest`, timeout 30s) и `notifyBridgeRevocation` (DELETE `/ingest`, best-effort).
+- `app/actions/bridge.ts` — server actions `deployBridgeAction`, `redeployBridgeAction`, `syncBridgeNowAction`, `disconnectBridgeAction`; редиректы `/calendar?bridge=<status>&month=&view=`.
+- `app/actions/calendar-feed.ts` — после создания ссылки пушит снапшот в мост; при отзыве уведомляет мост.
+- `components/BridgeDeployForm.tsx` — форма деплоя (домен, SSH-хост/порт/пользователь/приватный ключ, удалённая папка) внутри `<details>`.
+- `components/CalendarSubscriptionMenu.tsx` — секция моста: статус, lastSync, ошибки, кнопки sync/redeploy/disconnect либо форма деплоя; flash-сообщения `calendar.bridge.flash.*`.
+- `app/settings/page.tsx` — карточка `bridge-card`: статус моста, lastSync, последняя ошибка, ссылка на управление.
+- `tests/bridge-deploy.test.ts` — нормализации, шаблоны, оркестрация с fake SSH-сессией, i18n parity bridge-ключей, UI source-asserts.
+- `tests/bridge-store.test.ts` — roundtrip шифрования, статус без секретов, частичные update push-state, сброс при redeploy, inert-пути без деплоя.
+- `scripts/release/version.mjs` — синхронизирует версию и в `bridge/package.json`.

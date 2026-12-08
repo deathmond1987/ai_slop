@@ -127,7 +127,7 @@ interface EncryptionKeyCandidate {
   key: Buffer;
 }
 
-function hashToken(token: string): string {
+export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
@@ -309,7 +309,7 @@ async function decryptWithKey(
   return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8");
 }
 
-async function encryptString(value: string): Promise<string> {
+export async function encryptString(value: string): Promise<string> {
   const key = await getEncryptionKey();
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
@@ -323,7 +323,7 @@ async function encryptString(value: string): Promise<string> {
   ].join(".");
 }
 
-async function decryptString(value?: string | null): Promise<string | undefined> {
+export async function decryptString(value?: string | null): Promise<string | undefined> {
   if (!value || !value.includes(".")) return undefined;
 
   const parts = value.split(".");

@@ -12,6 +12,7 @@ import {
   calendarFeedUrl,
   googleCalendarImportUrl,
 } from "@/lib/calendar-feed-link";
+import { getBridgeStatus } from "@/lib/bridge-store";
 import { getCalendarView, parseCalendarSide, parseView } from "@/lib/display-mode";
 import { logDebug } from "@/lib/debug";
 import { getLang, getT } from "@/lib/i18n";
@@ -74,11 +75,20 @@ export default async function CalendarPage({
   const side = parseCalendarSide(sp.side);
   const requestHeaders = await headers();
   const origin = getExternalOriginFromHeaders(requestHeaders);
-  const feedToken = await getCalendarFeedToken(session.steamId);
+  const [feedToken, bridgeStatus] = await Promise.all([
+    getCalendarFeedToken(session.steamId),
+    getBridgeStatus(session.steamId),
+  ]);
   const feedPath = feedToken ? calendarFeedPath(feedToken) : undefined;
-  const feedUrl = feedToken && origin ? calendarFeedUrl(origin, feedToken) : undefined;
-  const googleUrl = feedUrl ? googleCalendarImportUrl(feedUrl) : undefined;
+  const localFeedUrl = feedToken && origin ? calendarFeedUrl(origin, feedToken) : undefined;
+  const bridgeFeedUrl =
+    bridgeStatus.configured && bridgeStatus.bridgeUrl && feedToken
+      ? `${bridgeStatus.bridgeUrl.replace(/\/+$/, "")}/f/${feedToken}`
+      : undefined;
+  const publicFeedUrl = bridgeFeedUrl ?? localFeedUrl;
+  const googleUrl = publicFeedUrl ? googleCalendarImportUrl(publicFeedUrl) : undefined;
   const feedStatus = Array.isArray(sp.feed) ? sp.feed[0] : sp.feed;
+  const bridgeFlash = Array.isArray(sp.bridge) ? sp.bridge[0] : sp.bridge;
   const openGoogleParam = Array.isArray(sp.openGoogle) ? sp.openGoogle[0] : sp.openGoogle;
   const openGoogle = openGoogleParam === "1";
   const monthValue = `${year}-${String(month1).padStart(2, "0")}`;
@@ -88,6 +98,8 @@ export default async function CalendarPage({
     month1,
     hasFeedToken: Boolean(feedToken),
     hasOrigin: Boolean(origin),
+    bridgeConfigured: bridgeStatus.configured,
+    bridgeFeedUsed: Boolean(bridgeFeedUrl),
   });
 
   return (
@@ -111,11 +123,13 @@ export default async function CalendarPage({
         <CalendarSubscriptionMenu
           steamId={session.steamId}
           feedPath={feedPath}
-          feedUrl={feedUrl}
+          feedUrl={publicFeedUrl}
           googleUrl={googleUrl}
           monthValue={monthValue}
           view={view}
           feedStatus={feedStatus}
+          bridge={bridgeStatus}
+          bridgeFlash={bridgeFlash}
           openGoogle={openGoogle}
         />
       </div>

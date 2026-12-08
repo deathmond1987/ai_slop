@@ -71,15 +71,16 @@ test("subscription feedback renders inside the subscription modal, not on the ca
   assert.ok(subscriptionMenuSource.includes("href={calendarBackPath}"));
   assert.ok(subscriptionMenuSource.includes('data-external="true"'));
   assert.ok(
-    subscriptionMenuSource.includes(
-      'initialOpen={feedStatus === "created" || feedStatus === "revoked"}',
-    ),
+    subscriptionMenuSource.includes("const hasFlash = Boolean(feedStatus || bridgeFlash)"),
   );
+  assert.ok(subscriptionMenuSource.includes("initialOpen={hasFlash}"));
 });
 
 test("subscription modal stays open after create and revoke submit", () => {
   assert.ok(subscriptionTriggerSource.includes("useState(initialOpen)"));
-  assert.ok(subscriptionMenuSource.includes('key={feedStatus ?? "subscription"}'));
+  assert.ok(
+    subscriptionMenuSource.includes('key={`${feedStatus ?? "subscription"}-${bridgeFlash ?? ""}`}'),
+  );
   assert.ok(!subscriptionTriggerSource.includes("useEffect"));
   assert.ok(subscriptionTriggerSource.includes("router.replace(clearHref"));
 });

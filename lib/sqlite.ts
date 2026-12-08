@@ -67,6 +67,23 @@ CREATE TABLE IF NOT EXISTS calendar_feeds (
 );
 CREATE INDEX IF NOT EXISTS calendar_feeds_steam_id_idx ON calendar_feeds (steam_id);
 
+CREATE TABLE IF NOT EXISTS bridge_deployments (
+  steam_id TEXT PRIMARY KEY REFERENCES users(steam_id) ON DELETE CASCADE,
+  bridge_url TEXT NOT NULL,
+  key_cipher TEXT NOT NULL,
+  ssh_host TEXT NOT NULL,
+  ssh_port INTEGER NOT NULL DEFAULT 22,
+  ssh_user TEXT NOT NULL,
+  ssh_key_cipher TEXT NOT NULL,
+  host_key_fingerprint TEXT,
+  remote_dir TEXT NOT NULL,
+  image_tag TEXT NOT NULL,
+  deployed_at INTEGER NOT NULL,
+  last_hash TEXT,
+  last_push_at INTEGER,
+  last_error TEXT
+);
+
 ${EARLY_ACCESS_BLACKLIST_TABLE_SQL}
 ${MANUAL_RELEASE_DATES_TABLE_SQL}
 `;

@@ -12,6 +12,7 @@ const packageLockPath = path.join(repoRoot, "package-lock.json");
 const cargoTomlPath = path.join(repoRoot, "desktop/src-tauri/Cargo.toml");
 const tauriConfPath = path.join(repoRoot, "desktop/src-tauri/tauri.conf.json");
 const tauriWindowsConfPath = path.join(repoRoot, "desktop/src-tauri/tauri.windows.conf.json");
+const bridgePackageJsonPath = path.join(repoRoot, "bridge/package.json");
 const semverPattern = /^([0-9]+)\.([0-9]+)(\.[0-9]+)?(-[0-9A-Za-z.-]+)?$/;
 
 function runGit(args) {
@@ -124,6 +125,12 @@ function updateTauriConfig(filePath, version) {
   return writeIfChanged(filePath, `${JSON.stringify(config, null, 2)}\n`);
 }
 
+function updateBridgePackageJson(version) {
+  const config = JSON.parse(readText(bridgePackageJsonPath));
+  config.version = version;
+  return writeIfChanged(bridgePackageJsonPath, `${JSON.stringify(config, null, 2)}\n`);
+}
+
 function syncVersion(version) {
   const changed = [
     updatePackageJson(version),
@@ -131,6 +138,7 @@ function syncVersion(version) {
     updateCargoToml(version),
     updateTauriConfig(tauriConfPath, version),
     updateTauriConfig(tauriWindowsConfPath, version),
+    updateBridgePackageJson(version),
   ];
 
   return {
@@ -144,7 +152,7 @@ function printUsage() {
     [
       "Usage: node scripts/release/version.mjs [get|sync]",
       "  get   print the resolved app version",
-      "  sync  update package.json, package-lock.json, Cargo.toml and Tauri configs",
+      "  sync  update package.json, package-lock.json, Cargo.toml, Tauri and bridge configs",
       "",
       "Resolution order:",
       "  STEAM_CALENDAR_VERSION or VERSION or GitHub tag ref",

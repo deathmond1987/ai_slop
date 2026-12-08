@@ -1,0 +1,38 @@
+services:
+  bridge:
+    build:
+      context: .
+    image: steam-calendar-bridge:local
+    restart: unless-stopped
+    environment:
+      BRIDGE_INGEST_KEYS: "${BRIDGE_INGEST_KEYS:-dev-ingest-key}"
+      BRIDGE_VERSION: "${BRIDGE_VERSION:-dev}"
+    volumes:
+      - bridge_data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/healthz').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    profiles: ["tls"]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      BRIDGE_DOMAIN: "${BRIDGE_DOMAIN:-}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - bridge
+
+volumes:
+  bridge_data:
+  caddy_data:
+  caddy_config:

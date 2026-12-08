@@ -6,6 +6,21 @@ Next.js 16 приложение для просмотра будущих Steam-�
 
 `/calendar/ics` отдаёт all-day события только для игр с точно известной датой выхода (год, месяц и день). Игры без даты (TBD) и игры с известным только годом (year-only) в `.ics` не добавляются; они остаются только в веб-интерфейсе в секциях TBD и year-only.
 
+## Мост для Google Calendar
+
+Google Calendar не читает фиды с локальных адресов, поэтому в приложении есть «мост» — небольшой сервис-релей, который отдаёт `.ics`-фид по публичному HTTPS.
+
+- Мост — отдельный Node 24 сервис (`bridge/`, ноль зависимостей): хранит последний `.ics` на токен в SQLite, отдаёт его по `GET /f/<token>`, принимает обновления через `POST /ingest` по Bearer-ключу.
+- Приложение пушит фид в мост при изменении календарных данных (`lib/calendar-bridge.ts`): создание ссылки, ручные даты, обновление вишлиста.
+- Деплой полностью автоматический из меню подписки на странице календаря: нужны домен, направленный на сервер, и SSH-доступ (хост, порт, пользователь, приватный ключ). Приложение по SSH пишет `compose.yml` и `Caddyfile`, выполняет `docker compose pull && up -d` и ждёт `/healthz` по HTTPS.
+- Образ публикуется в GHCR как `ghcr.io/<repository-owner>/steam-calendar-bridge` (job `docker-bridge` в релизном workflow). Дефолты переопределяются env `BRIDGE_IMAGE_REPO` и `BRIDGE_IMAGE_TAG`.
+- Caddy в контейнере сам получает сертификат Let's Encrypt для домена (профиль `tls` в `bridge/compose.yml`; нужны открытые порты 80/443 и Docker с Compose на сервере).
+- Приватный ключ SSH и ingest-ключ моста хранятся в SQLite зашифрованными (`bridge_deployments`); ключ хоста сервера проверяется по TOFU — при его изменении деплой блокируется.
+- «Отключить» выполняет `docker compose down --remove-orphans` и удаляет запись из приложения; remote volume сохраняется, чтобы не исчерпать лимиты Let's Encrypt при повторном деплое.
+- Тесты моста: `npm run test:bridge` (они же включены в `npm run check`).
+
+Подробности — в `bridge/README.md`.
+
 ## Подготовка локальной разработки
 
 Зависимости не коммитятся в git. Для локальной разработки без Docker установите их скриптом:
@@ -354,6 +369,8 @@ Workflow делает проверки `npm ci && npm run check`, затем с�
 Версия в шапке приложения берется не из жесткого значения в UI, а из `STEAM_CALENDAR_VERSION`, `APP_VERSION`, `VERSION_INPUT`, `VERSION`, GitHub tag environment, nearest local git tag и fallback `package.json`. Для контейнера workflow передает версию в `STEAM_CALENDAR_VERSION` как build arg и runtime env, чтобы собранная версия совпадала с тегом релиза.
 
 Container image публикуется в `ghcr.io/<repository-owner>/steam-calendar` для `linux/amd64` и `linux/arm64`. Для non-pre-release версий workflow добавляет `latest`. Workflow использует встроенный Actions secret `secrets.GITHUB_TOKEN` и `github.actor`; внешние PAT или `GHCR_TOKEN` не требуются. GitHub может автоматически связать GHCR-пакет с репозиторием и показать его в разделе Packages главной страницы репозитория.
+
+Job `docker-bridge` дополнительно собирает образ моста Google Calendar из `bridge/Dockerfile` (context `bridge/`) и публикует его в `ghcr.io/<repository-owner>/steam-calendar-bridge` с той же схемой тегов; теги образа моста добавляются в release notes и summary.
 
 Desktop-артефакты собираются matrix-задачей через `desktop/build.sh`, который вызывает Docker-скрипты в `desktop/scripts/`:
 

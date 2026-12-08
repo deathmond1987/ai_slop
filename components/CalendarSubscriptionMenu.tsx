@@ -1,7 +1,36 @@
-import { createCalendarFeedLink, revokeCalendarFeedLink } from "@/app/actions/calendar-feed";
+import {
+  disconnectBridgeAction,
+  redeployBridgeAction,
+  syncBridgeNowAction,
+} from "@/app/actions/bridge";
+import {
+  createCalendarFeedLink,
+  revokeCalendarFeedLink,
+} from "@/app/actions/calendar-feed";
+import { BridgeDeployForm } from "@/components/BridgeDeployForm";
 import { CalendarExportButton } from "@/components/CalendarExportButton";
 import { CalendarSubscriptionModalTrigger } from "@/components/CalendarSubscriptionModalTrigger";
+import type { BridgeStatus } from "@/lib/bridge-store";
 import { getT } from "@/lib/i18n";
+
+const BRIDGE_ERROR_STATUSES = new Set([
+  "invalid_input",
+  "save_failed",
+  "no_feed",
+  "sync_error",
+  "connect",
+  "auth",
+  "host_key",
+  "compose_missing",
+  "pull",
+  "up",
+  "health",
+  "remote",
+]);
+
+function formatPushTime(ms: number): string {
+  return `${new Date(ms).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
 
 export async function CalendarSubscriptionMenu({
   steamId,
@@ -11,6 +40,8 @@ export async function CalendarSubscriptionMenu({
   monthValue,
   view,
   feedStatus,
+  bridge,
+  bridgeFlash,
   openGoogle = false,
 }: {
   steamId: string;
@@ -20,14 +51,17 @@ export async function CalendarSubscriptionMenu({
   monthValue: string;
   view: string;
   feedStatus?: string;
+  bridge?: BridgeStatus;
+  bridgeFlash?: string;
   openGoogle?: boolean;
 }) {
   const t = await getT(steamId);
   const borderedLink =
     "rounded border border-zinc-300 bg-white px-2 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800";
+  const smallFormButton = "text-xs hover:underline";
   const calendarBackPath = `/calendar?month=${encodeURIComponent(monthValue)}&view=${encodeURIComponent(view)}`;
   const subscriptionOpenPath = feedPath ? `${feedPath}&open=1` : undefined;
-  const flash =
+  const feedFlash =
     feedStatus === "created" ? (
       <div className="text-xs rounded border border-green-300 dark:border-green-700 bg-green-100 dark:bg-green-900/30 px-3 py-2">
         {t("calendar.feed.flash.created")}
@@ -37,6 +71,58 @@ export async function CalendarSubscriptionMenu({
         {t("calendar.feed.flash.revoked")}
       </div>
     ) : null;
+  const bridgeFlashBox = bridgeFlash ? (
+    <div
+      className={
+        BRIDGE_ERROR_STATUSES.has(bridgeFlash)
+          ? "text-xs rounded border border-red-300 dark:border-red-700 bg-red-100 dark:bg-red-900/30 px-3 py-2"
+          : "text-xs rounded border border-green-300 dark:border-green-700 bg-green-100 dark:bg-green-900/30 px-3 py-2"
+      }
+    >
+      {t(`calendar.bridge.flash.${bridgeFlash}`)}
+    </div>
+  ) : null;
+  const bridgeSection = bridge?.configured ? (
+    <div className="rounded border border-zinc-200 dark:border-zinc-800 px-2 py-2 flex flex-col gap-1">
+      <span className="text-xs font-medium">
+        {t("calendar.bridge.status.title")}: {bridge.domain ?? bridge.bridgeUrl}
+      </span>
+      <span className="text-xs opacity-70">
+        {t("calendar.bridge.status.lastSync")}:{" "}
+        {bridge.lastPushAt ? formatPushTime(bridge.lastPushAt) : t("calendar.bridge.status.never")}
+      </span>
+      {bridge.lastError ? (
+        <span className="text-xs text-red-600 dark:text-red-400">
+          {t("calendar.bridge.status.error")}: {bridge.lastError}
+        </span>
+      ) : null}
+      <div className="flex items-center gap-3 flex-wrap">
+        <form action={syncBridgeNowAction}>
+          <input type="hidden" name="month" value={monthValue} />
+          <input type="hidden" name="view" value={view} />
+          <button type="submit" className={smallFormButton}>
+            {t("calendar.bridge.status.syncNow")}
+          </button>
+        </form>
+        <form action={redeployBridgeAction}>
+          <input type="hidden" name="month" value={monthValue} />
+          <input type="hidden" name="view" value={view} />
+          <button type="submit" className={smallFormButton}>
+            {t("calendar.bridge.status.redeploy")}
+          </button>
+        </form>
+        <form action={disconnectBridgeAction}>
+          <input type="hidden" name="month" value={monthValue} />
+          <input type="hidden" name="view" value={view} />
+          <button type="submit" className={`${smallFormButton} text-red-600`}>
+            {t("calendar.bridge.status.disconnect")}
+          </button>
+        </form>
+      </div>
+    </div>
+  ) : (
+    <BridgeDeployForm steamId={steamId} monthValue={monthValue} view={view} />
+  );
   const showGoogleHelp = Boolean(openGoogle && feedUrl && googleUrl);
   const googleHelp =
     showGoogleHelp && googleUrl ? (
@@ -60,7 +146,9 @@ export async function CalendarSubscriptionMenu({
     ) : null;
   const subscriptionContent = feedPath ? (
     <>
-      {flash}
+      {feedFlash}
+      {bridgeFlashBox}
+      {bridgeSection}
       {googleHelp}
       {googleUrl && !showGoogleHelp ? (
         <a
@@ -106,7 +194,9 @@ export async function CalendarSubscriptionMenu({
     </>
   ) : (
     <>
-      {flash}
+      {feedFlash}
+      {bridgeFlashBox}
+      {bridgeSection}
       <p className="text-xs opacity-70">{t("calendar.feed.noToken")}</p>
       <div className="flex items-center gap-2 flex-wrap">
         <form action={createCalendarFeedLink}>
@@ -124,14 +214,16 @@ export async function CalendarSubscriptionMenu({
     </>
   );
 
+  const hasFlash = Boolean(feedStatus || bridgeFlash);
+
   return (
     <CalendarSubscriptionModalTrigger
-      key={feedStatus ?? "subscription"}
+      key={`${feedStatus ?? "subscription"}-${bridgeFlash ?? ""}`}
       label={t("calendar.subscribe.menu")}
       title={t("calendar.subscribe.menu")}
       closeLabel={t("modal.close")}
-      initialOpen={feedStatus === "created" || feedStatus === "revoked"}
-      clearHref={feedStatus === "created" || feedStatus === "revoked" ? calendarBackPath : undefined}
+      initialOpen={hasFlash}
+      clearHref={hasFlash ? calendarBackPath : undefined}
     >
       {subscriptionContent}
     </CalendarSubscriptionModalTrigger>

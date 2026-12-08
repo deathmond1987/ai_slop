@@ -1,0 +1,231 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import {
+  createCalendarFeedToken,
+  getCalendarFeedToken,
+} from "@/lib/auth-store";
+import {
+  deployBridge,
+  disconnectBridge,
+  normalizeBridgeDomain,
+  normalizeRemoteDir,
+  normalizeSshHost,
+  normalizeSshPort,
+  normalizeSshUser,
+} from "@/lib/bridge-deploy";
+import { pushCalendarSnapshot } from "@/lib/calendar-bridge";
+import {
+  deleteBridgeDeployment,
+  getBridgeDeployment,
+  saveBridgeDeployment,
+} from "@/lib/bridge-store";
+import { logDebug } from "@/lib/debug";
+import { parseView } from "@/lib/display-mode";
+import { requireSteamSession } from "@/lib/session";
+
+function monthFromFormData(formData: FormData): string | undefined {
+  const raw = formData.get("month");
+  if (typeof raw !== "string" || !/^\d{4}-\d{2}$/.test(raw)) return undefined;
+  const month = Number(raw.slice(5, 7));
+  return month >= 1 && month <= 12 ? raw : undefined;
+}
+
+function viewFromFormData(formData: FormData): string {
+  return parseView(stringField(formData, "view")) ?? "grid";
+}
+
+function redirectBridge(status: string, formData?: FormData): never {
+  const params = new URLSearchParams({ bridge: status });
+  const month = formData ? monthFromFormData(formData) : undefined;
+  if (month) params.set("month", month);
+  if (formData) params.set("view", viewFromFormData(formData));
+  redirect(`/calendar?${params.toString()}`);
+}
+
+function stringField(formData: FormData, name: string): string | undefined {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : undefined;
+}
+
+function firstInvalidCode(values: Array<string | undefined>): string | undefined {
+  return values.find((value) => value === undefined) ? "invalid_input" : undefined;
+}
+
+export async function deployBridgeAction(formData: FormData): Promise<void> {
+  const session = await requireSteamSession();
+  if (!session) {
+    logDebug("bridge.deploy.session_missing");
+    redirect("/auth/login");
+  }
+
+  const domain = normalizeBridgeDomain(stringField(formData, "domain"));
+  const sshHost = normalizeSshHost(stringField(formData, "sshHost"));
+  const sshUser = normalizeSshUser(stringField(formData, "sshUser"));
+  const sshPort = normalizeSshPort(stringField(formData, "sshPort")) ?? 22;
+  const sshKey = String(stringField(formData, "sshKey") ?? "").trim();
+  const remoteDir = normalizeRemoteDir(stringField(formData, "remoteDir"));
+
+  const invalid = firstInvalidCode([domain, sshHost, sshUser, sshKey || undefined, remoteDir]);
+  if (invalid || !sshKey) {
+    logDebug("bridge.deploy.invalid_input");
+    redirectBridge(invalid ?? "invalid_input", formData);
+  }
+  if (!domain || !sshHost || !sshUser || !remoteDir) {
+    redirectBridge("invalid_input", formData);
+  }
+
+  const existing = await getBridgeDeployment(session.steamId);
+  const outcome = await deployBridge({
+    domain,
+    sshHost,
+    sshPort,
+    sshUser,
+    sshKey,
+    remoteDir,
+    expectedHostKeyFingerprint: existing?.hostKeyFingerprint,
+  });
+
+  if (!outcome.ok) {
+    logDebug("bridge.deploy_failed", { code: outcome.code, detail: outcome.detail });
+    redirectBridge(outcome.code, formData);
+  }
+
+  const saved = await saveBridgeDeployment({
+    steamId: session.steamId,
+    bridgeUrl: outcome.bridgeUrl,
+    ingestKey: outcome.ingestKey,
+    sshHost,
+    sshPort,
+    sshUser,
+    sshKey,
+    hostKeyFingerprint: outcome.hostKeyFingerprint,
+    remoteDir: outcome.remoteDir,
+    imageTag: outcome.imageTag,
+  });
+  if (!saved) {
+    logDebug("bridge.deploy.save_failed");
+    redirectBridge("save_failed", formData);
+  }
+
+  let feedToken = await getCalendarFeedToken(session.steamId);
+  if (!feedToken) {
+    feedToken = await createCalendarFeedToken(session.steamId);
+  }
+  if (feedToken) {
+    const push = await pushCalendarSnapshot(session.steamId, { force: true });
+    logDebug("bridge.deploy.initial_push", { pushed: push.pushed, reason: push.reason });
+  }
+
+  logDebug("bridge.deployed", { domain });
+  redirectBridge("deployed", formData);
+}
+
+export async function redeployBridgeAction(formData: FormData): Promise<void> {
+  const session = await requireSteamSession();
+  if (!session) {
+    logDebug("bridge.redeploy.session_missing");
+    redirect("/auth/login");
+  }
+
+  const deployment = await getBridgeDeployment(session.steamId);
+  if (!deployment) {
+    redirectBridge("not_configured", formData);
+  }
+
+  let domain: string | undefined;
+  try {
+    domain = new URL(deployment.bridgeUrl).hostname;
+  } catch {
+    domain = undefined;
+  }
+  if (!domain) {
+    logDebug("bridge.redeploy.invalid_stored_url");
+    redirectBridge("not_configured", formData);
+  }
+
+  const outcome = await deployBridge({
+    domain,
+    sshHost: deployment.sshHost,
+    sshPort: deployment.sshPort,
+    sshUser: deployment.sshUser,
+    sshKey: deployment.sshKey,
+    remoteDir: deployment.remoteDir,
+    imageTag: deployment.imageTag,
+    ingestKey: deployment.ingestKey,
+    expectedHostKeyFingerprint: deployment.hostKeyFingerprint,
+  });
+
+  if (!outcome.ok) {
+    logDebug("bridge.redeploy_failed", { code: outcome.code, detail: outcome.detail });
+    redirectBridge(outcome.code, formData);
+  }
+
+  await saveBridgeDeployment({
+    steamId: session.steamId,
+    bridgeUrl: deployment.bridgeUrl,
+    ingestKey: deployment.ingestKey,
+    sshHost: deployment.sshHost,
+    sshPort: deployment.sshPort,
+    sshUser: deployment.sshUser,
+    sshKey: deployment.sshKey,
+    hostKeyFingerprint: outcome.hostKeyFingerprint,
+    remoteDir: deployment.remoteDir,
+    imageTag: outcome.imageTag,
+  });
+
+  const push = await pushCalendarSnapshot(session.steamId, { force: true });
+  logDebug("bridge.redeploy.done", { pushed: push.pushed, reason: push.reason });
+  redirectBridge("redeployed", formData);
+}
+
+export async function syncBridgeNowAction(formData: FormData): Promise<void> {
+  const session = await requireSteamSession();
+  if (!session) {
+    logDebug("bridge.sync.session_missing");
+    redirect("/auth/login");
+  }
+
+  const deployment = await getBridgeDeployment(session.steamId);
+  if (!deployment) {
+    redirectBridge("not_configured", formData);
+  }
+
+  const push = await pushCalendarSnapshot(session.steamId, { force: true });
+  if (push.pushed) redirectBridge("synced", formData);
+  if (push.reason === "unchanged") redirectBridge("sync_unchanged", formData);
+  if (push.reason === "no_feed") redirectBridge("no_feed", formData);
+  logDebug("bridge.sync_failed", { reason: push.reason, detail: push.detail });
+  redirectBridge("sync_error", formData);
+}
+
+export async function disconnectBridgeAction(formData: FormData): Promise<void> {
+  const session = await requireSteamSession();
+  if (!session) {
+    logDebug("bridge.disconnect.session_missing");
+    redirect("/auth/login");
+  }
+
+  const deployment = await getBridgeDeployment(session.steamId);
+  if (!deployment) {
+    redirectBridge("not_configured", formData);
+  }
+
+  const outcome = await disconnectBridge({
+    sshHost: deployment.sshHost,
+    sshPort: deployment.sshPort,
+    sshUser: deployment.sshUser,
+    sshKey: deployment.sshKey,
+    remoteDir: deployment.remoteDir,
+    expectedHostKeyFingerprint: deployment.hostKeyFingerprint,
+  });
+
+  if (!outcome.ok) {
+    logDebug("bridge.disconnect_failed", { code: outcome.code, detail: outcome.detail });
+    redirectBridge(outcome.code ?? "remote", formData);
+  }
+
+  await deleteBridgeDeployment(session.steamId);
+  logDebug("bridge.disconnected");
+  redirectBridge("disconnected", formData);
+}

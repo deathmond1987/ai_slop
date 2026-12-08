@@ -3,8 +3,10 @@
 import { redirect } from "next/navigation";
 import {
   createCalendarFeedToken,
+  getCalendarFeedToken,
   revokeCalendarFeedToken,
 } from "@/lib/auth-store";
+import { notifyBridgeRevocation, pushCalendarSnapshot } from "@/lib/calendar-bridge";
 import { logDebug } from "@/lib/debug";
 import { parseView } from "@/lib/display-mode";
 import { requireSteamSession } from "@/lib/session";
@@ -47,7 +49,8 @@ export async function createCalendarFeedLink(formData: FormData): Promise<void> 
     redirectFeedLink("created", formData);
   }
 
-  logDebug("calendarFeed.create.done");
+  const push = await pushCalendarSnapshot(session.steamId, { force: true });
+  logDebug("calendarFeed.create.done", { bridgePushed: push.pushed, bridgeReason: push.reason });
   redirectFeedLink("created", formData, true);
 }
 
@@ -58,7 +61,13 @@ export async function revokeCalendarFeedLink(formData: FormData): Promise<void> 
     redirect("/auth/login");
   }
 
+  const existingToken = await getCalendarFeedToken(session.steamId);
   await revokeCalendarFeedToken(session.steamId);
-  logDebug("calendarFeed.revoke.done");
+  if (existingToken) {
+    const notified = await notifyBridgeRevocation(session.steamId, existingToken);
+    logDebug("calendarFeed.revoke.done", { bridgeNotified: notified });
+  } else {
+    logDebug("calendarFeed.revoke.done");
+  }
   redirectFeedLink("revoked", formData);
 }

@@ -6,6 +6,7 @@ import {
   resolveCalendarCardScalePct,
 } from "@/lib/calendar-card-scale";
 import { getUserPreferences } from "@/lib/auth-store";
+import { getBridgeStatus } from "@/lib/bridge-store";
 import { logDebug } from "@/lib/debug";
 import { getLang, getT } from "@/lib/i18n";
 import { requireSteamSession } from "@/lib/session";
@@ -53,12 +54,13 @@ export default async function SettingsPage({
     redirect("/auth/login");
   }
 
-  const [t, lang, sp, theme, prefs] = await Promise.all([
+  const [t, lang, sp, theme, prefs, bridgeStatus] = await Promise.all([
     getT(session.steamId),
     getLang(session.steamId),
     searchParams,
     getThemePreference(),
     getUserPreferences(session.steamId),
+    getBridgeStatus(session.steamId),
   ]);
 
   const experimentalCalendarBg = prefs?.experimentalCalendarBg === true;
@@ -206,6 +208,34 @@ export default async function SettingsPage({
               {t("settings.cardScale.save")}
             </button>
           </form>
+        </div>
+
+        <div className="settings-card" data-testid="bridge-card">
+          <h2>{t("settings.bridge.label")}</h2>
+          <span className="settings-status">
+            {bridgeStatus.configured
+              ? `${t("settings.bridge.configured")}: ${bridgeStatus.domain ?? bridgeStatus.bridgeUrl}`
+              : t("settings.bridge.notConfigured")}
+          </span>
+          <p>{t("settings.bridge.help")}</p>
+          {bridgeStatus.configured ? (
+            <div className="flex flex-col gap-1">
+              <span className="settings-status">
+                {t("settings.bridge.lastSync")}:{" "}
+                {bridgeStatus.lastPushAt
+                  ? `${new Date(bridgeStatus.lastPushAt).toISOString().slice(0, 16).replace("T", " ")} UTC`
+                  : t("settings.bridge.never")}
+              </span>
+              {bridgeStatus.lastError ? (
+                <span className="text-xs text-red-600 dark:text-red-400">
+                  {t("settings.bridge.error")}: {bridgeStatus.lastError}
+                </span>
+              ) : null}
+              <a href="/calendar" className="settings-save-btn text-center no-underline">
+                {t("settings.bridge.manage")}
+              </a>
+            </div>
+          ) : null}
         </div>
 
         <div className="settings-card">
