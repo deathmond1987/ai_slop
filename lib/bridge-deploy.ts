@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Client as Ssh2Client } from "ssh2";
 
 export const DEFAULT_BRIDGE_IMAGE_REPO = "ghcr.io/deathmond1987/steam-calendar-bridge";
-export const DEFAULT_REMOTE_DIR = "~/steam-calendar-bridge";
+export const DEFAULT_REMOTE_DIR = "/opt/steam-calendar-bridge";
 export const DEFAULT_IMAGE_TAG = "latest";
 export const DEFAULT_SSH_PORT = 22;
 export const DEFAULT_BRIDGE_PORT = 3001;

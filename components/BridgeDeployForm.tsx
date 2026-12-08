@@ -89,7 +89,7 @@ export async function BridgeDeployForm({
               id="bridgeRemoteDir"
               name="remoteDir"
               autoComplete="off"
-              placeholder="~/steam-calendar-bridge"
+              placeholder="/opt/steam-calendar-bridge"
               className={inputClass}
             />
           </label>
