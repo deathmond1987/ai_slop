@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { getUserPreferences } from "@/lib/auth-store";
+import {
+  calendarCardScaleFactor,
+  resolveCalendarCardScalePct,
+} from "@/lib/calendar-card-scale";
 import { getLang, getT } from "@/lib/i18n";
 import { getSteamSession } from "@/lib/session";
 import { getWishlistTotalForSession } from "@/lib/wishlist-total-cache";
@@ -27,6 +33,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const session = await getSteamSession();
   const lang = await getLang(session?.steamId);
   const theme = await getThemePreference();
+  const prefs = session?.steamId ? await getUserPreferences(session.steamId) : undefined;
+  const cardScaleStyle = {
+    "--calendar-card-scale": calendarCardScaleFactor(
+      resolveCalendarCardScalePct(prefs?.calendarCardScalePct)
+    ),
+  } as CSSProperties;
   const signedIn = Boolean(session?.steamId);
   const wishlistTotal = signedIn
     ? await getWishlistTotalForSession(session, { refresh: false })
@@ -35,6 +47,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang={lang}
       suppressHydrationWarning
+      style={cardScaleStyle}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased ${themeClass(theme)}`}
     >
       <head>

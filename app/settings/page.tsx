@@ -1,4 +1,10 @@
 import { redirect } from "next/navigation";
+import {
+  CALENDAR_CARD_SCALE_DEFAULT_PCT,
+  CALENDAR_CARD_SCALE_OPTIONS_PCT,
+  formatCalendarCardScalePct,
+  resolveCalendarCardScalePct,
+} from "@/lib/calendar-card-scale";
 import { getUserPreferences } from "@/lib/auth-store";
 import { logDebug } from "@/lib/debug";
 import { getLang, getT } from "@/lib/i18n";
@@ -13,6 +19,7 @@ const SETTINGS_SAVED_TARGETS = new Set<string>([
   "lang",
   "theme",
   "calendar-bg",
+  "card-scale",
   "steam-save",
   "steam-remove",
   "rawg-save",
@@ -55,6 +62,7 @@ export default async function SettingsPage({
   ]);
 
   const experimentalCalendarBg = prefs?.experimentalCalendarBg === true;
+  const cardScalePct = resolveCalendarCardScalePct(prefs?.calendarCardScalePct);
   const savedTarget = getSettingsSavedTarget(sp.saved);
   logDebug("settings.page.render", { savedTarget });
 
@@ -164,6 +172,38 @@ export default async function SettingsPage({
             )}
             <button type="submit" className="settings-save-btn">
               {t("settings.experimentalCalendarBg.save")}
+            </button>
+          </form>
+        </div>
+
+        <div className="settings-card">
+          <h2>{t("settings.cardScale.label")}</h2>
+          <span className="settings-status">
+            {t("settings.cardScale.current")}: {formatCalendarCardScalePct(cardScalePct)}
+          </span>
+          <p>{t("settings.cardScale.help")}</p>
+          <form action="/auth/calendar-card-scale" method="post">
+            <select
+              id="calendarCardScale"
+              name="scale"
+              defaultValue={cardScalePct}
+              className="settings-control"
+            >
+              {CALENDAR_CARD_SCALE_OPTIONS_PCT.map((option) => (
+                <option key={option} value={option}>
+                  {option === CALENDAR_CARD_SCALE_DEFAULT_PCT
+                    ? t("settings.cardScale.defaultOption")
+                    : formatCalendarCardScalePct(option)}
+                </option>
+              ))}
+            </select>
+            {savedTarget === "card-scale" && (
+              <span className="settings-applied settings-applied-save">
+                {t("settings.applied")}
+              </span>
+            )}
+            <button type="submit" className="settings-save-btn">
+              {t("settings.cardScale.save")}
             </button>
           </form>
         </div>
