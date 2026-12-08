@@ -728,6 +728,22 @@ body:has(.onboarding-page) .settings-remove-btn:hover {
   white-space: nowrap;
 }
 
+.calendar-grid-header > div:first-child {
+  border-top-left-radius: 0.25rem;
+}
+
+.calendar-grid-header > div:last-child {
+  border-top-right-radius: 0.25rem;
+}
+
+.calendar-week-row:last-child .calendar-day-cell:first-child {
+  border-bottom-left-radius: 0.25rem;
+}
+
+.calendar-week-row:last-child .calendar-day-cell:last-child {
+  border-bottom-right-radius: 0.25rem;
+}
+
 .calendar-grid-nav {
   display: flex;
   min-height: calc(2rem * var(--ui-scale));
@@ -851,6 +867,10 @@ header.app-shell {
 
 .dark .calendar-bg-wash {
   background: rgba(10, 10, 10, 0.5);
+}
+
+body:has(.calendar-bg-layer) .calendar-grid-shell {
+  opacity: 0.8;
 }
 
 .calendar-month-swap {

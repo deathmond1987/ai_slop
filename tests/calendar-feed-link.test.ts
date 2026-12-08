@@ -5,6 +5,7 @@ import {
   calendarFeedPath,
   calendarFeedUrl,
   googleCalendarImportUrl,
+  webcalFeedUrl,
 } from "../lib/calendar-feed-link.ts";
 
 test("calendar feed path encodes token", () => {
@@ -18,9 +19,20 @@ test("calendar feed url uses external origin", () => {
   );
 });
 
-test("google calendar import url encodes feed url", () => {
+test("webcal feed url swaps the https scheme", () => {
   assert.equal(
-    googleCalendarImportUrl("http://localhost:3000/calendar/ics?token=abc"),
-    "https://calendar.google.com/calendar/r?cid=http%3A%2F%2Flocalhost%3A3000%2Fcalendar%2Fics%3Ftoken%3Dabc"
+    webcalFeedUrl("https://example.com/f/abc"),
+    "webcal://example.com/f/abc",
+  );
+  assert.equal(
+    webcalFeedUrl("http://localhost:3000/calendar/ics?token=abc"),
+    "webcal://localhost:3000/calendar/ics?token=abc",
+  );
+});
+
+test("google calendar import url wraps the webcal feed url in cid", () => {
+  assert.equal(
+    googleCalendarImportUrl("https://ksidio.duckdns.org/f/ELaWSK1GVcr0R0B7X_Ggg6vgzHRoU9DV"),
+    "https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Fksidio.duckdns.org%2Ff%2FELaWSK1GVcr0R0B7X_Ggg6vgzHRoU9DV",
   );
 });

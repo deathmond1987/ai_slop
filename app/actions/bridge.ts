@@ -71,6 +71,8 @@ function createBridgeLogger(steamId: string): {
   };
 }
 
+const activeDeploys = new Set<string>();
+
 export async function deployBridgeAction(formData: FormData): Promise<void> {
   const session = await requireSteamSession();
   if (!session) {
@@ -78,13 +80,26 @@ export async function deployBridgeAction(formData: FormData): Promise<void> {
     redirect("/auth/login");
   }
 
+  if (activeDeploys.has(session.steamId)) {
+    logDebug("bridge.deploy.in_progress");
+    redirectBridge("deploy_in_progress", formData);
+  }
+  activeDeploys.add(session.steamId);
+  try {
+    await runDeployBridgeAction(session.steamId, formData);
+  } finally {
+    activeDeploys.delete(session.steamId);
+  }
+}
+
+async function runDeployBridgeAction(steamId: string, formData: FormData): Promise<void> {
   const domain = normalizeBridgeDomain(stringField(formData, "domain"));
   const sshHost = normalizeSshHost(stringField(formData, "sshHost"));
   const sshUser = normalizeSshUser(stringField(formData, "sshUser"));
   const sshPort = normalizeSshPort(stringField(formData, "sshPort")) ?? 22;
   const sshKey = String(stringField(formData, "sshKey") ?? "").trim();
   const remoteDir = normalizeRemoteDir(stringField(formData, "remoteDir"));
-  const logger = createBridgeLogger(session.steamId);
+  const logger = createBridgeLogger(steamId);
 
   const invalid = firstInvalidCode([domain, sshHost, sshUser, sshKey || undefined, remoteDir]);
   if (invalid || !sshKey) {
@@ -97,7 +112,7 @@ export async function deployBridgeAction(formData: FormData): Promise<void> {
     redirectBridge("invalid_input", formData);
   }
 
-  const existing = await getBridgeDeployment(session.steamId);
+  const existing = await getBridgeDeployment(steamId);
   const outcome = await deployBridge(
     {
       domain,
@@ -119,7 +134,7 @@ export async function deployBridgeAction(formData: FormData): Promise<void> {
   }
 
   const saved = await saveBridgeDeployment({
-    steamId: session.steamId,
+    steamId: steamId,
     bridgeUrl: outcome.bridgeUrl,
     ingestKey: outcome.ingestKey,
     sshHost,
@@ -137,12 +152,12 @@ export async function deployBridgeAction(formData: FormData): Promise<void> {
     redirectBridge("save_failed", formData);
   }
 
-  let feedToken = await getCalendarFeedToken(session.steamId);
+  let feedToken = await getCalendarFeedToken(steamId);
   if (!feedToken) {
-    feedToken = await createCalendarFeedToken(session.steamId);
+    feedToken = await createCalendarFeedToken(steamId);
   }
   if (feedToken) {
-    const push = await pushCalendarSnapshot(session.steamId, { force: true });
+    const push = await pushCalendarSnapshot(steamId, { force: true });
     logDebug("bridge.deploy.initial_push", { pushed: push.pushed, reason: push.reason });
     logger.onLog(`initial push: ${push.pushed ? "ok" : push.reason}`);
   }

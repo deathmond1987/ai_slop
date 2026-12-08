@@ -75,6 +75,28 @@ describe("bridge http handler", () => {
     assert.equal(conditional.status, 304);
   });
 
+  it("answers HEAD for healthz and feeds without a body", async () => {
+    const health = await fetch(`${server.url}/healthz`, { method: "HEAD" });
+    assert.equal(health.status, 200);
+    assert.ok(health.headers.get("content-length"));
+    assert.equal((await health.arrayBuffer()).byteLength, 0);
+
+    const feed = await fetch(`${server.url}/f/${TOKEN}`, { method: "HEAD" });
+    assert.equal(feed.status, 200);
+    assert.match(feed.headers.get("content-type"), /^text\/calendar/);
+    assert.equal(Number(feed.headers.get("content-length")), Buffer.byteLength(SAMPLE_ICS));
+    assert.equal((await feed.arrayBuffer()).byteLength, 0);
+
+    const conditional = await fetch(`${server.url}/f/${TOKEN}`, {
+      method: "HEAD",
+      headers: { "if-none-match": feed.headers.get("etag") ?? "" },
+    });
+    assert.equal(conditional.status, 304);
+
+    const unknown = await fetch(`${server.url}/f/UnknownToken0000000000`, { method: "HEAD" });
+    assert.equal(unknown.status, 404);
+  });
+
   it("returns 404 for unknown or malformed tokens", async () => {
     const unknown = await fetch(`${server.url}/f/UnknownToken0000000000`);
     assert.equal(unknown.status, 404);

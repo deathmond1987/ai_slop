@@ -566,6 +566,7 @@ test("bridge UI and actions are wired together", () => {
   assert.ok(menuSource.includes("calendar.bridge.flash."));
 
   assert.ok(deployFormSource.includes("deployBridgeAction"));
+  assert.ok(deployFormSource.includes("BridgeDeploySubmitButton"));
   assert.ok(deployFormSource.includes('name="domain"'));
   assert.ok(deployFormSource.includes('name="sshHost"'));
   assert.ok(deployFormSource.includes('name="sshUser"'));
@@ -586,6 +587,8 @@ test("bridge UI and actions are wired together", () => {
   assert.ok(actionsSource.includes("disconnectBridgeAction"));
   assert.ok(actionsSource.includes("saveBridgeDeployment"));
   assert.ok(actionsSource.includes("pushCalendarSnapshot"));
+  assert.ok(actionsSource.includes("activeDeploys"));
+  assert.ok(actionsSource.includes("deploy_in_progress"));
 
   assert.ok(feedActionsSource.includes("notifyBridgeRevocation"));
   assert.ok(feedActionsSource.includes("pushCalendarSnapshot"));

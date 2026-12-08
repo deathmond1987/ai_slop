@@ -189,7 +189,7 @@ export function createHandler(deps = {}) {
         if (req.method === "POST" || req.method === "DELETE") return await handleIngest(req, res);
         return sendJson(res, 405, { ok: false, error: "method_not_allowed" });
       }
-      if (req.method === "GET" && pathname === "/healthz") {
+      if ((req.method === "GET" || req.method === "HEAD") && pathname === "/healthz") {
         return sendJson(res, 200, {
           ok: true,
           version,
@@ -197,7 +197,7 @@ export function createHandler(deps = {}) {
           lastIngestAt: store.lastIngestAt(),
         });
       }
-      if (req.method === "GET" && pathname.startsWith("/f/")) {
+      if ((req.method === "GET" || req.method === "HEAD") && pathname.startsWith("/f/")) {
         let token = pathname.slice("/f/".length);
         try {
           token = decodeURIComponent(token);
@@ -218,6 +218,8 @@ export function createHandler(deps = {}) {
         path: pathname.replace(/\/f\/.*/, "/f/:token"),
         status: res.statusCode,
         ms: now() - startedAt,
+        ip: clientIp(req),
+        ua: String(req.headers?.["user-agent"] ?? "").slice(0, 128),
       });
     }
   };

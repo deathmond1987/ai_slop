@@ -8,6 +8,31 @@ import { collectUpcoming } from "./upcoming";
 import type { IdentifiedSession } from "./types";
 
 const INGEST_TIMEOUT_MS = 30_000;
+const HEALTH_TIMEOUT_MS = 2_500;
+const HEALTH_CACHE_TTL_MS = 30_000;
+
+export type BridgeHealth = "online" | "offline" | "unknown";
+
+const healthCache = new Map<string, { at: number; health: BridgeHealth }>();
+
+export async function checkBridgeHealth(bridgeUrl: string | undefined): Promise<BridgeHealth> {
+  if (!bridgeUrl) return "unknown";
+  const cached = healthCache.get(bridgeUrl);
+  if (cached && Date.now() - cached.at < HEALTH_CACHE_TTL_MS) return cached.health;
+
+  let health: BridgeHealth = "offline";
+  try {
+    const response = await fetch(`${bridgeUrl.replace(/\/+$/, "")}/healthz`, {
+      signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+      cache: "no-store",
+    });
+    health = response.ok ? "online" : "offline";
+  } catch {
+    health = "offline";
+  }
+  healthCache.set(bridgeUrl, { at: Date.now(), health });
+  return health;
+}
 
 export type BridgePushReason =
   | "not_configured"

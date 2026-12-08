@@ -1,4 +1,5 @@
 import { deployBridgeAction } from "@/app/actions/bridge";
+import { BridgeDeploySubmitButton } from "@/components/BridgeDeploySubmitButton";
 import { getT } from "@/lib/i18n";
 
 export async function BridgeDeployForm({
@@ -93,12 +94,10 @@ export async function BridgeDeployForm({
               className={inputClass}
             />
           </label>
-          <button
-            type="submit"
-            className="rounded border border-zinc-300 bg-white px-2 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
-          >
-            {t("calendar.bridge.deploy.submit")}
-          </button>
+          <BridgeDeploySubmitButton
+            idleLabel={t("calendar.bridge.deploy.submit")}
+            pendingLabel={t("calendar.bridge.deploy.pending")}
+          />
         </form>
       </div>
     </details>

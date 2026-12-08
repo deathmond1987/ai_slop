@@ -8,9 +8,12 @@ import {
   revokeCalendarFeedLink,
 } from "@/app/actions/calendar-feed";
 import { BridgeDeployForm } from "@/components/BridgeDeployForm";
+import { PendingSubmitButton } from "@/components/PendingSubmitButton";
 import { CalendarExportButton } from "@/components/CalendarExportButton";
 import { CalendarSubscriptionModalTrigger } from "@/components/CalendarSubscriptionModalTrigger";
 import type { BridgeEvent, BridgeStatus } from "@/lib/bridge-store";
+import type { BridgeHealth } from "@/lib/calendar-bridge";
+import { webcalFeedUrl } from "@/lib/calendar-feed-link";
 import { getT } from "@/lib/i18n";
 
 const BRIDGE_ERROR_STATUSES = new Set([
@@ -26,6 +29,7 @@ const BRIDGE_ERROR_STATUSES = new Set([
   "up",
   "health",
   "remote",
+  "deploy_in_progress",
 ]);
 
 function formatPushTime(ms: number): string {
@@ -59,6 +63,7 @@ export async function CalendarSubscriptionMenu({
   bridge,
   bridgeFlash,
   bridgeEvents,
+  bridgeHealth,
   openGoogle = false,
 }: {
   steamId: string;
@@ -71,12 +76,13 @@ export async function CalendarSubscriptionMenu({
   bridge?: BridgeStatus;
   bridgeFlash?: string;
   bridgeEvents?: BridgeEvent[];
+  bridgeHealth?: BridgeHealth;
   openGoogle?: boolean;
 }) {
   const t = await getT(steamId);
   const borderedLink =
-    "rounded border border-zinc-300 bg-white px-2 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800";
-  const smallFormButton = "text-xs hover:underline";
+    "rounded border border-[var(--surface-border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--foreground)] hover:bg-[var(--surface-muted)]";
+  const smallFormButton = borderedLink;
   const calendarBackPath = `/calendar?month=${encodeURIComponent(monthValue)}&view=${encodeURIComponent(view)}`;
   const subscriptionOpenPath = feedPath ? `${feedPath}&open=1` : undefined;
   const feedFlash =
@@ -100,13 +106,29 @@ export async function CalendarSubscriptionMenu({
       {t(`calendar.bridge.flash.${bridgeFlash}`)}
     </div>
   ) : null;
-  const bridgeLogBox = (
+  const bridgeLogBox = bridgeFlash ? (
     <BridgeLogBox events={bridgeEvents ?? []} title={t("calendar.bridge.logs.title")} />
-  );
+  ) : null;
+  const bridgeHealthDot =
+    bridgeHealth === "online"
+      ? "bg-green-500"
+      : bridgeHealth === "offline"
+        ? "bg-red-500"
+        : "bg-zinc-400";
+  const bridgeHealthLabel =
+    bridgeHealth === "online"
+      ? t("calendar.bridge.status.online")
+      : bridgeHealth === "offline"
+        ? t("calendar.bridge.status.offline")
+        : t("calendar.bridge.status.unknown");
   const bridgeSection = bridge?.configured ? (
     <div className="rounded border border-zinc-200 dark:border-zinc-800 px-2 py-2 flex flex-col gap-1">
       <span className="text-xs font-medium">
         {t("calendar.bridge.status.title")}: {bridge.domain ?? bridge.bridgeUrl}
+      </span>
+      <span className="text-xs flex items-center gap-1.5">
+        <span className={`h-2 w-2 rounded-full ${bridgeHealthDot}`} />
+        {t("calendar.bridge.status.connection")}: {bridgeHealthLabel}
       </span>
       <span className="text-xs opacity-70">
         {t("calendar.bridge.status.lastSync")}:{" "}
@@ -121,16 +143,18 @@ export async function CalendarSubscriptionMenu({
         <form action={syncBridgeNowAction}>
           <input type="hidden" name="month" value={monthValue} />
           <input type="hidden" name="view" value={view} />
-          <button type="submit" className={smallFormButton}>
-            {t("calendar.bridge.status.syncNow")}
-          </button>
+          <PendingSubmitButton
+            label={t("calendar.bridge.status.syncNow")}
+            className={`${smallFormButton} inline-flex items-center gap-1 disabled:opacity-60`}
+          />
         </form>
         <form action={redeployBridgeAction}>
           <input type="hidden" name="month" value={monthValue} />
           <input type="hidden" name="view" value={view} />
-          <button type="submit" className={smallFormButton}>
-            {t("calendar.bridge.status.redeploy")}
-          </button>
+          <PendingSubmitButton
+            label={t("calendar.bridge.status.redeploy")}
+            className={`${smallFormButton} inline-flex items-center gap-1 disabled:opacity-60`}
+          />
         </form>
         <form action={disconnectBridgeAction}>
           <input type="hidden" name="month" value={monthValue} />
@@ -165,6 +189,7 @@ export async function CalendarSubscriptionMenu({
         </div>
       </div>
     ) : null;
+  const webcalUrl = feedUrl ? webcalFeedUrl(feedUrl) : undefined;
   const subscriptionContent = feedPath ? (
     <>
       {feedFlash}
@@ -172,26 +197,27 @@ export async function CalendarSubscriptionMenu({
       {bridgeLogBox}
       {bridgeSection}
       {googleHelp}
-      {googleUrl && !showGoogleHelp ? (
-        <a
-          href={googleUrl}
-          target="_blank"
-          rel="noreferrer"
-          data-external="true"
-          className={borderedLink}
-        >
-          {t("calendar.subscribe.google")}
-        </a>
-      ) : null}
-      <p className="text-xs opacity-70">{t("calendar.feed.help")}</p>
-      {feedUrl ? (
-        <input
-          readOnly
-          value={feedUrl}
-          className="w-full rounded border border-zinc-300 bg-white px-2 py-1 text-xs font-mono dark:border-zinc-700 dark:bg-zinc-900"
-        />
-      ) : null}
       <div className="flex items-center gap-2 flex-wrap">
+        {googleUrl && !showGoogleHelp ? (
+          <a
+            href={googleUrl}
+            target="_blank"
+            rel="noreferrer"
+            data-external="true"
+            className={borderedLink}
+          >
+            {t("calendar.subscribe.google")}
+          </a>
+        ) : null}
+        {webcalUrl ? (
+          <a
+            href={webcalUrl}
+            data-external="true"
+            className={borderedLink}
+          >
+            {t("calendar.subscribe.webcal")}
+          </a>
+        ) : null}
         <a
           href={subscriptionOpenPath}
           target="_blank"
@@ -208,7 +234,7 @@ export async function CalendarSubscriptionMenu({
         <form action={revokeCalendarFeedLink}>
           <input type="hidden" name="month" value={monthValue} />
           <input type="hidden" name="view" value={view} />
-          <button type="submit" className="text-xs text-red-600 hover:underline">
+          <button type="submit" className={`${borderedLink} text-red-600`}>
             {t("calendar.feed.revoke")}
           </button>
         </form>

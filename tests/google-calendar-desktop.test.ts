@@ -113,6 +113,7 @@ test("calendar page uses a unified subscription menu", () => {
   assert.ok(pageSource.includes("<CalendarSubscriptionMenu"));
   assert.ok(subscriptionMenuSource.includes('t("calendar.subscribe.menu")'));
   assert.ok(subscriptionMenuSource.includes('t("calendar.subscribe.google")'));
+  assert.ok(subscriptionMenuSource.includes('t("calendar.subscribe.webcal")'));
   assert.ok(subscriptionMenuSource.includes('t("calendar.subscribe.ics")'));
   assert.ok(subscriptionMenuSource.includes('t("calendar.export.ics")'));
   assert.ok(subscriptionMenuSource.includes('t("calendar.subscribe.create")'));
@@ -141,11 +142,43 @@ test("calendar subscription menu shows the bridge deploy log", () => {
   assert.ok(subscriptionMenuSource.includes("max-h-36 overflow-y-auto font-mono"));
 });
 
+test("bridge deploy log only renders right after a bridge action flash", () => {
+  assert.ok(
+    subscriptionMenuSource.includes(
+      "const bridgeLogBox = bridgeFlash ? ("
+    )
+  );
+});
+
+test("calendar page reports live bridge connection health", () => {
+  assert.ok(pageSource.includes("checkBridgeHealth"));
+  assert.ok(pageSource.includes("bridgeHealth={bridgeHealth}"));
+  assert.ok(subscriptionMenuSource.includes('t("calendar.bridge.status.connection")'));
+  assert.ok(subscriptionMenuSource.includes('t("calendar.bridge.status.online")'));
+  assert.ok(subscriptionMenuSource.includes('t("calendar.bridge.status.offline")'));
+  for (const dict of [en, ru]) {
+    assert.ok(dict["calendar.bridge.status.connection"]);
+    assert.ok(dict["calendar.bridge.status.online"]);
+    assert.ok(dict["calendar.bridge.status.offline"]);
+    assert.ok(dict["calendar.bridge.status.unknown"]);
+  }
+});
+
+test("google calendar button uses a webcal cid deep link from the verified bridge", () => {
+  assert.ok(pageSource.includes("googleCalendarImportUrl(bridgeFeedUrl)"));
+  assert.ok(!pageSource.includes("googleCalendarImportUrl(publicFeedUrl)"));
+  assert.ok(pageSource.includes("bridgeStatus.lastPushAt"));
+  assert.ok(subscriptionMenuSource.includes('t("calendar.subscribe.google")'));
+  assert.ok(subscriptionMenuSource.includes("webcalFeedUrl"));
+});
+
 test("google calendar desktop translation keys exist in both dictionaries", () => {
   for (const dict of [en, ru]) {
     assert.ok(dict["calendar.google.help"]);
     assert.ok(dict["calendar.google.open"]);
     assert.ok(dict["calendar.google.back"]);
+    assert.ok(dict["calendar.subscribe.google"]);
+    assert.ok(dict["calendar.subscribe.webcal"]);
     assert.ok(dict["calendar.subscribe.menu"]);
     assert.ok(dict["calendar.subscribe.create"]);
     assert.ok(dict["calendar.feed.noToken"]);
