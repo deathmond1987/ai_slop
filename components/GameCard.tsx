@@ -42,7 +42,7 @@ function PriceText({
       {initialPriceText ? <span className="line-through opacity-60">{initialPriceText}</span> : null}
       <span className={discount > 0 ? "font-medium" : undefined}>{priceText}</span>
       {discount > 0 ? (
-        <span className="text-rose-700 dark:text-rose-400 font-medium">
+        <span className="text-emerald-700 dark:text-emerald-400 font-medium">
           {formatTemplate(t("calendar.discount"), { percent: discount })}
         </span>
       ) : null}

@@ -148,6 +148,9 @@ export function WishlistPriceCounter({
   const discountTotalCents =
     typeof total?.discountTotalCents === "number" ? total.discountTotalCents : undefined;
   const items = total?.items ?? total?.discounts ?? [];
+  const hasDiscount = items.some(
+    (item) => typeof item.discountPercent === "number" && item.discountPercent > 0
+  );
   const reason = total?.reason;
   const isPrivate = reason === "wishlist_private";
   const isTerminalFailure =
@@ -201,7 +204,9 @@ export function WishlistPriceCounter({
 
   const statusContent = (
     <span className="inline-flex items-center gap-1" aria-live="polite">
-      <span className="opacity-70">{label}:</span>
+      <span className={hasDiscount ? "text-emerald-700 dark:text-emerald-400" : "opacity-70"}>
+        {label}:
+      </span>
       {statusSpinner}
       <span className="font-semibold">{value}</span>
     </span>
