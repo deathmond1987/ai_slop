@@ -10,7 +10,6 @@ import {
   needsAppDetails,
   removeUnknownLibraryOnly,
   selectDetailCandidates,
-  selectRawgTargets,
   SMALL_LIBRARY_BASE_SCORE,
   type ScratchGame,
 } from "../lib/upcoming-candidates.ts";
@@ -246,31 +245,12 @@ test("release filters remove old Steam year-only candidates only", () => {
   const map = new Map<number, ScratchGame>();
   map.set(1, scratch({ appid: 1, dateSource: "steamYear", releaseYear: 2024 }));
   map.set(2, scratch({ appid: 2, dateSource: "steamYear", releaseYear: 2027 }));
-  map.set(3, scratch({ appid: 3, dateSource: "rawg", releaseDate: "2024-05-01" }));
+  map.set(3, scratch({ appid: 3, dateSource: "manual", releaseDate: "2024-05-01" }));
 
   applyReleaseFilters(map, "2027-01-01");
   assert.equal(map.has(1), false);
   assert.equal(map.has(2), true);
   assert.equal(map.has(3), true);
-});
-
-test("RAWG target selection only chooses unknown non-fallback candidates", () => {
-  const result = initializeCandidatesFromWishlist({
-    items: [
-      { appid: 1, title: "Known Steam game", releaseDateText: "May 28, 2026" },
-      { appid: 2, title: "App 2" },
-      { appid: 3, title: "Unknown title" },
-    ],
-    private: false,
-    totalKnown: 3,
-    details: [],
-  });
-
-  const targets = selectRawgTargets(result.map, result.candidateScores);
-  assert.deepEqual(
-    targets.map((game) => game.appid),
-    [3]
-  );
 });
 
 test("small library owned candidates are ranked and capped by detail budget", () => {
@@ -340,7 +320,7 @@ test("small library owned candidates are added when they fit inside the detail b
   assert.equal(result.candidateScores.get(1000), SMALL_LIBRARY_BASE_SCORE);
 });
 
-test("RAWG target selection excludes unknown library-only candidates", () => {
+test("unknown library-only candidates are excluded by removeUnknownLibraryOnly", () => {
   const nowMs = Date.parse("2026-11-03T00:00:00.000Z");
   const result = initializeCandidatesFromWishlist({
     items: [{ appid: 2, title: "Unknown wishlist title" }],
@@ -364,10 +344,6 @@ test("RAWG target selection excludes unknown library-only candidates", () => {
 
   assert.ok(result.map.has(1));
   assert.ok(result.map.has(2));
-  assert.deepEqual(
-    selectRawgTargets(result.map, result.candidateScores).map((game) => game.appid),
-    [2]
-  );
 
   removeUnknownLibraryOnly(result.map);
   assert.equal(result.map.has(1), false);

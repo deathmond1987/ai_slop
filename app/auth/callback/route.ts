@@ -54,7 +54,6 @@ export async function GET(req: NextRequest) {
   const sameUser = current?.steamId === steamId;
   const known = sameUser ? current : undefined;
   const steamApiKey = known?.apiKey ?? pending?.steamApiKey;
-  const rawgApiKey = known?.rawgApiKey ?? pending?.rawgApiKey;
   const storeCc = known?.storeCc ?? pending?.storeCc;
   const proxyUrl = known?.proxyUrl ?? pending?.proxyUrl;
   let displayName = known?.displayName;
@@ -87,7 +86,6 @@ export async function GET(req: NextRequest) {
     displayName,
     avatar,
     apiKey: steamApiKey,
-    rawgApiKey,
     storeCc,
     proxyUrl,
   });

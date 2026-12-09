@@ -15,7 +15,6 @@ const EVENT_NAMES = [
   "upcoming.phase.earlyOwned",
   "upcoming.phase.earlyDetails",
   "upcoming.phase.details",
-  "upcoming.phase.rawg",
   "upcoming.candidates",
   "wishlist.phase.api",
   "wishlist.phase.page",

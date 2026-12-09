@@ -39,7 +39,6 @@ const steamId = "76561197960287931";
     CREATE TABLE user_settings (
       steam_id TEXT PRIMARY KEY REFERENCES users(steam_id) ON DELETE CASCADE,
       steam_api_key_cipher TEXT,
-      rawg_api_key_cipher TEXT,
       store_cc TEXT,
       calendar_view TEXT,
       lang TEXT,

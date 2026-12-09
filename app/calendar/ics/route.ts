@@ -31,7 +31,6 @@ async function sessionFromFeedToken(token: string): Promise<IdentifiedSession | 
     displayName: data.displayName,
     avatar: data.avatar,
     apiKey: data.apiKey,
-    rawgApiKey: data.rawgApiKey,
   };
 }
 
@@ -56,7 +55,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   try {
     const result = await runWithProxyContext(session.proxyUrl, () =>
-      collectUpcoming(session, session.rawgApiKey ?? process.env.RAWG_API_KEY)
+      collectUpcoming(session)
     );
     const body = buildIcsCalendar(result.games);
     logDebug("ics.built", {

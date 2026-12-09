@@ -22,10 +22,6 @@ if [ -n "${DB_ENCRYPTION_KEY:-}" ]; then
   docker_env+=(--env "DB_ENCRYPTION_KEY=$DB_ENCRYPTION_KEY")
 fi
 
-if [ -n "${RAWG_API_KEY:-}" ]; then
-  docker_env+=(--env "RAWG_API_KEY=$RAWG_API_KEY")
-fi
-
 if [ -n "${STEAM_API_KEY:-}" ]; then
   docker_env+=(--env "STEAM_API_KEY=$STEAM_API_KEY")
 fi

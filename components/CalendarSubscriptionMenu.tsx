@@ -85,6 +85,7 @@ export async function CalendarSubscriptionMenu({
   const t = await getT(steamId);
   const borderedLink =
     "rounded border border-[var(--surface-border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--foreground)] hover:bg-[var(--surface-muted)]";
+  const stackedButton = `${borderedLink} flex w-full items-center justify-center`;
   const smallFormButton = borderedLink;
   const calendarBackPath = `/calendar?month=${encodeURIComponent(monthValue)}&view=${encodeURIComponent(view)}`;
   const subscriptionOpenPath = feedPath ? `${feedPath}&open=1` : undefined;
@@ -112,6 +113,19 @@ export async function CalendarSubscriptionMenu({
   const bridgeLogBox = bridgeFlash ? (
     <BridgeLogBox events={bridgeEvents ?? []} title={t("calendar.bridge.logs.title")} />
   ) : null;
+  const bridgeNoticesInPopover = Boolean(bridgeFlash && bridge?.configured);
+  const popoverBridgeNotices = bridgeNoticesInPopover ? (
+    <>
+      {bridgeFlashBox}
+      {bridgeLogBox}
+    </>
+  ) : null;
+  const modalBridgeNotices = bridgeNoticesInPopover ? null : (
+    <>
+      {bridgeFlashBox}
+      {bridgeLogBox}
+    </>
+  );
   const bridgeButtonStatus =
     bridge?.configured && (bridgeHealth === "online" || bridgeHealth === "offline")
       ? bridgeHealth
@@ -201,17 +215,17 @@ export async function CalendarSubscriptionMenu({
     showGoogleHelp && googleUrl ? (
       <div className="text-xs rounded border border-sky-300 dark:border-sky-700 bg-sky-100 dark:bg-sky-900/30 px-3 py-2">
         <p className="mb-2">{t("calendar.google.help")}</p>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex flex-col gap-1.5">
           <a
             href={googleUrl}
             target="_blank"
             rel="noreferrer"
             data-external="true"
-            className={borderedLink}
+            className={stackedButton}
           >
             {t("calendar.google.open")}
           </a>
-          <a href={calendarBackPath} className={borderedLink}>
+          <a href={calendarBackPath} className={stackedButton}>
             {t("calendar.google.back")}
           </a>
         </div>
@@ -221,18 +235,17 @@ export async function CalendarSubscriptionMenu({
   const subscriptionContent = feedPath ? (
     <>
       {feedFlash}
-      {bridgeFlashBox}
-      {bridgeLogBox}
+      {modalBridgeNotices}
       {bridgeSection}
       {googleHelp}
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex flex-col gap-1.5">
         {googleUrl && !showGoogleHelp ? (
           <a
             href={googleUrl}
             target="_blank"
             rel="noreferrer"
             data-external="true"
-            className={borderedLink}
+            className={stackedButton}
           >
             {t("calendar.subscribe.google")}
           </a>
@@ -241,7 +254,7 @@ export async function CalendarSubscriptionMenu({
           <a
             href={webcalUrl}
             data-external="true"
-            className={borderedLink}
+            className={stackedButton}
           >
             {t("calendar.subscribe.webcal")}
           </a>
@@ -251,18 +264,18 @@ export async function CalendarSubscriptionMenu({
           target="_blank"
           rel="noreferrer"
           data-external="true"
-          className={borderedLink}
+          className={stackedButton}
         >
           {t("calendar.subscribe.ics")}
         </a>
         <CalendarExportButton
           label={t("calendar.export.ics")}
-          className={borderedLink}
+          className={stackedButton}
         />
-        <form action={revokeCalendarFeedLink}>
+        <form action={revokeCalendarFeedLink} className="w-full">
           <input type="hidden" name="month" value={monthValue} />
           <input type="hidden" name="view" value={view} />
-          <button type="submit" className={`${borderedLink} text-red-600`}>
+          <button type="submit" className={`${stackedButton} text-red-600`}>
             {t("calendar.feed.revoke")}
           </button>
         </form>
@@ -271,21 +284,20 @@ export async function CalendarSubscriptionMenu({
   ) : (
     <>
       {feedFlash}
-      {bridgeFlashBox}
-      {bridgeLogBox}
+      {modalBridgeNotices}
       {bridgeSection}
       <p className="text-xs opacity-70">{t("calendar.feed.noToken")}</p>
-      <div className="flex items-center gap-2 flex-wrap">
-        <form action={createCalendarFeedLink}>
+      <div className="flex flex-col gap-1.5">
+        <form action={createCalendarFeedLink} className="w-full">
           <input type="hidden" name="month" value={monthValue} />
           <input type="hidden" name="view" value={view} />
-          <button type="submit" className={borderedLink}>
+          <button type="submit" className={stackedButton}>
             {t("calendar.subscribe.create")}
           </button>
         </form>
         <CalendarExportButton
           label={t("calendar.export.ics")}
-          className={borderedLink}
+          className={stackedButton}
         />
       </div>
     </>
@@ -297,14 +309,14 @@ export async function CalendarSubscriptionMenu({
     <CalendarSubscriptionModalTrigger
       key={`${feedStatus ?? "subscription"}-${bridgeFlash ?? ""}`}
       label={t("calendar.subscribe.menu")}
-      title={t("calendar.subscribe.menu")}
-      closeLabel={t("modal.close")}
-      initialOpen={hasFlash}
+      initialOpen={hasFlash && !bridgeNoticesInPopover}
       clearHref={hasFlash ? calendarBackPath : undefined}
       status={bridgeButtonStatus}
       statusTitle={bridgeButtonStatusTitle}
       statusInfo={bridgeStatusInfo}
       statusActions={bridgeActionsNode}
+      statusNotices={popoverBridgeNotices}
+      statusInitialOpen={bridgeNoticesInPopover}
     >
       <BridgeDeployDraftCleanup />
       {subscriptionContent}

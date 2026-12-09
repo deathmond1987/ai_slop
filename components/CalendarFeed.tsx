@@ -80,10 +80,7 @@ export async function CalendarFeed({
   bgExperimental?: boolean;
 }) {
   const { collected, manualEntries } = await runWithProxyContext(session.proxyUrl, async () => {
-    const collectedData = await collectUpcoming(
-      session,
-      session.rawgApiKey ?? process.env.RAWG_API_KEY
-    );
+    const collectedData = await collectUpcoming(session);
     const manualData = await reconcileManualReleaseDates(
       session.steamId,
       earlyAccessStoreCc(session.storeCc)

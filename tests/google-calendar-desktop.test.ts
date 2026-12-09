@@ -18,6 +18,15 @@ const subscriptionTriggerSource = readFileSync(
   new URL("../components/CalendarSubscriptionModalTrigger.tsx", import.meta.url),
   "utf8",
 );
+const statusPopoverSource = readFileSync(
+  new URL("../components/CalendarBridgeStatusPopover.tsx", import.meta.url),
+  "utf8",
+);
+const subscriptionPopoverSource = readFileSync(
+  new URL("../components/CalendarSubscriptionPopover.tsx", import.meta.url),
+  "utf8",
+);
+const globalsCssSource = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const modalShellSource = readFileSync(
   new URL("../components/ModalShell.tsx", import.meta.url),
   "utf8",
@@ -73,7 +82,9 @@ test("subscription feedback renders inside the subscription modal, not on the ca
   assert.ok(
     subscriptionMenuSource.includes("const hasFlash = Boolean(feedStatus || bridgeFlash)"),
   );
-  assert.ok(subscriptionMenuSource.includes("initialOpen={hasFlash}"));
+  assert.ok(
+    subscriptionMenuSource.includes("initialOpen={hasFlash && !bridgeNoticesInPopover}"),
+  );
 });
 
 test("subscription modal stays open after create and revoke submit", () => {
@@ -123,15 +134,29 @@ test("calendar page uses a unified subscription menu", () => {
   assert.ok(subscriptionMenuSource.includes('data-external="true"'));
 });
 
-test("calendar subscription button opens the wishlist-style modal shell", () => {
+test("calendar subscription button opens anchored popovers instead of a modal shell", () => {
   assert.ok(subscriptionMenuSource.includes("<CalendarSubscriptionModalTrigger"));
-  assert.ok(subscriptionMenuSource.includes('closeLabel={t("modal.close")}'));
   assert.ok(!subscriptionMenuSource.includes("<details"));
-  assert.ok(subscriptionTriggerSource.includes("<ModalShell"));
+  assert.ok(subscriptionTriggerSource.includes("<CalendarSubscriptionPopover"));
+  assert.ok(!subscriptionTriggerSource.includes("<ModalShell"));
   assert.ok(subscriptionTriggerSource.includes('aria-haspopup="dialog"'));
+  assert.ok(subscriptionPopoverSource.includes('role="dialog"'));
+  assert.ok(subscriptionPopoverSource.includes("[data-subscription-trigger-group]"));
+  assert.ok(statusPopoverSource.includes('role="dialog"'));
   assert.ok(wishlistModalSource.includes("<ModalShell"));
-  assert.ok(modalShellSource.includes('wishlist-modal-panel fixed left-1/2 top-1/2'));
-  assert.ok(modalShellSource.includes("aria-modal=\"true\""));
+  assert.ok(modalShellSource.includes("wishlist-modal-panel fixed left-1/2 top-1/2"));
+  assert.ok(modalShellSource.includes('aria-modal="true"'));
+});
+
+test("subscription popover stacks buttons in a column and widens for logs", () => {
+  assert.ok(!subscriptionMenuSource.includes("flex items-center gap-2 flex-wrap"));
+  assert.ok(subscriptionMenuSource.includes("const stackedButton ="));
+  assert.ok(subscriptionMenuSource.includes("flex flex-col gap-1.5"));
+  assert.ok(globalsCssSource.includes(".calendar-subscription-popover"));
+  assert.ok(globalsCssSource.includes("width: max-content"));
+  assert.ok(
+    globalsCssSource.includes("max-width: min(32rem, calc(100vw - 1.5rem))"),
+  );
 });
 
 test("calendar subscription menu shows the bridge deploy log", () => {
@@ -147,6 +172,22 @@ test("bridge deploy log only renders right after a bridge action flash", () => {
     subscriptionMenuSource.includes(
       "const bridgeLogBox = bridgeFlash ? ("
     )
+  );
+});
+
+test("configured-bridge action logs render inside the server menu popover", () => {
+  assert.ok(
+    subscriptionMenuSource.includes(
+      "const bridgeNoticesInPopover = Boolean(bridgeFlash && bridge?.configured)",
+    ),
+  );
+  assert.ok(subscriptionMenuSource.includes("statusNotices={popoverBridgeNotices}"));
+  assert.ok(subscriptionMenuSource.includes("statusInitialOpen={bridgeNoticesInPopover}"));
+  assert.ok(subscriptionTriggerSource.includes("notices={statusNotices}"));
+  assert.ok(subscriptionTriggerSource.includes("useState(Boolean(statusInitialOpen))"));
+  assert.ok(statusPopoverSource.includes("notices"));
+  assert.ok(
+    subscriptionMenuSource.includes("const modalBridgeNotices = bridgeNoticesInPopover ? null : ("),
   );
 });
 

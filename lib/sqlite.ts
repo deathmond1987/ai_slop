@@ -39,7 +39,6 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS user_settings (
   steam_id TEXT PRIMARY KEY REFERENCES users(steam_id) ON DELETE CASCADE,
   steam_api_key_cipher TEXT,
-  rawg_api_key_cipher TEXT,
   store_cc TEXT,
   proxy_url_cipher TEXT,
   calendar_view TEXT,

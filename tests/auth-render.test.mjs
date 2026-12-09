@@ -28,7 +28,6 @@ delete process.env.STEAM_OPENID_VERIFY_URL;
 delete process.env.STEAM_OPENID_FAMILY;
 delete process.env.STEAM_OPENID_TIMEOUT_MS;
 delete process.env.STEAM_OPENID_VERIFY_ATTEMPTS;
-delete process.env.RAWG_API_KEY;
 delete process.env.STEAM_API_KEY;
 delete process.env.AUTH_BASE_URL;
 delete process.env.COOKIE_SECURE;
@@ -642,7 +641,6 @@ async function main() {
     const key = upcomingCacheKeyFromContext({
       steamId,
       apiKey: undefined,
-      rawgApiKey: undefined,
       storeCc: undefined,
       today: releaseDate,
     });
@@ -696,7 +694,6 @@ async function main() {
   ];
   const callbackUrl = buildCallbackUrl(nextOrigin, steamId, signedKeys);
   const nextEnv = { ...process.env };
-  delete nextEnv.RAWG_API_KEY;
   delete nextEnv.STEAM_API_KEY;
   delete nextEnv.SESSION_PASSWORD;
   nextEnv.NODE_ENV = "development";

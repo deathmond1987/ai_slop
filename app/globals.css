@@ -173,8 +173,8 @@ body {
 }
 
 .calendar-subscription-trigger-status-icon {
-  width: calc(0.625rem * var(--ui-scale));
-  height: calc(0.625rem * var(--ui-scale));
+  width: calc(0.5rem * var(--ui-scale));
+  height: calc(0.5rem * var(--ui-scale));
   border-radius: 9999px;
   background: currentColor;
 }
@@ -198,10 +198,33 @@ body {
   z-index: 50;
   box-sizing: border-box;
   min-width: 14rem;
-  max-width: min(20rem, calc(100vw - 1.5rem));
+  width: max-content;
+  max-width: min(32rem, calc(100vw - 1.5rem));
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 0.375rem;
+  background: var(--surface);
+  color: var(--foreground);
+  padding: 0.5rem 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+.calendar-subscription-popover {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  z-index: 50;
+  box-sizing: border-box;
+  min-width: 14rem;
+  width: max-content;
+  max-width: min(32rem, calc(100vw - 1.5rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
   border: 1px solid var(--surface-border);
   border-radius: 0.375rem;
   background: var(--surface);
@@ -473,6 +496,9 @@ body:has(.settings-page) .settings-save-btn {
   bottom: calc(0.25rem * var(--ui-scale));
   left: calc(0.5rem * var(--ui-scale));
   box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: calc(1.5rem * var(--ui-scale));
   padding: 0 0.5rem;
   border: 0;
@@ -504,6 +530,22 @@ body:has(.settings-page) .settings-remove-btn {
 
 body:has(.settings-page) .settings-remove-btn:hover {
   text-decoration: underline;
+}
+
+body:has(.settings-page) .settings-card:has(.settings-remove-btn) {
+  padding-bottom: calc(4.25rem * var(--ui-scale));
+}
+
+body:has(.settings-page) .settings-card:has(.settings-remove-btn) .settings-remove-btn {
+  right: auto;
+  left: calc(0.5rem * var(--ui-scale));
+  bottom: calc(2rem * var(--ui-scale));
+}
+
+body:has(.settings-page) .settings-card:has(.settings-remove-btn) .settings-applied-remove {
+  right: auto;
+  left: calc(0.5rem * var(--ui-scale));
+  bottom: calc(3.5rem * var(--ui-scale));
 }
 
 body:has(.onboarding-page) {

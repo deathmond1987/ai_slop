@@ -48,11 +48,11 @@ const INSERT_USER_SETTINGS_SQL = `INSERT INTO user_settings (steam_id, updated_a
  ON CONFLICT(steam_id) DO NOTHING`;
 
 const UPDATE_USER_SETTINGS_SQL = `UPDATE user_settings
-  SET steam_api_key_cipher = ?, rawg_api_key_cipher = ?, store_cc = ?, proxy_url_cipher = ?, updated_at = ?
+  SET steam_api_key_cipher = ?, store_cc = ?, proxy_url_cipher = ?, updated_at = ?
   WHERE steam_id = ?`;
 
 const GET_USER_SQL = `SELECT u.steam_id, u.display_name, u.avatar,
-  us.steam_api_key_cipher, us.rawg_api_key_cipher, us.store_cc, us.proxy_url_cipher,
+  us.steam_api_key_cipher, us.store_cc, us.proxy_url_cipher,
   us.calendar_view, us.lang,
   us.experimental_calendar_bg, us.calendar_card_scale
   FROM users u
@@ -87,7 +87,6 @@ export interface ProfileInput {
 
 export interface UserSettingsUpdate {
   steamApiKey?: string | null;
-  rawgApiKey?: string | null;
   storeCc?: string | null;
   proxyUrl?: string | null;
 }
@@ -104,7 +103,6 @@ interface UserRow {
   display_name?: string | null;
   avatar?: string | null;
   steam_api_key_cipher?: string | null;
-  rawg_api_key_cipher?: string | null;
   store_cc?: string | null;
   proxy_url_cipher?: string | null;
   calendar_view?: string | null;
@@ -407,15 +405,12 @@ async function readDecryptedSettings(
   row: UserRow
 ): Promise<{
   apiKey?: string;
-  rawgApiKey?: string;
   proxyUrl?: string;
   storeCc?: string;
 }> {
   const apiKey = await decryptString(row.steam_api_key_cipher);
-  const rawgApiKey = await decryptString(row.rawg_api_key_cipher);
   return {
     apiKey,
-    rawgApiKey,
     proxyUrl: await decryptString(row.proxy_url_cipher),
     storeCc: normalizeSteamStoreCc(row.store_cc),
   };
@@ -444,13 +439,6 @@ export async function saveUserSettings(
         : null
       : currentRow?.steam_api_key_cipher ?? null;
 
-  const rawgApiKeyCipher =
-    "rawgApiKey" in updates
-      ? updates.rawgApiKey
-        ? await encryptString(updates.rawgApiKey)
-        : null
-      : currentRow?.rawg_api_key_cipher ?? null;
-
   const storeCc =
     "storeCc" in updates
       ? normalizeSteamStoreCc(updates.storeCc)
@@ -469,7 +457,6 @@ export async function saveUserSettings(
   const saved = await runStatement(
     UPDATE_USER_SETTINGS_SQL,
     steamApiKeyCipher,
-    rawgApiKeyCipher,
     storeCc ?? null,
     proxyUrlCipher,
     Date.now(),
@@ -572,7 +559,6 @@ export async function getSteamSessionData(
 ): Promise<
   (ProfileInput & {
     apiKey?: string;
-    rawgApiKey?: string;
     storeCc?: string;
     proxyUrl?: string;
   })
@@ -587,7 +573,6 @@ export async function getSteamSessionData(
     displayName: row.display_name ?? undefined,
     avatar: row.avatar ?? undefined,
     apiKey: settings.apiKey,
-    rawgApiKey: settings.rawgApiKey,
     storeCc: settings.storeCc,
     proxyUrl: settings.proxyUrl,
   };
@@ -620,7 +605,6 @@ export async function getSteamSessionDataFromToken(
 ): Promise<
   (ProfileInput & {
     apiKey?: string;
-    rawgApiKey?: string;
     storeCc?: string;
     proxyUrl?: string;
   })

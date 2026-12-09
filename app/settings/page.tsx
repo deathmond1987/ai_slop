@@ -23,8 +23,6 @@ const SETTINGS_SAVED_TARGETS = new Set<string>([
   "card-scale",
   "steam-save",
   "steam-remove",
-  "rawg-save",
-  "rawg-remove",
   "store-save",
   "store-remove",
   "proxy-save",
@@ -297,49 +295,6 @@ export default async function SettingsPage({
         </div>
 
         <div className="settings-card">
-          <h2>{t("settings.rawg.label")}</h2>
-          <span className="settings-status">
-            {session.rawgApiKey ? t("settings.status.saved") : t("settings.status.notSet")}
-          </span>
-          <p>{t("settings.rawg.help")}</p>
-          <form action={saveSettings}>
-            <input
-              id="rawgApiKey"
-              name="rawgApiKey"
-              type="password"
-              defaultValue=""
-              placeholder={t("settings.apiKey.placeholder")}
-              className="settings-control"
-            />
-            {savedTarget === "rawg-save" && (
-              <span className="settings-applied settings-applied-save">
-                {t("settings.applied")}
-              </span>
-            )}
-            <button type="submit" className="settings-save-btn">
-              {t("settings.rawg.save")}
-            </button>
-          </form>
-          {session.rawgApiKey && (
-            <form action={saveSettings}>
-              {savedTarget === "rawg-remove" && (
-                <span className="settings-applied settings-applied-remove">
-                  {t("settings.applied")}
-                </span>
-              )}
-              <button
-                type="submit"
-                name="remove"
-                value="rawg"
-                className="settings-remove-btn"
-              >
-                {t("settings.apiKey.remove")}
-              </button>
-            </form>
-          )}
-        </div>
-
-        <div className="settings-card">
           <h2>{t("settings.storeCc.label")}</h2>
           <span className="settings-status">
             {session.storeCc
@@ -404,6 +359,25 @@ export default async function SettingsPage({
               className="settings-control"
               autoComplete="off"
               spellCheck={false}
+            />
+            <input
+              id="proxyUsername"
+              name="proxyUsername"
+              type="text"
+              defaultValue=""
+              placeholder={t("settings.proxy.username")}
+              className="settings-control"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <input
+              id="proxyPassword"
+              name="proxyPassword"
+              type="password"
+              defaultValue=""
+              placeholder={t("settings.proxy.password")}
+              className="settings-control"
+              autoComplete="off"
             />
             {savedTarget === "proxy-save" && (
               <span className="settings-applied settings-applied-save">

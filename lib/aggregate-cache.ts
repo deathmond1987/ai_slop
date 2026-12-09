@@ -3,7 +3,7 @@ import type { CacheGet, CacheSet } from "./cached-dedupe";
 import { normalizeSteamStoreCc } from "./store-cc.ts";
 import type { IdentifiedSession } from "./types";
 
-export const UPCOMING_CACHE_PREFIX = "upcoming:v5:";
+export const UPCOMING_CACHE_PREFIX = "upcoming:v6:";
 export const UPCOMING_CACHE_TTL_MS = 300_000;
 
 function parsePositiveInt(value: string | undefined): number | undefined {
@@ -23,7 +23,6 @@ export function upcomingCacheTtlMs(): number {
 export interface UpcomingCacheContext {
   steamId: string;
   apiKey?: string | null;
-  rawgApiKey?: string | null;
   storeCc?: string | null;
   today: string;
 }
@@ -35,7 +34,6 @@ export interface LoadUpcomingWithCacheOptions<T> {
   factory: (
     cacheKey: string,
     apiKeyHash: string,
-    rawgKeyHash: string,
     storeCcHash?: string
   ) => Promise<T>;
   pending?: Map<string, Promise<T>>;
@@ -55,11 +53,10 @@ export function upcomingStoreCcHash(storeCc?: string | null): string | undefined
 export function upcomingCacheKeyFromHashes(
   steamId: string,
   apiKeyHash: string,
-  rawgKeyHash: string,
   today: string,
   storeCcHash?: string
 ): string {
-  const base = `${UPCOMING_CACHE_PREFIX}${steamId}:${apiKeyHash}:${rawgKeyHash}:${today}`;
+  const base = `${UPCOMING_CACHE_PREFIX}${steamId}:${apiKeyHash}:${today}`;
   return storeCcHash ? `${base}:${storeCcHash}` : base;
 }
 
@@ -67,7 +64,6 @@ export function upcomingCacheKeyFromContext(context: UpcomingCacheContext): stri
   return upcomingCacheKeyFromHashes(
     context.steamId,
     shortHash(context.apiKey),
-    shortHash(context.rawgApiKey),
     context.today,
     upcomingStoreCcHash(context.storeCc)
   );
@@ -75,13 +71,11 @@ export function upcomingCacheKeyFromContext(context: UpcomingCacheContext): stri
 
 export function upcomingCacheKey(
   session: Pick<IdentifiedSession, "steamId" | "apiKey" | "storeCc">,
-  rawgKey: string | undefined,
   today: string
 ): string {
   return upcomingCacheKeyFromHashes(
     session.steamId,
     shortHash(session.apiKey),
-    shortHash(rawgKey),
     today,
     upcomingStoreCcHash(session.storeCc)
   );
@@ -96,12 +90,10 @@ export async function loadUpcomingWithCache<T>({
   ttlMs,
 }: LoadUpcomingWithCacheOptions<T>): Promise<T> {
   const apiKeyHash = shortHash(context.apiKey);
-  const rawgKeyHash = shortHash(context.rawgApiKey);
   const storeCcHash = upcomingStoreCcHash(context.storeCc);
   const cacheKey = upcomingCacheKeyFromHashes(
     context.steamId,
     apiKeyHash,
-    rawgKeyHash,
     context.today,
     storeCcHash
   );
@@ -115,7 +107,7 @@ export async function loadUpcomingWithCache<T>({
   };
 
   const run = async (): Promise<T> => {
-    const value = await factory(cacheKey, apiKeyHash, rawgKeyHash, storeCcHash);
+    const value = await factory(cacheKey, apiKeyHash, storeCcHash);
     await cacheSet(cacheKey, value, resolveTtl(value));
     return value;
   };

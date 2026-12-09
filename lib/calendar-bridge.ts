@@ -121,14 +121,12 @@ function sessionFromProfile(data: {
   displayName?: string;
   avatar?: string;
   apiKey?: string;
-  rawgApiKey?: string;
 }): IdentifiedSession {
   return {
     steamId: data.steamId,
     displayName: data.displayName,
     avatar: data.avatar,
     apiKey: data.apiKey,
-    rawgApiKey: data.rawgApiKey,
   };
 }
 
@@ -149,9 +147,9 @@ export async function pushCalendarSnapshot(
 
   let ics: string;
   try {
-    // Steam/RAWG collection and the bridge push both use the user's proxy.
+    // Steam collection and the bridge push both use the user's proxy.
     const result = await runWithProxyContext(profile.proxyUrl, () =>
-      collectUpcoming(session, session.rawgApiKey ?? process.env.RAWG_API_KEY)
+      collectUpcoming(session)
     );
     ics = buildIcsCalendar(result.games);
   } catch (error) {

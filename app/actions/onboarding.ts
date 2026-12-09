@@ -26,8 +26,6 @@ type OnboardingTarget =
   | "theme"
   | "steam-save"
   | "steam-remove"
-  | "rawg-save"
-  | "rawg-remove"
   | "store-save"
   | "store-remove"
   | "proxy-save"
@@ -42,25 +40,21 @@ const VALID_TARGETS = new Set<string>([
   "theme",
   "steam-save",
   "steam-remove",
-  "rawg-save",
-  "rawg-remove",
   "store-save",
   "store-remove",
   "proxy-save",
   "proxy-remove",
 ]);
 
-const SAVE_TARGETS = new Set<string>(["steam-save", "rawg-save", "store-save", "proxy-save"]);
+const SAVE_TARGETS = new Set<string>(["steam-save", "store-save", "proxy-save"]);
 const REMOVE_TARGETS = new Set<string>([
   "steam-remove",
-  "rawg-remove",
   "store-remove",
   "proxy-remove",
 ]);
 
 const REMOVE_TARGET_KEYS: Partial<Record<OnboardingTarget, PendingSettingsKey>> = {
   "steam-remove": "steamApiKey",
-  "rawg-remove": "rawgApiKey",
   "store-remove": "storeCc",
   "proxy-remove": "proxyUrl",
 };
@@ -80,7 +74,6 @@ function entryRedirect(savedTarget?: string): string {
 function settingsToUpdates(settings: PendingOnboardingSettings): UserSettingsUpdate {
   const updates: UserSettingsUpdate = {};
   if (settings.steamApiKey) updates.steamApiKey = settings.steamApiKey;
-  if (settings.rawgApiKey) updates.rawgApiKey = settings.rawgApiKey;
   if (settings.storeCc) updates.storeCc = settings.storeCc;
   if (settings.proxyUrl) updates.proxyUrl = settings.proxyUrl;
   return updates;
@@ -120,7 +113,6 @@ async function loadMissingSteamProfile(
       displayName: profile.displayName ?? session.displayName,
       avatar: profile.avatar ?? session.avatar,
       apiKey,
-      rawgApiKey: typeof updates.rawgApiKey === "string" ? updates.rawgApiKey : session.rawgApiKey,
       storeCc: typeof updates.storeCc === "string" ? updates.storeCc : session.storeCc,
       proxyUrl,
     });
@@ -177,7 +169,6 @@ export async function submitOnboardingSettings(formData: FormData): Promise<void
     target,
     hasSession: Boolean(session),
     hasSteamKey: Boolean(pendingSettings.steamApiKey),
-    hasRawgKey: Boolean(pendingSettings.rawgApiKey),
     hasStoreCc: Boolean(pendingSettings.storeCc),
   });
 

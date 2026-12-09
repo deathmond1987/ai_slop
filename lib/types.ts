@@ -2,7 +2,7 @@ export type Lang = "ru" | "en";
 
 export type GameSource = "library" | "wishlist";
 
-export type DateSource = "steam" | "steamYear" | "rawg" | "unknown" | "manual";
+export type DateSource = "steam" | "steamYear" | "unknown" | "manual";
 
 export interface SteamFullGameRef {
   appid: number;
@@ -26,7 +26,6 @@ export interface UpcomingGame {
   releaseDate: string | null;
   releaseYear?: number;
   dateSource: DateSource;
-  dateSourceUrl?: string;
   steamUrl: string;
   steamType?: string;
   isFree?: boolean;
@@ -46,16 +45,8 @@ export interface SteamSession {
   displayName?: string;
   avatar?: string;
   apiKey?: string;
-  rawgApiKey?: string;
   storeCc?: string;
   proxyUrl?: string;
 }
 
 export type IdentifiedSession = SteamSession & { steamId: string };
-
-export interface RawgHit {
-  name: string;
-  released: string | null;
-  platforms: string[];
-  slug: string;
-}

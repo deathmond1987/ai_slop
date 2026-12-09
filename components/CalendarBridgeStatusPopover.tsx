@@ -17,11 +17,13 @@ export function CalendarBridgeStatusPopover({
   status,
   info,
   actions,
+  notices,
   onClose,
 }: {
   status: "online" | "offline";
   info: BridgeStatusPopoverInfo;
   actions?: ReactNode;
+  notices?: ReactNode;
   onClose: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -55,7 +57,7 @@ export function CalendarBridgeStatusPopover({
       <div className="flex items-center gap-1.5">
         <span
           aria-hidden="true"
-          className={`h-2 w-2 shrink-0 rounded-full ${
+          className={`h-[calc(0.5rem*var(--ui-scale))] w-[calc(0.5rem*var(--ui-scale))] shrink-0 rounded-full ${
             status === "online" ? "bg-green-500" : "bg-red-500"
           }`}
         />
@@ -83,6 +85,9 @@ export function CalendarBridgeStatusPopover({
         <div className="mt-1 border-t border-[var(--surface-border)] pt-2">
           {actions}
         </div>
+      ) : null}
+      {notices ? (
+        <div className="mt-2 flex flex-col gap-1.5">{notices}</div>
       ) : null}
     </div>
   );

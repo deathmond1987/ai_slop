@@ -157,7 +157,6 @@ export async function getWishlistTotalForSession(
     await clearWishlistTotalCaches(steamId);
   }
   const normalizedStoreCc = normalizeSteamStoreCc(session.storeCc);
-  const rawgKey = session.rawgApiKey ?? process.env.RAWG_API_KEY;
   const identifiedSession: IdentifiedSession = { ...session, steamId };
   const aggregateKey = upcomingCacheKey(
     {
@@ -165,7 +164,6 @@ export async function getWishlistTotalForSession(
       apiKey: session.apiKey,
       storeCc: session.storeCc,
     },
-    rawgKey,
     todayISO()
   );
   const wishlistKey = wishlistCacheKey(steamId, wishlistStoreCcHash(normalizedStoreCc));
@@ -187,7 +185,7 @@ export async function getWishlistTotalForSession(
       }
 
       try {
-        aggregate = await collectUpcoming(identifiedSession, rawgKey);
+        aggregate = await collectUpcoming(identifiedSession);
         wishlist = await cacheGet<WishlistResult>(wishlistKey);
         wishlistCheckedForRefresh = true;
       } catch (error) {

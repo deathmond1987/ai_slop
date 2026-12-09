@@ -11,13 +11,6 @@ import {
   ownedCacheKey,
   type AppDetailsTransientMiss,
 } from "../lib/steam-core.ts";
-import {
-  RAWG_NEGATIVE_TTL_MS,
-  RAWG_POSITIVE_TTL_MS,
-  rawgCacheKey,
-  rawgCacheTtl,
-} from "../lib/rawg-core.ts";
-import type { RawgHit } from "../lib/types.ts";
 
 function createCacheStore() {
   const values = new Map<string, unknown>();
@@ -75,26 +68,26 @@ test("loadWithCacheAndDedupe dedupes concurrent cache misses", async () => {
 
 test("loadWithCacheAndDedupe caches negative values and avoids repeat factory calls", async () => {
   const cache = createCacheStore();
-  const pending = new Map<string, Promise<RawgHit | null>>();
+  const pending = new Map<string, Promise<string | null>>();
   let calls = 0;
 
   const options = () => ({
-    cacheKey: "rawg:negative",
+    cacheKey: "steam:negative",
     pending,
     cacheGet: cache.get,
     cacheSet: cache.set,
-    factory: async (): Promise<RawgHit | null> => {
+    factory: async (): Promise<string | null> => {
       calls += 1;
       return null;
     },
-    ttlMs: rawgCacheTtl,
+    ttlMs: 900_000,
   });
 
   assert.equal(await loadWithCacheAndDedupe(options()), null);
   assert.equal(await loadWithCacheAndDedupe(options()), null);
   assert.equal(calls, 1);
-  assert.equal(cache.values.get("rawg:negative"), null);
-  assert.equal(cache.sets[0].ttlMs, RAWG_NEGATIVE_TTL_MS);
+  assert.equal(cache.values.get("steam:negative"), null);
+  assert.equal(cache.sets[0].ttlMs, 900_000);
 });
 
 test("loadWithCacheAndDedupe clears pending entries after factory rejection", async () => {
@@ -179,11 +172,3 @@ test("Steam appdetails cache keys are regional only when storeCc is present", ()
   assert.equal(appDetailsCacheKey(123, "invalid"), "appdetails:v2:123");
 });
 
-test("RAWG cache keys and TTLs are stable and negative-aware", () => {
-  assert.equal(rawgCacheKey("  Counter-Strike ", "rawg-key", "abc"), "rawg:abc:counter-strike");
-  assert.equal(rawgCacheTtl(null), RAWG_NEGATIVE_TTL_MS);
-  assert.equal(
-    rawgCacheTtl({ name: "Counter-Strike", released: "1998-01-01", platforms: ["PC"], slug: "counter-strike" }),
-    RAWG_POSITIVE_TTL_MS
-  );
-});

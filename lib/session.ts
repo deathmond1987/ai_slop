@@ -43,7 +43,6 @@ async function getLegacySteamSession(
       displayName: legacy.displayName,
       avatar: legacy.avatar,
       apiKey: legacy.apiKey,
-      rawgApiKey: legacy.rawgApiKey,
       storeCc: legacy.storeCc,
       proxyUrl: legacy.proxyUrl,
     };
@@ -81,7 +80,6 @@ export async function requireSteamSession(): Promise<IdentifiedSession | null> {
     displayName: session.displayName,
     avatar: session.avatar,
     apiKey: session.apiKey,
-    rawgApiKey: session.rawgApiKey,
     storeCc: session.storeCc,
     proxyUrl: session.proxyUrl,
   };
@@ -103,7 +101,6 @@ export async function saveSteamSession(profile: SteamSession): Promise<void> {
   if (token) {
     const updates: UserSettingsUpdate = {};
     if (profile.apiKey) updates.steamApiKey = profile.apiKey;
-    if (profile.rawgApiKey) updates.rawgApiKey = profile.rawgApiKey;
     if (profile.storeCc) updates.storeCc = profile.storeCc;
     if (profile.proxyUrl) updates.proxyUrl = profile.proxyUrl;
 
@@ -132,7 +129,6 @@ export async function saveSteamSession(profile: SteamSession): Promise<void> {
     if (profile.displayName !== undefined) legacy.displayName = profile.displayName;
     if (profile.avatar !== undefined) legacy.avatar = profile.avatar;
     if (profile.apiKey !== undefined) legacy.apiKey = profile.apiKey;
-    if (profile.rawgApiKey !== undefined) legacy.rawgApiKey = profile.rawgApiKey;
     if (profile.storeCc !== undefined) legacy.storeCc = normalizeSteamStoreCc(profile.storeCc);
     if (profile.proxyUrl !== undefined) legacy.proxyUrl = profile.proxyUrl;
     await legacy.save();
@@ -155,7 +151,6 @@ export async function updateSessionSettings(
     if (legacy.steamId !== session.steamId) return false;
 
     if ("steamApiKey" in updates) legacy.apiKey = updates.steamApiKey ?? undefined;
-    if ("rawgApiKey" in updates) legacy.rawgApiKey = updates.rawgApiKey ?? undefined;
     if ("storeCc" in updates) legacy.storeCc = normalizeSteamStoreCc(updates.storeCc);
     if ("proxyUrl" in updates) legacy.proxyUrl = updates.proxyUrl ?? undefined;
 

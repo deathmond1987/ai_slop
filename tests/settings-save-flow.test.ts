@@ -13,7 +13,6 @@ const steamId = "10000000000000002";
 process.env.DB_SQLITE_PATH = path.join(tempDir, "settings-save.sqlite");
 process.env.DB_ENCRYPTION_KEY = "0123456789abcdef".repeat(4);
 
-delete process.env.RAWG_API_KEY;
 delete process.env.STEAM_API_KEY;
 
 after(() => {
@@ -28,7 +27,7 @@ const langRouteSource = readFileSync(new URL("../app/auth/lang/route.ts", import
 const themeRouteSource = readFileSync(new URL("../app/theme/route.ts", import.meta.url), "utf8");
 
 test("settings page keeps each saved setting independent from remove controls", () => {
-  const settingNames = ["steamApiKey", "rawgApiKey", "storeCc"];
+  const settingNames = ["steamApiKey", "storeCc"];
   const formBlocks = [...pageSource.matchAll(/<form action=\{saveSettings\}[\s\S]*?<\/form>/g)].map(
     (match) => match[0]
   );
@@ -55,10 +54,8 @@ test("settings page keeps each saved setting independent from remove controls", 
   }
 
   assert.ok(pageSource.includes('t("settings.apiKey.save")'));
-  assert.ok(pageSource.includes('t("settings.rawg.save")'));
   assert.ok(pageSource.includes('t("settings.storeCc.save")'));
   assert.ok(pageSource.includes('value="steam"'));
-  assert.ok(pageSource.includes('value="rawg"'));
   assert.ok(pageSource.includes('value="store"'));
 });
 
@@ -78,10 +75,8 @@ test("settings cards anchor save and remove controls with transient applied feed
     /body:has\(\.settings-page\) \.settings-remove-btn \{[\s\S]*?position: absolute;[\s\S]*?right: calc\(0\.5rem \* var\(--ui-scale\)\);/
   );
   assert.ok(actionSource.includes('savedTarget = "steam-remove"'));
-  assert.ok(actionSource.includes('savedTarget = "rawg-remove"'));
   assert.ok(actionSource.includes('savedTarget = "store-remove"'));
   assert.ok(actionSource.includes('savedTarget = "steam-save"'));
-  assert.ok(actionSource.includes('savedTarget = "rawg-save"'));
   assert.ok(actionSource.includes('savedTarget = "store-save"'));
   assert.ok(actionSource.includes("redirect(`/settings?saved=${encodeURIComponent(savedTarget)}`)"));
   assert.ok(langRouteSource.includes("/settings?saved=lang"));
@@ -153,31 +148,21 @@ test("sequential settings saves preserve API keys and region", async () => {
   assert.equal(await authStore.saveUserSettings(steamId, { steamApiKey: "steam-key-1" }), true);
   let session = await authStore.getSteamSessionDataFromToken(token!);
   assert.equal(session?.apiKey, "steam-key-1");
-  assert.equal(session?.rawgApiKey, undefined);
   assert.equal(session?.storeCc, undefined);
 
   assert.equal(await authStore.saveUserSettings(steamId, { storeCc: "de" }), true);
   session = await authStore.getSteamSessionDataFromToken(token!);
   assert.equal(session?.apiKey, "steam-key-1");
-  assert.equal(session?.rawgApiKey, undefined);
   assert.equal(session?.storeCc, "de");
 
   assert.equal(await authStore.saveUserSettings(steamId, { steamApiKey: "steam-key-2" }), true);
   session = await authStore.getSteamSessionDataFromToken(token!);
   assert.equal(session?.apiKey, "steam-key-2");
-  assert.equal(session?.rawgApiKey, undefined);
-  assert.equal(session?.storeCc, "de");
-
-  assert.equal(await authStore.saveUserSettings(steamId, { rawgApiKey: "rawg-key-1" }), true);
-  session = await authStore.getSteamSessionDataFromToken(token!);
-  assert.equal(session?.apiKey, "steam-key-2");
-  assert.equal(session?.rawgApiKey, "rawg-key-1");
   assert.equal(session?.storeCc, "de");
 
   assert.equal(await authStore.saveUserSettings(steamId, { steamApiKey: null }), true);
   session = await authStore.getSteamSessionDataFromToken(token!);
   assert.equal(session?.apiKey, undefined);
-  assert.equal(session?.rawgApiKey, "rawg-key-1");
   assert.equal(session?.storeCc, "de");
 
   assert.equal(await authStore.destroyDbSession(token!), true);

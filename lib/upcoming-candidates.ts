@@ -1,4 +1,4 @@
-import type { RawgHit, SteamPriceOverview, UpcomingGame } from "./types";
+import type { SteamPriceOverview, UpcomingGame } from "./types";
 import { isValidAppid, parseAppid, steamAppUrl } from "./steam-app.ts";
 import { normalizeSteamStoreCc } from "./store-cc.ts";
 import { wishlistResultStatus, type WishlistResultStatus } from "./wishlist-core.ts";
@@ -28,8 +28,6 @@ export const DLC_TYPES = new Set([
 export const SMALL_LIBRARY_LIMIT = 150;
 export const SMALL_LIBRARY_BASE_SCORE = 1000;
 export const MAX_DETAIL_CANDIDATES = 250;
-export const MAX_RAWG_LOOKUPS = 50;
-export const RAWG_CONCURRENCY = 4;
 export const OWNED_RECENT_WINDOW_MS = 365 * 24 * 60 * 60 * 1000;
 export const HIGH_APPID_UNRELEASED_THRESHOLD = 2_000_000;
 
@@ -380,32 +378,6 @@ export function removeUnknownLibraryOnly(map: Map<number, ScratchGame>): void {
   }
 }
 
-export function selectRawgTargets(
-  map: Map<number, ScratchGame>,
-  candidateScores: Map<number, number>
-): ScratchGame[] {
-  return Array.from(map.values())
-    .filter(
-      (game) =>
-        game.dateSource === "unknown" &&
-        !shouldRemoveUnknownLibraryOnly(game) &&
-        !isFallbackTitle(game.name, game.appid)
-    )
-    .sort((a, b) => {
-      const scoreDiff = (candidateScores.get(b.appid) ?? 0) - (candidateScores.get(a.appid) ?? 0);
-      return scoreDiff || b.appid - a.appid;
-    })
-    .slice(0, MAX_RAWG_LOOKUPS);
-}
-
-export function applyRawgHit(game: ScratchGame, hit: RawgHit | null, today: string): void {
-  if (hit?.released && hit.released > today) {
-    game.releaseDate = hit.released;
-    game.dateSource = "rawg";
-    game.dateSourceUrl = `https://rawg.io/games/${hit.slug}`;
-  }
-}
-
 export function buildUpcomingList(map: Map<number, ScratchGame>): UpcomingGame[] {
   const list: UpcomingGame[] = Array.from(map.values()).map((g) => ({
     appid: g.appid,
@@ -415,7 +387,6 @@ export function buildUpcomingList(map: Map<number, ScratchGame>): UpcomingGame[]
     releaseDate: g.releaseDate,
     releaseYear: g.releaseYear,
     dateSource: g.dateSource,
-    dateSourceUrl: g.dateSourceUrl,
     steamUrl: g.steamUrl,
     steamType: g.steamType,
     isFree: g.isFree,

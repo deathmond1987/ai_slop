@@ -104,7 +104,6 @@ export function GameCard({
     };
   }, [open, disableNestedModal, close]);
 
-  const isRawg = game.dateSource === "rawg";
   const sourceBadges = game.sources.map((s) => ({
     key: s,
     label: s === "library" ? t("calendar.sourceLibrary") : t("calendar.sourceWishlist"),
@@ -113,7 +112,7 @@ export function GameCard({
         ? "rounded bg-emerald-200 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100 px-1 py-0 text-scale-9"
         : "rounded bg-zinc-200 dark:bg-zinc-800 px-1 py-0 text-scale-9",
   }));
-  const tooltip = `${game.name}${game.dateSourceUrl ? ` · ${game.dateSourceUrl}` : ""}`;
+  const tooltip = game.name;
   const router = useRouter();
   const [removing, setRemoving] = useState(false);
   const clearReleaseDate = async (event?: React.MouseEvent) => {
@@ -225,13 +224,8 @@ export function GameCard({
             <div className="release-game-title font-medium leading-tight line-clamp-1">{game.name}</div>
             <div className="release-game-date opacity-80">{dateText}</div>
             <PriceText game={game} t={t} className="release-game-price justify-end" />
-            {isRawg || sourceBadges.length ? (
+            {sourceBadges.length ? (
               <div className="release-game-badges">
-                {isRawg ? (
-                  <span className="rounded bg-amber-200 text-amber-900 px-1 py-0 text-scale-9 font-medium">
-                    {t("calendar.notFromSteam")}
-                  </span>
-                ) : null}
                 {sourceBadges.map((badge) => (
                   <span key={badge.key} className={badge.className}>
                     {badge.label}
@@ -329,11 +323,6 @@ export function GameCard({
             <div className="font-medium leading-tight line-clamp-1 min-w-0">{game.name}</div>
             <PriceText game={game} t={t} className="calendar-game-price text-scale-9" />
             <div className="calendar-game-badges">
-              {isRawg && (
-                <span className="rounded bg-amber-200 text-amber-900 px-1 py-0 text-scale-9 font-medium">
-                  {t("calendar.notFromSteam")}
-                </span>
-              )}
               {sourceBadges.map((badge) => (
                 <span key={badge.key} className={badge.className}>
                   {badge.label}
@@ -380,7 +369,6 @@ function GameModal({
     if (ok) onClose();
     else setBlacklistState("failed");
   };
-  const isRawg = game.dateSource === "rawg";
   const dateText = game.releaseDate
     ? formatDateWithYear(game.releaseDate, lang)
     : typeof game.releaseYear === "number"
@@ -439,23 +427,7 @@ function GameModal({
             <span className="rounded bg-zinc-200 dark:bg-zinc-800 px-2 py-0.5">
               {dateText}
             </span>
-            {isRawg ? (
-              game.dateSourceUrl ? (
-                <a
-                  href={game.dateSourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-external="true"
-                  className="rounded bg-amber-200 text-amber-900 px-2 py-0.5 font-medium hover:bg-amber-300"
-                >
-                  {t("calendar.notFromSteam")}
-                </a>
-              ) : (
-                <span className="rounded bg-amber-200 text-amber-900 px-2 py-0.5 font-medium">
-                  {t("calendar.notFromSteam")}
-                </span>
-              )
-            ) : game.dateSource === "steam" || game.dateSource === "steamYear" ? (
+            {game.dateSource === "steam" || game.dateSource === "steamYear" ? (
               <span className="rounded bg-emerald-200 text-emerald-900 px-2 py-0.5">
                 {t("calendar.fromSteam")}
               </span>

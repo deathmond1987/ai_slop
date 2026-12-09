@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
+import { readFileSync, readdirSync } from "node:fs";
 
 register(new URL("./ts-extension-resolver.mjs", import.meta.url).href, import.meta.url);
 
 const {
+  composeProxyUrl,
   normalizeProxyUrl,
   proxySettingsToUrl,
   runWithProxyContext,
@@ -145,4 +147,67 @@ test("proxyImageUrl rewrites allowed urls and passes others through", () => {
   assert.equal(parsed.searchParams.get("url"), src);
   assert.equal(proxyImageUrl("https://example.com/x.jpg"), "https://example.com/x.jpg");
   assert.equal(proxyImageUrl(""), "");
+});
+
+test("composeProxyUrl keeps base url when no credentials given", () => {
+  assert.equal(composeProxyUrl("socks5://host:1080", "", ""), "socks5://host:1080");
+});
+
+test("composeProxyUrl embeds percent-encoded credentials", () => {
+  assert.equal(
+    composeProxyUrl("http://proxy.local:3128", "us er", "p@ss:w/rd"),
+    "http://us%20er:p%40ss%3Aw%2Frd@proxy.local:3128"
+  );
+});
+
+test("composeProxyUrl fills the default port when missing", () => {
+  assert.equal(
+    composeProxyUrl("socks5h://proxy.local", "u", "p"),
+    "socks5h://u:p@proxy.local:1080"
+  );
+});
+
+test("composeProxyUrl overrides embedded credentials", () => {
+  assert.equal(
+    composeProxyUrl("socks5://old:old@host:1080", "new", "pass"),
+    "socks5://new:pass@host:1080"
+  );
+});
+
+test("composeProxyUrl keeps an invalid base url unchanged", () => {
+  assert.equal(composeProxyUrl("not a proxy", "u", "p"), "not a proxy");
+});
+
+function collectTsxFiles(base: URL): URL[] {
+  const out: URL[] = [];
+  for (const entry of readdirSync(base, { withFileTypes: true })) {
+    const child = new URL(entry.isDirectory() ? `${entry.name}/` : entry.name, base);
+    if (entry.isDirectory()) out.push(...collectTsxFiles(child));
+    else if (entry.name.endsWith(".tsx")) out.push(child);
+  }
+  return out;
+}
+
+test("image optimizer is fully retired: every <Image> is unoptimized and proxy-routed", () => {
+  const files = [
+    ...collectTsxFiles(new URL("../app/", import.meta.url)),
+    ...collectTsxFiles(new URL("../components/", import.meta.url)),
+  ];
+  let imageCount = 0;
+  for (const file of files) {
+    const source = readFileSync(file, "utf8");
+    assert.ok(!source.includes("/_next/image"), `${file}: direct optimizer route reference`);
+    if (!source.includes("next/image")) continue;
+    const chunks = source.split("<Image").slice(1);
+    assert.ok(chunks.length > 0, `${file} imports next/image but renders no <Image>`);
+    for (const chunk of chunks) {
+      imageCount += 1;
+      const head = chunk.slice(0, 700);
+      assert.ok(head.includes("unoptimized"), `${file}: <Image> without unoptimized`);
+      assert.ok(head.includes("proxyImageUrl("), `${file}: <Image> without proxyImageUrl`);
+    }
+  }
+  assert.equal(imageCount, 7);
+  const configSource = readFileSync(new URL("../next.config.ts", import.meta.url), "utf8");
+  assert.ok(!configSource.includes("images:"), "next.config.ts must not re-enable the image optimizer");
 });

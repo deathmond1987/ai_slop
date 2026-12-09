@@ -5,7 +5,6 @@ import { normalizeSteamStoreCc } from "./store-cc.ts";
 import { logDebug, sanitizeDebugError } from "./debug";
 import { getOwnedGames, getAppDetails, type AppDetails } from "./steam";
 import { fetchWishlist } from "./wishlist";
-import { searchRawg } from "./rawg";
 import { todayISO } from "./calendar";
 import { cacheGet, cacheSet } from "./cache-store";
 import { loadUpcomingWithCache, upcomingCacheTtlMs } from "./aggregate-cache";
@@ -14,15 +13,12 @@ import { applyKnownWishlistDatesAfterDetails } from "./release-dates.ts";
 import {
   addOwnedCandidates,
   applyAppDetails,
-  applyRawgHit,
   applyReleaseFilters,
   buildUpcomingList,
   emptyCandidateResult,
   initializeCandidatesFromWishlist,
-  RAWG_CONCURRENCY,
   removeUnknownLibraryOnly,
   selectDetailCandidates,
-  selectRawgTargets,
   toUpcomingResult,
   type CandidateBuildResult,
 } from "./upcoming-candidates.ts";
@@ -50,8 +46,7 @@ function upcomingResultCacheTtl(value: UpcomingResult): number {
 }
 
 export async function collectUpcoming(
-  session: IdentifiedSession,
-  rawgKey?: string
+  session: IdentifiedSession
 ): Promise<UpcomingResult> {
   const today = todayISO();
 
@@ -59,25 +54,22 @@ export async function collectUpcoming(
     context: {
       steamId: session.steamId,
       apiKey: session.apiKey,
-      rawgApiKey: rawgKey,
       storeCc: session.storeCc,
       today,
     },
     cacheGet,
     cacheSet,
     pending: pendingUpcoming,
-    factory: (_cacheKey, apiKeyHash, rawgKeyHash) =>
-      collectUpcomingUncached(session, rawgKey, today, apiKeyHash, rawgKeyHash),
+    factory: (_cacheKey, apiKeyHash) =>
+      collectUpcomingUncached(session, today, apiKeyHash),
     ttlMs: upcomingResultCacheTtl,
   });
 }
 
 async function collectUpcomingUncached(
   session: IdentifiedSession,
-  rawgKey: string | undefined,
   today: string,
-  apiKeyHash: string,
-  rawgKeyHash: string
+  apiKeyHash: string
 ): Promise<UpcomingResult> {
   const collectStart = Date.now();
   const normalizedStoreCc = normalizeSteamStoreCc(session.storeCc);
@@ -224,39 +216,6 @@ async function collectUpcomingUncached(
   applyKnownWishlistDatesAfterDetails(candidates.map.values());
   applyReleaseFilters(candidates.map, today);
   removeUnknownLibraryOnly(candidates.map);
-
-  if (rawgKey) {
-    const rawgStart = Date.now();
-    const activeRawgKey = rawgKey;
-    const rawgTargets = selectRawgTargets(candidates.map, candidates.candidateScores);
-    logDebug("upcoming.rawg.start", { targetCount: rawgTargets.length });
-    let rawgCursor = 0;
-    async function rawgWorker(): Promise<void> {
-      while (rawgCursor < rawgTargets.length) {
-        const game = rawgTargets[rawgCursor++];
-        try {
-          const hit = await searchRawg(game.name, activeRawgKey, rawgKeyHash);
-          applyRawgHit(game, hit, today);
-        } catch (error) {
-          logDebug("upcoming.rawg.failed", {
-            name: game.name,
-            error: sanitizeDebugError(error),
-          });
-        }
-      }
-    }
-
-    await Promise.all(
-      Array.from(
-        { length: Math.min(RAWG_CONCURRENCY, Math.max(1, rawgTargets.length)) },
-        () => rawgWorker()
-      )
-    );
-    logDebug("upcoming.phase.rawg", {
-      targetCount: rawgTargets.length,
-      ms: Date.now() - rawgStart,
-    });
-  }
 
   const finalResult = toUpcomingResult(candidates, buildUpcomingList(candidates.map));
   logDebug("upcoming.phase.total", {

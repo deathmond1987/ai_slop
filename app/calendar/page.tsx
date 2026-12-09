@@ -31,10 +31,7 @@ export const dynamic = "force-dynamic";
 /** Streamed counter for the "by dates" tab; reuses the cached calendar collection. */
 async function CalendarUpcomingCount({ session }: { session: IdentifiedSession }) {
   const { collected, manualEntries } = await runWithProxyContext(session.proxyUrl, async () => {
-    const collectedData = await collectUpcoming(
-      session,
-      session.rawgApiKey ?? process.env.RAWG_API_KEY
-    );
+    const collectedData = await collectUpcoming(session);
     const manualData = await reconcileManualReleaseDates(
       session.steamId,
       earlyAccessStoreCc(session.storeCc)

@@ -12,13 +12,11 @@ test("refreshing wishlist total removes stale wishlist candidates removed from S
   const tempDir = mkdtempSync(path.join(os.tmpdir(), "steam-calendar-wishlist-cache-"));
   const originalFetch = globalThis.fetch;
   const originalDbSqlitePath = process.env.DB_SQLITE_PATH;
-  const originalRawgApiKey = process.env.RAWG_API_KEY;
   const originalAppDetailsMinIntervalMs = process.env.STEAM_APPDETAILS_MIN_INTERVAL_MS;
   const originalSteamStoreRateLimitMaxRequests =
     process.env.STEAM_STORE_RATE_LIMIT_MAX_REQUESTS;
 
   process.env.DB_SQLITE_PATH = path.join(tempDir, "cache.sqlite");
-  delete process.env.RAWG_API_KEY;
   process.env.STEAM_APPDETAILS_MIN_INTERVAL_MS = "0";
   process.env.STEAM_STORE_RATE_LIMIT_MAX_REQUESTS = "0";
   resetSteamStoreRateLimitState();
@@ -77,7 +75,6 @@ test("refreshing wishlist total removes stale wishlist candidates removed from S
     const session = { steamId, storeCc };
     const aggregateKey = upcomingCacheKey(
       { steamId, apiKey: undefined, storeCc },
-      undefined,
       todayISO()
     );
 
@@ -145,12 +142,6 @@ test("refreshing wishlist total removes stale wishlist candidates removed from S
       delete process.env.DB_SQLITE_PATH;
     } else {
       process.env.DB_SQLITE_PATH = originalDbSqlitePath;
-    }
-
-    if (originalRawgApiKey === undefined) {
-      delete process.env.RAWG_API_KEY;
-    } else {
-      process.env.RAWG_API_KEY = originalRawgApiKey;
     }
 
     if (originalAppDetailsMinIntervalMs === undefined) {

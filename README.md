@@ -215,7 +215,6 @@ PORT=8080 \
 VOLUME=steam-calendar-data \
 SESSION_PASSWORD="replace-with-long-random-string" \
 AUTH_BASE_URL="http://localhost:8080" \
-RAWG_API_KEY="optional" \
 bash scripts/docker-run.sh
 ```
 
@@ -263,7 +262,6 @@ STEAM_CALENDAR_VERSION="1.2.3" \
 AUTH_BASE_URL="http://localhost:8080" \
 SESSION_PASSWORD="replace-with-long-random-string" \
 DB_ENCRYPTION_KEY="optional-32-byte-hex" \
-RAWG_API_KEY="optional" \
 STEAM_API_KEY="optional" \
 docker compose up --build --detach
 ```
@@ -403,9 +401,9 @@ GitHub release содержит desktop packages как release assets и тек
 
 ## Логи
 
-Все debug-сообщения приложения пишутся в stdout контейнера. В Docker-образе и Compose по умолчанию включён `APP_DEBUG=1`, поэтому серверные route handlers, server actions, Next.js pages, Steam/RAWG/wishlist/upcoming helpers, SQLite и auth/session ошибки логируются в stdout контейнера через `lib/debug.ts`.
+Все debug-сообщения приложения пишутся в stdout контейнера. В Docker-образе и Compose по умолчанию включён `APP_DEBUG=1`, поэтому серверные route handlers, server actions, Next.js pages, Steam/wishlist/upcoming helpers, SQLite и auth/session ошибки логируются в stdout контейнера через `lib/debug.ts`.
 
-Debug-логи автоматически скрывают типичные секреты и чувствительные параметры: Steam/RAWG API keys, `SESSION_PASSWORD`, `DB_ENCRYPTION_KEY`, cipher-значения, cookies, authorization headers и URL с query secrets. В production-проверках `NODE_ENV=test` debug по умолчанию выключен, если `APP_DEBUG` явно не задан.
+Debug-логи автоматически скрывают типичные секреты и чувствительные параметры: Steam API keys, `SESSION_PASSWORD`, `DB_ENCRYPTION_KEY`, cipher-значения, cookies, authorization headers и URL с query secrets. В production-проверках `NODE_ENV=test` debug по умолчанию выключен, если `APP_DEBUG` явно не задан.
 
 ### Request ID
 
@@ -552,10 +550,6 @@ PORT=8080 bash scripts/docker-run.sh
 Опционально. 64-hex AES-256-GCM key для шифрования сохранённых API-ключей в SQLite.
 
 Если не задан, приложение выводит key из `SESSION_PASSWORD` или session secret.
-
-### `RAWG_API_KEY`
-
-Опционально. RAWG.io API key для резервных дат релизов, которых нет в Steam.
 
 ### `STEAM_API_KEY`
 

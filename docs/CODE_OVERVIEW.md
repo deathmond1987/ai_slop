@@ -16,7 +16,7 @@
 - Задаёт runtime env: `NODE_ENV=production`, `HOSTNAME=0.0.0.0`, `PORT=3000`, `DB_SQLITE_PATH=/app/data/steam-calendar.sqlite`, `APP_DEBUG=1`.
 
 ### `README.md`
-Основная документация проекта: локальная установка, dev/start/check, Docker build/run/compose, desktop-сборки Linux/Windows и пути артефактов в `./out`, GitHub Actions/GHCR, переменные окружения, описание debug-логов, SQLite volume, session secret, Steam OpenID, RAWG/Steam keys, UI scale и календарных секций.
+Основная документация проекта: локальная установка, dev/start/check, Docker build/run/compose, desktop-сборки Linux/Windows и пути артефактов в `./out`, GitHub Actions/GHCR, переменные окружения, описание debug-логов, SQLite volume, session secret, Steam OpenID, Steam keys, UI scale и календарных секций.
 
 ### `PLAN.md`
 План/статус текущих рабочих этапов проекта: dark theme, Docker-скрипты для desktop-сборок, Linux `.deb`/AppImage/`.rpm`/Arch packaging, готовые артефакты в `./out`, Windows NSIS installer, собираемый из Linux через Docker и cross-compilation.
@@ -74,7 +74,7 @@ Entrypoint production контейнера:
 Compose service `app`:
 - build из `.` и image `steam-calendar:latest`;
 - host port `${PORT:-5000}` -> container `3000`;
-- прокидывает env `AUTH_BASE_URL`, `APP_DEBUG`, `COOKIE_SECURE`, `DB_SQLITE_PATH`, `SESSION_PASSWORD`, `DB_ENCRYPTION_KEY`, `RAWG_API_KEY`, `STEAM_API_KEY`;
+- прокидывает env `AUTH_BASE_URL`, `APP_DEBUG`, `COOKIE_SECURE`, `DB_SQLITE_PATH`, `SESSION_PASSWORD`, `DB_ENCRYPTION_KEY`, `STEAM_API_KEY`;
 - монтирует named volume `app_data:/app/data`;
 - healthcheck делает fetch `http://localhost:3000/api/health`.
 
@@ -94,7 +94,7 @@ Compose service `app`:
 Запускает собранный Docker image:
 -Defaults `IMAGE=steam-calendar:latest`, `PORT=3000`, `VOLUME=steam-calendar-data`;
 - монтирует volume в `/app/data`;
-- передаёт `AUTH_BASE_URL`, `DB_SQLITE_PATH`, опционально `SESSION_PASSWORD`, `DB_ENCRYPTION_KEY`, `RAWG_API_KEY`, `STEAM_API_KEY`;
+- передаёт `AUTH_BASE_URL`, `DB_SQLITE_PATH`, опционально `SESSION_PASSWORD`, `DB_ENCRYPTION_KEY`, `STEAM_API_KEY`;
 - если `SESSION_PASSWORD` пуст, предупреждает, что entrypoint сгенерирует/сохранит session secret в SQLite volume.
 
 ### `scripts/install.sh`
@@ -290,8 +290,8 @@ Server action `setCalendarView`:
 ### `app/actions/settings.ts`
 Server action `saveSettings`:
 - требует Steam session;
-- читает из формы `steamApiKey`, `rawgApiKey`, `storeCc`, `remove`;
-- либо удаляет одно из сохранённых значений (`remove=steam|rawg|store`), либо обновляет непустые значения;
+- читает из формы `steamApiKey`, `storeCc`, `remove`;
+- либо удаляет одно из сохранённых значений (`remove=steam|store`), либо обновляет непустые значения;
 - сохраняет через `updateSessionSettings(...)`;
 - если есть новый Steam API key и пока нет avatar, пытается загрузить Steam profile и обновить session displayName/avatar.
 
@@ -355,11 +355,11 @@ Settings page `/settings`.
 - Требует Steam session; при отсутствии редиректит `/auth/login`.
 - Читает `searchParams.saved`, показывает green flash если settings сохранены.
 - Рендерит отдельную theme form `action="/theme" method="post"` с radio options `light`, `dark`, `system` и save button.
-- Рендерит отдельные независимые forms с server action `saveSettings` для Steam API key, RAWG API key и store country code.
-- Показывает status badges для Steam API key, RAWG API key и store country code (`saved`/`notSet`).
-- Steam API key и RAWG key inputs всегда пустые (`defaultValue=""`) и type password.
+- Рендерит отдельные независимые forms с server action `saveSettings` для Steam API key и store country code.
+- Показывает status badges для Steam API key и store country code (`saved`/`notSet`).
+- Steam API key input всегда пустой (`defaultValue=""`) и type password.
 - Store country code input limited to 2 letters и показывает formatted value через `formatSteamStoreCc`.
-- Для каждого saved значения показывает отдельный remove form с submit button `name="remove"`, `value="steam"|"rawg"|"store"` для удаления из сохранённых settings.
+- Для каждого saved значения показывает отдельный remove form с submit button `name="remove"`, `value="steam"|"store"` для удаления из сохранённых settings.
 - Подвал страницы: слева кнопка «Заблокированные игры» (`EarlyAccessBlacklistButton`), справа «Статистика» (`AccountStatsButton`).
 
 ### `app/theme/route.ts`
@@ -472,7 +472,7 @@ Client-компонент вкладки History (`view=history`).
 ### `components/CalendarFeed.tsx`
 Server component with `import "server-only"`, core renderer для `/calendar` feed content.
 - Принимает `session`, `lang`, `view`, `side`, `year`, `month1`.
-- Вызывает только `collectUpcoming(session, session.rawgApiKey ?? process.env.RAWG_API_KEY)` и не ждёт Early Access расчёт.
+- Вызывает только `collectUpcoming(session)` и не ждёт Early Access расчёт.
 - Поверх результата накладывает ручные даты: `reconcileManualReleaseDates(...)` (сверяет их со Steam и подменяет настоящей датой, если игра уже вышла) и `mergeManualReleaseDates(...)`.
 - При `view === "history"` страница рендерит `HistoryView` вместо `CalendarFeed`; правый aside при этом не показывается.
 - Логирует `view`, `side`, `year`, `month1`, count games/warnings/wishlistPrivate.
@@ -598,7 +598,6 @@ Client component game card/modal renderer.
 - Badges:
   - `library` source shows library badge;
   - `wishlist` source shows wishlist badge;
-  - `dateSource === "rawg"` shows non-Steam date badge.
 - Clicking card opens local `GameModal` via `createPortal`, except when modifier key is used or `disableNestedModal` is true.
 - `GameModal` shows appid, localized date, source/date source link, wishlist/library badges, type, free badge, price with region, full game link, genres, developer, publisher, playtime and Steam open link.
 - Modal closes on Escape, backdrop click, close button, and restores body overflow while open.
@@ -621,7 +620,7 @@ Client component game card/modal renderer.
 ### `lib/auth-store.ts`
 - Серверное SQLite-хранилище профилей, настроек пользователя, сессий и calendar feed токенов.
 - Шифрует API-ключи и профильные данные через AES-256-GCM; ключ берётся из `DB_ENCRYPTION_KEY`, session secret или legacy файла.
-- Сохраняет настройки `steam_api_key`, `rawg_api_key`, `store_cc`, `calendarView`, `ui_lang`, calendar feed tokens; инвалидирует кэши upcoming/owned/profile/wishlist при изменении настроек.
+- Сохраняет настройки `steam_api_key`, `store_cc`, `calendarView`, `ui_lang`, calendar feed tokens; инвалидирует кэши upcoming/owned/profile/wishlist при изменении настроек.
 
 ### `lib/cache-store.ts`
 - SQLite KV-кэш `cache_entries` с JSON-значениями и TTL.
@@ -632,7 +631,7 @@ Client component game card/modal renderer.
 ### `lib/cached-dedupe.ts`
 - Общий паттерн «кэш + дедупликация параллельных factory-вызовов».
 - Экспортирует типы `CacheGet`, `CacheSet`, `LoadWithCacheAndDedupeOptions<T>` и функцию `loadWithCacheAndDedupe<T>`.
-- Чистый модуль без `server-only`; используется как контракт для `aggregate-cache.ts`, `rawg.ts` и steam cache helpers.
+- Чистый модуль без `server-only`; используется как контракт для `aggregate-cache.ts` и steam cache helpers.
 
 ### `lib/calendar.ts`
 - Построение месячной сетки календаря и группировка игр по точным датам/годам.
@@ -758,17 +757,7 @@ Client component game card/modal renderer.
 ### `lib/process-singleton.ts`
 - Хранит разделяемое состояние процесса в `globalThis` под `Symbol.for("steam-calendar:<name>")`.
 - Нужен потому, что Next.js включает один и тот же модуль `lib/*` в несколько серверных чанков (страница, route handlers, server actions). Обычные модульные `Map`/счётчики в этом случае дублируются, и дедупликация запросов, ограничитель и пул слотов перестают быть общими.
-- Через него живут: in-flight дедупликация `upcoming`, `wishlist`, `rawg`, `steam`, `early-access`, состояния ограничителя Store, пул запросов деталей и очередь повторов.
-
-### `lib/rawg-core.ts`
-- Ключи и TTL для кэша RAWG без сетевых вызовов.
-- Экспортирует `RAWG_CACHE_PREFIX`, `RAWG_POSITIVE_TTL_MS = 24 * 60 * 60 * 1000`, `RAWG_NEGATIVE_TTL_MS = 15 * 60 * 1000`, `RAWG_FETCH_TIMEOUT_MS = 8000`, `rawgCacheKey`, `rawgCacheTtl`.
-- Кэш изолирован по API-ключу через `keyHash(key, cachedKeyHash)`.
-
-### `lib/rawg.ts`
-- Серверный поиск игр в RAWG API с кэшем и дедупликацией.
-- Экспортирует `searchRawg(name, key, cachedKeyHash?)`.
-- Ошибки и HTTP-неуспехи возвращают `null` и кэшируются как негативный ответ на 15 минут; дата берётся только если совпадает формат `YYYY-MM-DD`.
+- Через него живут: in-flight дедупликация `upcoming`, `wishlist`, `steam`, `early-access`, состояния ограничителя Store, пул запросов деталей и очередь повторов.
 
 ### `lib/release-dates.ts`
 - Разбор и нормализация Steam-дат в ISO, плюс правила фильтрации прошедших релизов.
@@ -821,20 +810,20 @@ Client component game card/modal renderer.
 
 ### `lib/types.ts`
 - Общие доменные типы приложения.
-- Экспортирует `Lang`, `GameSource`, `DateSource`, `SteamFullGameRef`, `SteamPriceOverview`, `UpcomingGame`, `SteamSession`, `RawgHit`, `IdentifiedSession`.
+- Экспортирует `Lang`, `GameSource`, `DateSource`, `SteamFullGameRef`, `SteamPriceOverview`, `UpcomingGame`, `SteamSession`, `IdentifiedSession`.
 - Чистый файл без runtime-кода; `UpcomingGame` содержит `sources[]`, `releaseDate`, `dateSource`, цену и `priceCc`.
 - `DateSource` включает `manual` — дату, заданную пользователем.
 - `UpcomingGame.fromEarlyAccess` помечает игру, дата которой пришла из раннего доступа; по этому флагу карточка показывает бейдж «из раннего доступа» и кнопку удаления из календаря.
 
 ### `lib/upcoming-candidates.ts`
-- Чистый конвейер кандидатов upcoming: wishlist + owned games + appdetails + RAWG targets + filters.
-- Экспортирует лимиты `MAX_DETAIL_CANDIDATES = 250`, `MAX_RAWG_LOOKUPS = 50`, `RAWG_CONCURRENCY = 4`, функции `initializeCandidatesFromWishlist`, `addOwnedCandidates`, `selectDetailCandidates`, `applyAppDetails`, `applyReleaseFilters`, `selectRawgTargets`, `buildUpcomingList`, `toUpcomingResult`.
+- Чистый конвейер кандидатов upcoming: wishlist + owned games + appdetails + filters.
+- Экспортирует лимиты `MAX_DETAIL_CANDIDATES = 250`, функции `initializeCandidatesFromWishlist`, `addOwnedCandidates`, `selectDetailCandidates`, `applyAppDetails`, `applyReleaseFilters`, `buildUpcomingList`, `toUpcomingResult`.
 - Wishlist-кандидаты доминируют по баллам; DLC/microtransaction и т.п. удаляются; library-only candidates с неизвестной датой удаляются.
 
 ### `lib/upcoming.ts`
-- Server-side оркестратор агрегации wishlist + owned games + Steam appdetails + RAWG в `UpcomingResult`.
-- Экспортирует `UpcomingResult` и `collectUpcoming(session, rawgKey?)`.
-- Использует `aggregate-cache.ts`, `cache-store.ts`, `steam.ts`, `wishlist.ts`, `rawg.ts`, `upcoming-candidates.ts`; transient warning TTL равен 30 секундам.
+- Server-side оркестратор агрегации wishlist + owned games + Steam appdetails в `UpcomingResult`.
+- Экспортирует `UpcomingResult` и `collectUpcoming(session)`.
+- Использует `aggregate-cache.ts`, `cache-store.ts`, `steam.ts`, `wishlist.ts`, `upcoming-candidates.ts`; transient warning TTL равен 30 секундам.
 
 ### `lib/wishlist-core.ts`
 - Чистые парсеры Steam wishlist: JSON API, protobuf и SSR HTML-страницы.
@@ -875,10 +864,10 @@ Client component game card/modal renderer.
 
 ### `tests/aggregate-cache.test.ts`
 - Проверяет ключи aggregate-кэша и дедупликацию `loadUpcomingWithCache`.
-- Проверяет формат `upcoming:v5:...`, влияние Steam/RAWG API keys, `storeCc`, month/view неизменность и `pending`.
+- Проверяет формат `upcoming:v6:...`, влияние Steam API keys, `storeCc`, month/view неизменность и `pending`.
 
 ### `tests/cache-dedupe.test.ts`
-- Проверяет общий cache/dedupe паттерн и steam/rawg TTL/ключи.
+- Проверяет общий cache/dedupe паттерн и steam TTL/ключи.
 - Проверяет конкурентный miss, негативный кэш, очистку `pending` при ошибке, `APP_DETAILS_TRANSIENT_MISS`, volatile/negative/stable TTL.
 
 ### `tests/early-access-getitems.test.ts`
@@ -940,7 +929,7 @@ Client component game card/modal renderer.
 
 ### `tests/settings-save-flow.test.ts`
 - Проверяет независимые save/remove формы на `/settings`.
-- Проверяет, что последовательные сохранения Steam/RAWG/store не затирают друг друга.
+- Проверяет, что последовательные сохранения Steam/store не затирают друг друга.
 - Проверяет регрессию: устаревшая experimental Early Access опция отсутствует в page/actions/i18n.
 
 ### `tests/sqlite-legacy-migration.test.ts`
@@ -955,7 +944,7 @@ Client component game card/modal renderer.
 - Проверяет доверенные https steamstatic-хосты, отклонение http/чужих доменов и срезание префиксов Steam Community/sign-in.
 
 ### `tests/upcoming-candidates.test.ts`
-- Проверяет конвейер upcoming-кандидатов: wishlist, owned games, appdetails, filters, RAWG targets.
+- Проверяет конвейер upcoming-кандидатов: wishlist, owned games, appdetails, filters.
 - Проверяет DLC filters, recent owned scoring, `MAX_DETAIL_CANDIDATES`, regional `storeCc`, `priceCc` normalization и appdetails `null`.
 
 ### `tests/wishlist-cache.test.ts`

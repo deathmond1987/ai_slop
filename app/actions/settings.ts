@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { type UserSettingsUpdate } from "@/lib/auth-store";
 import { logDebug, sanitizeDebugError } from "@/lib/debug";
-import { normalizeProxyUrl, runWithProxyContext } from "@/lib/proxy";
+import { composeProxyUrl, normalizeProxyUrl, runWithProxyContext } from "@/lib/proxy";
 import { requireSteamSession, saveSteamSession, updateSessionSettings } from "@/lib/session";
 import { normalizeSteamStoreCc } from "@/lib/store-cc";
 import { getSteamProfile } from "@/lib/steam";
@@ -12,12 +12,12 @@ export async function saveSettings(formData: FormData) {
   if (!session) redirect("/auth/login");
 
   const steamApiKey = String(formData.get("steamApiKey") ?? "").trim();
-  const rawgApiKey = String(formData.get("rawgApiKey") ?? "").trim();
   const storeCc = normalizeSteamStoreCc(String(formData.get("storeCc") ?? ""));
   const proxyUrl = String(formData.get("proxyUrl") ?? "").trim();
+  const proxyUsername = String(formData.get("proxyUsername") ?? "").trim();
+  const proxyPassword = String(formData.get("proxyPassword") ?? "");
   const remove = String(formData.get("remove") ?? "");
   const hasSteamApiKey = formData.has("steamApiKey");
-  const hasRawgApiKey = formData.has("rawgApiKey");
   const hasStoreCc = formData.has("storeCc");
   const hasProxyUrl = formData.has("proxyUrl");
 
@@ -25,21 +25,18 @@ export async function saveSettings(formData: FormData) {
 
   if (remove === "steam") {
     updates.steamApiKey = null;
-  } else if (remove === "rawg") {
-    updates.rawgApiKey = null;
   } else if (remove === "store") {
     updates.storeCc = null;
   } else if (remove === "proxy") {
     updates.proxyUrl = null;
   } else {
     if (steamApiKey) updates.steamApiKey = steamApiKey;
-    if (rawgApiKey) updates.rawgApiKey = rawgApiKey;
     if (storeCc) updates.storeCc = storeCc;
     if (proxyUrl) {
       if (!normalizeProxyUrl(proxyUrl)) {
         redirect(`/settings?saved=${encodeURIComponent("proxy-invalid")}`);
       }
-      updates.proxyUrl = proxyUrl;
+      updates.proxyUrl = composeProxyUrl(proxyUrl, proxyUsername, proxyPassword);
     }
   }
 
@@ -50,7 +47,6 @@ export async function saveSettings(formData: FormData) {
     logDebug("settings.save.request", {
       remove: remove || undefined,
       hasSteamKeyUpdate: "steamApiKey" in updates,
-      hasRawgKeyUpdate: "rawgApiKey" in updates,
       hasStoreCcUpdate: "storeCc" in updates,
       hasProxyUpdate: "proxyUrl" in updates,
     });
@@ -68,7 +64,6 @@ export async function saveSettings(formData: FormData) {
             displayName: profile.displayName ?? session.displayName,
             avatar: profile.avatar ?? session.avatar,
             apiKey: steamApiKey,
-            rawgApiKey: session.rawgApiKey,
             storeCc: session.storeCc,
             proxyUrl: effectiveProxyUrl,
           });
@@ -90,16 +85,12 @@ export async function saveSettings(formData: FormData) {
   let savedTarget = "settings";
   if (remove === "steam") {
     savedTarget = "steam-remove";
-  } else if (remove === "rawg") {
-    savedTarget = "rawg-remove";
   } else if (remove === "store") {
     savedTarget = "store-remove";
   } else if (remove === "proxy") {
     savedTarget = "proxy-remove";
   } else if (hasSteamApiKey) {
     savedTarget = "steam-save";
-  } else if (hasRawgApiKey) {
-    savedTarget = "rawg-save";
   } else if (hasStoreCc) {
     savedTarget = "store-save";
   } else if (hasProxyUrl) {

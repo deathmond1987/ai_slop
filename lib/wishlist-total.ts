@@ -19,7 +19,6 @@ export interface WishlistCardFields {
   releaseDate?: string | null;
   releaseYear?: number;
   dateSource?: DateSource;
-  dateSourceUrl?: string;
   steamType?: string;
   isFree?: boolean;
   fullgame?: SteamFullGameRef;
@@ -179,7 +178,6 @@ function cleanCardFields(fields: WishlistCardFields): WishlistCardFields {
   if (fields.releaseDate) card.releaseDate = fields.releaseDate;
   if (typeof fields.releaseYear === "number") card.releaseYear = fields.releaseYear;
   if (knownDateSource(fields.dateSource)) card.dateSource = fields.dateSource;
-  if (fields.dateSourceUrl) card.dateSourceUrl = fields.dateSourceUrl;
   if (fields.steamType) card.steamType = fields.steamType;
   if (fields.isFree === true) card.isFree = true;
 
@@ -303,7 +301,6 @@ export function wishlistCardFieldsFromUpcomingGame(
     releaseDate: game.releaseDate,
     releaseYear: game.releaseYear,
     dateSource: game.dateSource,
-    dateSourceUrl: game.dateSourceUrl,
     steamType: game.steamType,
     isFree: game.isFree,
     fullgame: game.fullgame,
@@ -362,12 +359,6 @@ export function mergeWishlistCardFields(
     } else if (knownDateSource(secondary.dateSource)) {
       merged.dateSource = secondary.dateSource;
     }
-  }
-
-  if (current.dateSourceUrl) {
-    merged.dateSourceUrl = current.dateSourceUrl;
-  } else if (secondary.dateSourceUrl) {
-    merged.dateSourceUrl = secondary.dateSourceUrl;
   }
 
   if (current.steamType) {

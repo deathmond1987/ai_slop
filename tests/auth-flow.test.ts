@@ -24,7 +24,6 @@ process.env.STEAM_OPENID_TIMEOUT_MS = "2000";
 process.env.STEAM_OPENID_VERIFY_ATTEMPTS = "1";
 
 delete process.env.STEAM_OPENID_VERIFY_URL;
-delete process.env.RAWG_API_KEY;
 delete process.env.STEAM_API_KEY;
 delete process.env.AUTH_BASE_URL;
 delete process.env.COOKIE_SECURE;
@@ -239,7 +238,6 @@ test("authorization stores a DB session and encrypted user settings", async () =
 
   const saved = await authStore.saveUserSettings(steamId, {
     steamApiKey: "steam-key",
-    rawgApiKey: "rawg-key",
     storeCc: "de",
   });
   assert.equal(saved, true);
@@ -247,7 +245,6 @@ test("authorization stores a DB session and encrypted user settings", async () =
   const session = await authStore.getSteamSessionDataFromToken(token!);
   assert.equal(session?.steamId, steamId);
   assert.equal(session?.apiKey, "steam-key");
-  assert.equal(session?.rawgApiKey, "rawg-key");
   assert.equal(session?.storeCc, "de");
 
   assert.equal(await authStore.destroyDbSession(token!), true);

@@ -44,41 +44,29 @@ function createCacheFixture() {
 
 test("aggregate cache key uses stable short hashes and today", () => {
   const apiKeyHash = shortHash("api-key");
-  const rawgKeyHash = shortHash("rawg-key");
-  const key = upcomingCacheKeyFromHashes(steamId, apiKeyHash, rawgKeyHash, today);
+  const key = upcomingCacheKeyFromHashes(steamId, apiKeyHash, today);
 
   assert.equal(shortHash("api-key"), apiKeyHash);
   assert.equal(shortHash(undefined), "none");
   assert.ok(key.startsWith(UPCOMING_CACHE_PREFIX));
   assert.equal(
     key,
-    `upcoming:v5:${steamId}:${apiKeyHash}:${rawgKeyHash}:${today}`
+    `upcoming:v6:${steamId}:${apiKeyHash}:${today}`
   );
 });
 
 test("aggregate cache context keys normalize saved, null and undefined settings keys", () => {
   assert.equal(
     upcomingCacheKeyFromContext(contextFor()),
-    upcomingCacheKeyFromHashes(steamId, "none", "none", today)
+    upcomingCacheKeyFromHashes(steamId, "none", today)
   );
   assert.equal(
     upcomingCacheKeyFromContext(contextFor({ apiKey: null })),
-    upcomingCacheKeyFromHashes(steamId, "none", "none", today)
+    upcomingCacheKeyFromHashes(steamId, "none", today)
   );
   assert.equal(
     upcomingCacheKeyFromContext(contextFor({ apiKey: "steam-key" })),
-    upcomingCacheKeyFromHashes(steamId, shortHash("steam-key"), "none", today)
-  );
-  assert.equal(
-    upcomingCacheKeyFromContext(
-      contextFor({ apiKey: "steam-key", rawgApiKey: "rawg-key" })
-    ),
-    upcomingCacheKeyFromHashes(
-      steamId,
-      shortHash("steam-key"),
-      shortHash("rawg-key"),
-      today
-    )
+    upcomingCacheKeyFromHashes(steamId, shortHash("steam-key"), today)
   );
 });
 
@@ -119,7 +107,7 @@ test("keyless public and private wishlist states use the same aggregate cache ke
   assert.equal(cache.values.get(keylessKey), publicResult);
   assert.equal(
     keylessKey,
-    upcomingCacheKeyFromHashes(steamId, "none", "none", today)
+    upcomingCacheKeyFromHashes(steamId, "none", today)
   );
 });
 
@@ -161,46 +149,6 @@ test("missing and saved API keys use different aggregate cache entries", async (
   assert.equal(calls, 2);
 });
 
-test("saved RAWG key changes the aggregate cache entry", async () => {
-  const cache = createCacheFixture();
-  const pending = new Map<string, Promise<Fixture>>();
-  let calls = 0;
-
-  const steamOnly = await loadUpcomingWithCache<Fixture>({
-    context: contextFor({ apiKey: "steam-key" }),
-    cacheGet: cache.get,
-    cacheSet: cache.set,
-    pending,
-    factory: async () => {
-      calls += 1;
-      return fixtureFor("steam-key-only");
-    },
-  });
-
-  const steamAndRawg = await loadUpcomingWithCache<Fixture>({
-    context: contextFor({ apiKey: "steam-key", rawgApiKey: "rawg-key" }),
-    cacheGet: cache.get,
-    cacheSet: cache.set,
-    pending,
-    factory: async () => {
-      calls += 1;
-      return fixtureFor("steam-key-and-rawg-key");
-    },
-  });
-
-  const steamOnlyKey = upcomingCacheKeyFromContext(contextFor({ apiKey: "steam-key" }));
-  const steamAndRawgKey = upcomingCacheKeyFromContext(
-    contextFor({ apiKey: "steam-key", rawgApiKey: "rawg-key" })
-  );
-
-  assert.deepEqual(steamOnly, fixtureFor("steam-key-only"));
-  assert.deepEqual(steamAndRawg, fixtureFor("steam-key-and-rawg-key"));
-  assert.notEqual(steamOnlyKey, steamAndRawgKey);
-  assert.equal(cache.values.get(steamOnlyKey), steamOnly);
-  assert.equal(cache.values.get(steamAndRawgKey), steamAndRawg);
-  assert.equal(calls, 2);
-});
-
 test("saving and deleting settings keys returns aggregate cache to matching cached key states", async () => {
   const cache = createCacheFixture();
   const pending = new Map<string, Promise<Fixture>>();
@@ -225,26 +173,14 @@ test("saving and deleting settings keys returns aggregate cache to matching cach
   context = { ...context, apiKey: "steam-key" };
   const savedSteam = await load("saved-steam-key");
 
-  context = { ...context, rawgApiKey: "rawg-key" };
-  const savedBoth = await load("saved-steam-key-and-rawg-key");
-
   context = { ...context, apiKey: null };
-  const rawgOnly = await load("saved-rawg-key-only");
-
-  context = { ...context, rawgApiKey: null };
   const backToKeyless = await load("should-not-run");
 
   assert.deepEqual(keyless, fixtureFor("missing-api"));
   assert.deepEqual(backToKeyless, keyless);
   assert.deepEqual(savedSteam, fixtureFor("saved-steam-key"));
-  assert.deepEqual(savedBoth, fixtureFor("saved-steam-key-and-rawg-key"));
-  assert.deepEqual(rawgOnly, fixtureFor("saved-rawg-key-only"));
-  assert.equal(calls, 4);
-  assert.equal(cache.sets.length, 4);
-  assert.equal(
-    cache.values.get(upcomingCacheKeyFromContext(contextFor({ rawgApiKey: "rawg-key" }))),
-    rawgOnly
-  );
+  assert.equal(calls, 2);
+  assert.equal(cache.sets.length, 2);
 });
 
 test("month and view changes reuse aggregate cache because they are render-only params", async () => {
@@ -365,11 +301,11 @@ test("aggregate cache keys include normalized storeCc only when present", () => 
 
   assert.equal(
     upcomingCacheKeyFromContext(contextFor({ storeCc: null })),
-    upcomingCacheKeyFromHashes(steamId, "none", "none", today)
+    upcomingCacheKeyFromHashes(steamId, "none", today)
   );
   assert.equal(
     upcomingCacheKeyFromContext(contextFor({ storeCc: "DE" })),
-    upcomingCacheKeyFromHashes(steamId, "none", "none", today, shortHash("de"))
+    upcomingCacheKeyFromHashes(steamId, "none", today, shortHash("de"))
   );
   assert.notEqual(
     upcomingCacheKeyFromContext(contextFor({ storeCc: "DE" })),

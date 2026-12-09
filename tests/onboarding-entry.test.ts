@@ -20,7 +20,7 @@ test("root page renders a settings-like first-entry screen before entering the c
   assert.ok(rootPageSource.includes('className="onboarding-avatar"'));
   assert.ok(rootPageSource.includes('className="onboarding-account-name"'));
   assert.ok(rootPageSource.includes('className="settings-grid"'));
-  assert.equal((rootPageSource.match(/className="settings-card"/g) ?? []).length, 6);
+  assert.equal((rootPageSource.match(/className="settings-card"/g) ?? []).length, 5);
   assert.equal((rootPageSource.match(/<form\b/g) ?? []).length, 1);
   assert.ok(rootPageSource.includes('import { submitOnboardingSettings } from "@/app/actions/onboarding";'));
   assert.ok(rootPageSource.includes("action={submitOnboardingSettings}"));
@@ -43,22 +43,17 @@ test("root page renders a settings-like first-entry screen before entering the c
   assert.ok(rootPageSource.includes('value="enter"'));
   assert.ok(rootPageSource.includes('value="steam-save"'));
   assert.ok(rootPageSource.includes('value="steam-remove"'));
-  assert.ok(rootPageSource.includes('value="rawg-save"'));
-  assert.ok(rootPageSource.includes('value="rawg-remove"'));
   assert.ok(rootPageSource.includes('value="store-save"'));
   assert.ok(rootPageSource.includes('value="store-remove"'));
   assert.ok(rootPageSource.includes('value="proxy-save"'));
   assert.ok(rootPageSource.includes('value="proxy-remove"'));
   assert.ok(rootPageSource.includes('name="steamApiKey"'));
-  assert.ok(rootPageSource.includes('name="rawgApiKey"'));
   assert.ok(rootPageSource.includes('name="storeCc"'));
   assert.ok(rootPageSource.includes('name="proxyUrl"'));
   assert.ok(rootPageSource.includes('pending?.steamApiKey ?? ""'));
-  assert.ok(rootPageSource.includes('pending?.rawgApiKey ?? ""'));
   assert.ok(rootPageSource.includes('pending?.proxyUrl ?? ""'));
   assert.ok(rootPageSource.includes('session?.storeCc'));
   assert.ok(rootPageSource.includes("session?.apiKey ?"));
-  assert.ok(rootPageSource.includes("session?.rawgApiKey ?"));
   assert.ok(rootPageSource.includes("session?.storeCc"));
   assert.ok(rootPageSource.includes('className="onboarding-enter-btn"'));
   assert.ok(rootPageSource.includes('t("auth.enterApp")'));
@@ -74,11 +69,9 @@ test("first-entry callback saves pending optional fields and returns to the entr
   assert.ok(callbackSource.includes("clearPendingOnboardingSettings"));
   assert.ok(callbackSource.includes("const firstEntry = !current?.steamId"));
   assert.ok(callbackSource.includes("known?.apiKey ?? pending?.steamApiKey"));
-  assert.ok(callbackSource.includes("known?.rawgApiKey ?? pending?.rawgApiKey"));
   assert.ok(callbackSource.includes("known?.storeCc ?? pending?.storeCc"));
   assert.ok(callbackSource.includes("known?.proxyUrl ?? pending?.proxyUrl"));
   assert.ok(callbackSource.includes("proxyUrl,"));
-  assert.ok(callbackSource.includes("rawgApiKey,"));
   assert.ok(callbackSource.includes("storeCc,"));
   assert.ok(callbackSource.includes("firstEntry ? `${origin}/?entry=1` : `${origin}/calendar`"));
 });
@@ -172,9 +165,6 @@ test("onboarding UI labels exist in both supported dictionaries", () => {
     "settings.apiKey.help",
     "settings.apiKey.save",
     "settings.apiKey.remove",
-    "settings.rawg.label",
-    "settings.rawg.help",
-    "settings.rawg.save",
     "settings.storeCc.label",
     "settings.storeCc.help",
     "settings.storeCc.save",

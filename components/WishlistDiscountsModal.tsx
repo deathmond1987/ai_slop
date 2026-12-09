@@ -63,7 +63,6 @@ export function WishlistDiscountsModal({
           releaseDate: item.releaseDate ?? null,
           releaseYear: item.releaseYear,
           dateSource: item.dateSource ?? "unknown",
-          dateSourceUrl: item.dateSourceUrl,
           headerImage: item.headerImage,
           steamType: item.steamType,
           isFree: item.isFree,

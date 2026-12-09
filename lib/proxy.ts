@@ -72,6 +72,13 @@ export function proxySettingsToUrl(settings: ProxySettings): string {
   return `${settings.scheme}://${credentials}${settings.hostname}:${settings.port}`;
 }
 
+export function composeProxyUrl(baseUrl: string, username: string, password: string): string {
+  if (!username && !password) return baseUrl;
+  const settings = normalizeProxyUrl(baseUrl);
+  if (!settings) return baseUrl;
+  return proxySettingsToUrl({ ...settings, username, password });
+}
+
 export async function runWithProxyContext<T>(
   proxyUrl: string | undefined,
   fn: () => Promise<T>
