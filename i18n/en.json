@@ -113,6 +113,7 @@
   "calendar.bridge.status.unknown": "unknown",
   "calendar.bridge.status.lastSync": "Last sync",
   "calendar.bridge.status.never": "not yet",
+  "calendar.bridge.status.googleSync": "Google sync",
   "calendar.bridge.status.error": "Last error",
   "calendar.bridge.status.syncNow": "Sync now",
   "calendar.bridge.status.redeploy": "Redeploy",

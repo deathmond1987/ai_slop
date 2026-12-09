@@ -9,6 +9,8 @@ export interface BridgeStatusPopoverInfo {
   statusLabel: string;
   lastSyncLabel: string;
   lastSyncValue: string;
+  googleSyncLabel?: string;
+  googleSyncValue?: string;
 }
 
 export function CalendarBridgeStatusPopover({
@@ -71,6 +73,12 @@ export function CalendarBridgeStatusPopover({
         <span className="opacity-70">{info.lastSyncLabel}:</span>
         <span className="min-w-0 break-words">{info.lastSyncValue}</span>
       </div>
+      {info.googleSyncLabel && info.googleSyncValue ? (
+        <div className="flex flex-wrap items-baseline gap-1.5">
+          <span className="opacity-70">{info.googleSyncLabel}:</span>
+          <span className="min-w-0 break-words">{info.googleSyncValue}</span>
+        </div>
+      ) : null}
       {actions ? (
         <div className="mt-1 border-t border-[var(--surface-border)] pt-2">
           {actions}

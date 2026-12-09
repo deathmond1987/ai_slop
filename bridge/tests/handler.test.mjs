@@ -225,3 +225,109 @@ describe("bridge http handler limits", () => {
     }
   });
 });
+
+describe("bridge feed fetch stats", () => {
+  const STATS_TOKEN = "StatsToken0123456789abcd";
+  const AUTH = { authorization: "Bearer ingest-key-one" };
+  let server;
+
+  before(async () => {
+    server = await startTestServer({ keys: "ingest-key-one,ingest-key-two" });
+  });
+
+  after(async () => {
+    await server.close();
+  });
+
+  async function fetchStats(token = STATS_TOKEN, headers = AUTH) {
+    const response = await fetch(`${server.url}/ingest/stats?token=${encodeURIComponent(token)}`, {
+      headers,
+    });
+    return { status: response.status, body: await response.json() };
+  }
+
+  it("requires a bearer key", async () => {
+    const noAuth = await fetch(`${server.url}/ingest/stats?token=${STATS_TOKEN}`);
+    assert.equal(noAuth.status, 401);
+
+    const wrongAuth = await fetchStats(STATS_TOKEN, { authorization: "Bearer nope" });
+    assert.equal(wrongAuth.status, 401);
+  });
+
+  it("rejects invalid tokens and non-GET methods", async () => {
+    const invalid = await fetchStats("short");
+    assert.equal(invalid.status, 400);
+    assert.equal(invalid.body.error, "invalid_token");
+
+    const missing = await fetchStats("", AUTH);
+    assert.equal(missing.status, 400);
+
+    const post = await fetch(`${server.url}/ingest/stats?token=${STATS_TOKEN}`, {
+      method: "POST",
+      headers: AUTH,
+    });
+    assert.equal(post.status, 405);
+  });
+
+  it("reports found:false for unknown feeds", async () => {
+    const { status, body } = await fetchStats("UnknownToken0000000000");
+    assert.equal(status, 200);
+    assert.deepEqual(body, { ok: true, found: false });
+  });
+
+  it("records fetch timestamps and distinguishes Google user agents", async () => {
+    server.store.upsertFeed(hash(STATS_TOKEN), SAMPLE_ICS, null, Date.now());
+
+    const plainBefore = Date.now();
+    const plain = await fetch(`${server.url}/f/${STATS_TOKEN}`, {
+      headers: { "user-agent": "curl/8.0" },
+    });
+    assert.equal(plain.status, 200);
+    await plain.arrayBuffer();
+    const plainAfter = Date.now();
+
+    let { body } = await fetchStats();
+    assert.equal(body.found, true);
+    assert.ok(body.lastFetchedAt >= plainBefore && body.lastFetchedAt <= plainAfter);
+    assert.equal(body.lastGoogleFetchedAt, null);
+
+    const googleBefore = Date.now();
+    const google = await fetch(`${server.url}/f/${STATS_TOKEN}`, {
+      headers: { "user-agent": "FeedFetcher-Google; (+http://www.google.com/gcalendar/)" },
+    });
+    assert.equal(google.status, 200);
+    await google.arrayBuffer();
+    const googleAfter = Date.now();
+
+    ({ body } = await fetchStats());
+    assert.ok(body.lastFetchedAt >= googleBefore && body.lastFetchedAt <= googleAfter);
+    assert.ok(body.lastGoogleFetchedAt >= googleBefore && body.lastGoogleFetchedAt <= googleAfter);
+    assert.ok(body.updatedAt);
+    assert.ok("generatedAt" in body);
+  });
+
+  it("records conditional 304 Google fetches as syncs", async () => {
+    const feed = await fetch(`${server.url}/f/${STATS_TOKEN}`, {
+      headers: { "user-agent": "curl/8.0" },
+    });
+    const etag = feed.headers.get("etag");
+    await feed.arrayBuffer();
+
+    const before = Date.now();
+    const conditional = await fetch(`${server.url}/f/${STATS_TOKEN}`, {
+      headers: { "if-none-match": etag ?? "", "user-agent": "FeedFetcher-Google" },
+    });
+    assert.equal(conditional.status, 304);
+    const after = Date.now();
+
+    const { body } = await fetchStats();
+    assert.ok(body.lastGoogleFetchedAt >= before && body.lastGoogleFetchedAt <= after);
+  });
+
+  it("does not leak the token or its hash through stats responses", async () => {
+    const { body } = await fetchStats();
+    const text = JSON.stringify(body);
+    assert.ok(!text.includes(STATS_TOKEN));
+    assert.ok(!text.includes(hash(STATS_TOKEN)));
+  });
+});

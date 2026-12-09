@@ -84,6 +84,11 @@ function parseJsonBody(raw) {
   }
 }
 
+function isGoogleUserAgent(value) {
+  if (typeof value !== "string") return false;
+  return /google|feedfetcher/i.test(value);
+}
+
 export function createHandler(deps = {}) {
   const {
     store,
@@ -156,9 +161,15 @@ export function createHandler(deps = {}) {
     if (!isValidFeedToken(token)) {
       return sendJson(res, 404, { ok: false, error: "not_found" });
     }
-    const feed = store.getFeed(hashToken(token));
+    const tokenHash = hashToken(token);
+    const feed = store.getFeed(tokenHash);
     if (!feed) {
       return sendJson(res, 404, { ok: false, error: "not_found" });
+    }
+    const fetchedAt = now();
+    store.markFeedFetched(tokenHash, fetchedAt);
+    if (isGoogleUserAgent(req.headers?.["user-agent"])) {
+      store.markGoogleFeedFetched(tokenHash, fetchedAt);
     }
     const icsBuffer = Buffer.from(feed.ics, "utf8");
     const etag = `"${hashToken(feed.ics)}"`;
@@ -178,6 +189,35 @@ export function createHandler(deps = {}) {
     return res.end(icsBuffer);
   }
 
+  async function handleFeedStats(req, res, url) {
+    const token = bearerToken(req);
+    if (!token || !keyMatcher.matches(token)) {
+      log("stats.unauthorized", { ip: clientIp(req) });
+      return sendJson(res, 401, { ok: false, error: "unauthorized" });
+    }
+    if (ingestLimiter && !ingestLimiter.check(clientIp(req)).allowed) {
+      return sendJson(res, 429, { ok: false, error: "rate_limited" });
+    }
+    const feedToken = url.searchParams.get("token") ?? "";
+    if (!isValidFeedToken(feedToken)) {
+      return sendJson(res, 400, { ok: false, error: "invalid_token" });
+    }
+    const tokenHash = hashToken(feedToken);
+    const stats = store.getFeedStats(tokenHash);
+    log("ingest.stats", { tokenHash: tokenHash.slice(0, 12), found: Boolean(stats) });
+    if (!stats) {
+      return sendJson(res, 200, { ok: true, found: false });
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      found: true,
+      lastFetchedAt: stats.last_fetched_at ?? null,
+      lastGoogleFetchedAt: stats.last_google_fetched_at ?? null,
+      updatedAt: stats.updated_at ?? null,
+      generatedAt: stats.generated_at ?? null,
+    });
+  }
+
   return async function handle(req, res) {
     const startedAt = now();
     let pathname = "/";
@@ -185,6 +225,10 @@ export function createHandler(deps = {}) {
       const url = new URL(req.url ?? "/", "http://bridge.internal");
       pathname = url.pathname;
 
+      if (pathname === "/ingest/stats") {
+        if (req.method === "GET") return await handleFeedStats(req, res, url);
+        return sendJson(res, 405, { ok: false, error: "method_not_allowed" });
+      }
       if (pathname === "/ingest") {
         if (req.method === "POST" || req.method === "DELETE") return await handleIngest(req, res);
         return sendJson(res, 405, { ok: false, error: "method_not_allowed" });

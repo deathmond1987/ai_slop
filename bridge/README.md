@@ -21,7 +21,18 @@ Google Calendar не умеет читать `.ics` с localhost или с пр�
 | `GET` | `/healthz` | `{"ok":true,"version","feeds","lastIngestAt"}` |
 | `POST` | `/ingest` | Bearer-ключ; тело `{"token","ics","generatedAt"}`; сохраняет снапшот `.ics` |
 | `DELETE` | `/ingest` | Bearer-ключ; тело `{"token"}`; удаляет фид (отзыв) |
+| `GET` | `/ingest/stats?token=<token>` | Bearer-ключ; время последних получений фида: `{"ok":true,"found","lastFetchedAt","lastGoogleFetchedAt","updatedAt","generatedAt"}` |
 | `GET` | `/f/<token>` | публичная выдача `.ics` (`text/calendar`), ETag/Last-Modified, `no-cache`, `noindex` |
+
+## Время получения фида
+
+На каждый успешный ответ `GET /f/<token>` (200 или 304) мост записывает в SQLite
+`last_fetched_at`; если `User-Agent` запроса похож на Google (`FeedFetcher-Google` и т.п.),
+дополнительно пишется `last_google_fetched_at`. Эти метки приложение читает через
+`GET /ingest/stats` (авторизация тем же ingest-ключом) и показывает в статусе моста рядом
+с «последней синхронизацией» — так видно, когда Google последний раз забирал календарь.
+Старые версии моста (до этой функции) на `/ingest/stats` отвечают 404 — приложение в этом
+случае показывает «неизвестно»; чтобы получить даты, нужно переразвернуть мост на новом образе.
 
 Ограничения: тело ingest ≤ `BRIDGE_MAX_INGEST_BYTES` (по умолчанию 5 MiB); rate-limit на IP
 (по умолчанию 60/мин на `/f/`, 30/мин на `/ingest`); фиды older `BRIDGE_FEED_TTL_DAYS` (по умолчанию 60)

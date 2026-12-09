@@ -999,21 +999,21 @@ Client component game card/modal renderer.
 - `bridge/server.mjs` — точка входа: конфиг, store, ключи, rate limiters, graceful shutdown.
 - `bridge/lib/config.mjs` — чтение env: `BRIDGE_HOST`, `BRIDGE_PORT` (3001), `BRIDGE_DB_PATH`, `BRIDGE_INGEST_KEYS`, `BRIDGE_VERSION`, `BRIDGE_FEED_TTL_DAYS` (60), `BRIDGE_MAX_INGEST_BYTES` (5 MB), rate limits.
 - `bridge/lib/keys.mjs` — sha256-хэши ingest-ключей из env, constant-time сравнение.
-- `bridge/lib/store.mjs` — SQLite (`node:sqlite`): таблица `feeds` (token_hash, ics, generated_at), TTL-purge.
+- `bridge/lib/store.mjs` — SQLite (`node:sqlite`): таблица `feeds` (token_hash, ics, generated_at, last_fetched_at, last_google_fetched_at), миграция колонок получений для старых БД, TTL-purge, `markFeedFetched`/`markGoogleFeedFetched`/`getFeedStats`.
 - `bridge/lib/validation.mjs` — проверка токена фида (base64url 16–128), валидность VCALENDAR, `generatedAt`.
 - `bridge/lib/ratelimit.mjs` — скользящий limit per-IP с periodic sweep.
-- `bridge/lib/handler.mjs` — маршруты: `GET /healthz`, `POST|DELETE /ingest` (Bearer), `GET /f/<token>` (ETag/Last-Modified/no-cache/noindex, 304); маскирование токенов в логах.
+- `bridge/lib/handler.mjs` — маршруты: `GET /healthz`, `POST|DELETE /ingest` (Bearer), `GET /ingest/stats?token=` (Bearer; метки времени получений фида), `GET /f/<token>` (ETag/Last-Modified/no-cache/noindex, 304; фиксирует `last_fetched_at`, а для Google User-Agent — `last_google_fetched_at`); маскирование токенов в логах.
 - `bridge/Dockerfile` — `node:24-alpine`, без build-шага, non-root, HEALTHCHECK через `/healthz`.
 - `bridge/compose.yml` — сервис `bridge` + `caddy:2-alpine` в профиле `tls` (порты 80/443, volume `bridge_data`).
 - `bridge/Caddyfile` — site-адрес из `BRIDGE_DOMAIN`, `reverse_proxy bridge:3001`, automatic HTTPS.
-- `bridge/tests/*.test.mjs` — 30 тестов: keys, validation, store, handler (через реальный HTTP-сервер). Запуск: `npm run test:bridge`.
+- `bridge/tests/*.test.mjs` — 40 тестов: keys, validation, store (включая миграцию колонок получений), handler (через реальный HTTP-сервер, включая `/ingest/stats` и User-Agent-детект Google). Запуск: `npm run test:bridge`.
 - `lib/bridge-store.ts` — таблица `bridge_deployments`: шифрование ingest-ключа и SSH-ключа, `getBridgeStatus` без секретов, частичный update push-state, upsert сбрасывает `last_hash`/`last_push_at`/`last_error`.
 - `lib/bridge-deploy.ts` — нормализация и валидация ввода домена/SSH/каталога/тега, шаблоны remote `compose.yml` и `Caddyfile`, TOFU host key, оркестрация `deployBridge` (detect compose → mkdir → write files → pull → up -d → health retries 15×5s) и `disconnectBridge` (`down --remove-orphans`); dependency injection (`connect`/`checkHealth`/`sleep`) для тестов; коды ошибок `invalid_*`, `connect`, `auth`, `host_key`, `compose_missing`, `remote`, `pull`, `up`, `health`.
-- `lib/calendar-bridge.ts` — `pushCalendarSnapshot` (sha256 по `.ics`, пропуск при `unchanged`, POST `/ingest`, timeout 30s) и `notifyBridgeRevocation` (DELETE `/ingest`, best-effort).
+- `lib/calendar-bridge.ts` — `pushCalendarSnapshot` (sha256 по `.ics`, пропуск при `unchanged`, POST `/ingest`, timeout 30s), `notifyBridgeRevocation` (DELETE `/ingest`, best-effort), `checkBridgeHealth` (GET `/healthz`, кэш 30s) и `fetchBridgeFeedStats` (GET `/ingest/stats` под ingest-ключом, кэш 30s; `undefined` при недоступном/старом мосте → UI «неизвестно»).
 - `app/actions/bridge.ts` — server actions `deployBridgeAction`, `redeployBridgeAction`, `syncBridgeNowAction`, `disconnectBridgeAction`; редиректы `/calendar?bridge=<status>&month=&view=`.
 - `app/actions/calendar-feed.ts` — после создания ссылки пушит снапшот в мост; при отзыве уведомляет мост.
 - `components/BridgeDeployForm.tsx` — форма деплоя (домен, SSH-хост/порт/пользователь/приватный ключ, удалённая папка) внутри `<details>`.
-- `components/CalendarSubscriptionMenu.tsx` — секция моста: статус, lastSync, ошибки, кнопки sync/redeploy/disconnect либо форма деплоя; flash-сообщения `calendar.bridge.flash.*`.
+- `components/CalendarSubscriptionMenu.tsx` — секция моста: статус, lastSync, «Синхронизация Google» (из `fetchBridgeFeedStats`), ошибки, кнопки sync/redeploy/disconnect в статус-поповере либо форма деплоя; flash-сообщения `calendar.bridge.flash.*`.
 - `app/settings/page.tsx` — карточка `bridge-card`: статус моста, lastSync, последняя ошибка, ссылка на управление.
 - `tests/bridge-deploy.test.ts` — нормализации, шаблоны, оркестрация с fake SSH-сессией, i18n parity bridge-ключей, UI source-asserts.
 - `tests/bridge-store.test.ts` — roundtrip шифрования, статус без секретов, частичные update push-state, сброс при redeploy, inert-пути без деплоя.

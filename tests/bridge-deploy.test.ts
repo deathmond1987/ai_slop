@@ -545,6 +545,18 @@ test("bridge UI and actions are wired together", () => {
     new URL("../app/actions/bridge.ts", import.meta.url),
     "utf8"
   );
+  const popoverSource = readFileSync(
+    new URL("../components/CalendarBridgeStatusPopover.tsx", import.meta.url),
+    "utf8"
+  );
+  const bridgeLibSource = readFileSync(
+    new URL("../lib/calendar-bridge.ts", import.meta.url),
+    "utf8"
+  );
+  const bridgeHandlerSource = readFileSync(
+    new URL("../bridge/lib/handler.mjs", import.meta.url),
+    "utf8"
+  );
   const feedActionsSource = readFileSync(
     new URL("../app/actions/calendar-feed.ts", import.meta.url),
     "utf8"
@@ -577,6 +589,13 @@ test("bridge UI and actions are wired together", () => {
   assert.ok(calendarPageSource.includes("getBridgeStatus"));
   assert.ok(calendarPageSource.includes("bridgeFlash"));
   assert.ok(calendarPageSource.includes("/f/"));
+  assert.ok(calendarPageSource.includes("fetchBridgeFeedStats"));
+
+  assert.ok(menuSource.includes("bridgeFeedStats"));
+  assert.ok(menuSource.includes("calendar.bridge.status.googleSync"));
+  assert.ok(popoverSource.includes("googleSyncValue"));
+  assert.ok(bridgeLibSource.includes("/ingest/stats"));
+  assert.ok(bridgeHandlerSource.includes("/ingest/stats"));
 
   assert.ok(settingsSource.includes("getBridgeStatus"));
   assert.ok(settingsSource.includes("settings.bridge.label"));

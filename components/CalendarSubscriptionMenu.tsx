@@ -13,7 +13,7 @@ import { PendingSubmitButton } from "@/components/PendingSubmitButton";
 import { CalendarExportButton } from "@/components/CalendarExportButton";
 import { CalendarSubscriptionModalTrigger } from "@/components/CalendarSubscriptionModalTrigger";
 import type { BridgeEvent, BridgeStatus } from "@/lib/bridge-store";
-import type { BridgeHealth } from "@/lib/calendar-bridge";
+import type { BridgeFeedStats, BridgeHealth } from "@/lib/calendar-bridge";
 import { webcalFeedUrl } from "@/lib/calendar-feed-link";
 import { getT } from "@/lib/i18n";
 
@@ -65,6 +65,7 @@ export async function CalendarSubscriptionMenu({
   bridgeFlash,
   bridgeEvents,
   bridgeHealth,
+  bridgeFeedStats,
   openGoogle = false,
 }: {
   steamId: string;
@@ -78,6 +79,7 @@ export async function CalendarSubscriptionMenu({
   bridgeFlash?: string;
   bridgeEvents?: BridgeEvent[];
   bridgeHealth?: BridgeHealth;
+  bridgeFeedStats?: BridgeFeedStats;
   openGoogle?: boolean;
 }) {
   const t = await getT(steamId);
@@ -135,6 +137,12 @@ export async function CalendarSubscriptionMenu({
           lastSyncValue: bridge.lastPushAt
             ? formatPushTime(bridge.lastPushAt)
             : t("calendar.bridge.status.never"),
+          googleSyncLabel: t("calendar.bridge.status.googleSync"),
+          googleSyncValue: bridgeFeedStats
+            ? bridgeFeedStats.lastGoogleFetchedAt
+              ? formatPushTime(bridgeFeedStats.lastGoogleFetchedAt)
+              : t("calendar.bridge.status.never")
+            : t("calendar.bridge.status.unknown"),
         }
       : undefined;
   const bridgeActionsNode = bridge?.configured ? (

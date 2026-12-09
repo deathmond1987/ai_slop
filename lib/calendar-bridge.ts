@@ -10,6 +10,8 @@ import type { IdentifiedSession } from "./types";
 const INGEST_TIMEOUT_MS = 30_000;
 const HEALTH_TIMEOUT_MS = 2_500;
 const HEALTH_CACHE_TTL_MS = 30_000;
+const FEED_STATS_TIMEOUT_MS = 2_500;
+const FEED_STATS_CACHE_TTL_MS = 30_000;
 
 export type BridgeHealth = "online" | "offline" | "unknown";
 
@@ -32,6 +34,64 @@ export async function checkBridgeHealth(bridgeUrl: string | undefined): Promise<
   }
   healthCache.set(bridgeUrl, { at: Date.now(), health });
   return health;
+}
+
+/**
+ * Feed fetch statistics reported by the bridge: when calendar clients last
+ * fetched the `.ics` and when Google last fetched it (detected by user agent).
+ * `undefined` means the bridge could not be reached or is too old to report
+ * stats; an object without timestamps means the feed exists but was never
+ * fetched (or Google never fetched it).
+ */
+export interface BridgeFeedStats {
+  lastFetchedAt?: number;
+  lastGoogleFetchedAt?: number;
+}
+
+const feedStatsCache = new Map<string, { at: number; stats?: BridgeFeedStats }>();
+
+export async function fetchBridgeFeedStats(steamId: string): Promise<BridgeFeedStats | undefined> {
+  const deployment = await getBridgeDeployment(steamId);
+  if (!deployment) return undefined;
+  const feedToken = await getCalendarFeedToken(steamId);
+  if (!feedToken) return undefined;
+
+  const cacheKey = `${deployment.bridgeUrl}|${feedToken}`;
+  const cached = feedStatsCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < FEED_STATS_CACHE_TTL_MS) return cached.stats;
+
+  let stats: BridgeFeedStats | undefined;
+  try {
+    const response = await fetch(
+      `${deployment.bridgeUrl.replace(/\/+$/, "")}/ingest/stats?token=${encodeURIComponent(feedToken)}`,
+      {
+        headers: { authorization: `Bearer ${deployment.ingestKey}` },
+        signal: AbortSignal.timeout(FEED_STATS_TIMEOUT_MS),
+        cache: "no-store",
+      }
+    );
+    if (response.ok) {
+      const body = (await response.json()) as {
+        ok?: boolean;
+        found?: boolean;
+        lastFetchedAt?: number | null;
+        lastGoogleFetchedAt?: number | null;
+      };
+      if (body?.ok) {
+        stats = {};
+        if (typeof body.lastFetchedAt === "number") stats.lastFetchedAt = body.lastFetchedAt;
+        if (typeof body.lastGoogleFetchedAt === "number") {
+          stats.lastGoogleFetchedAt = body.lastGoogleFetchedAt;
+        }
+      }
+    } else {
+      logDebug("bridge.feed_stats_unhealthy", { status: response.status });
+    }
+  } catch (error) {
+    logDebug("bridge.feed_stats_failed", { error: sanitizeDebugError(error) });
+  }
+  feedStatsCache.set(cacheKey, { at: Date.now(), stats });
+  return stats;
 }
 
 export type BridgePushReason =

@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { openStore } from "../lib/store.mjs";
 
 let dir;
@@ -75,5 +76,65 @@ describe("bridge store", () => {
     assert.equal(store.lastIngestAt(), stamp);
     store.deleteFeed(hash("counted"));
     assert.equal(store.countFeeds(), countBefore);
+  });
+
+  it("tracks feed fetch timestamps separately for any client and Google", () => {
+    const tokenHash = hash("token-fetch-stats");
+    store.upsertFeed(tokenHash, "BEGIN:VCALENDAR\r\nEND:VCALENDAR", null, clock.value);
+
+    const initial = store.getFeedStats(tokenHash);
+    assert.equal(initial.last_fetched_at, null);
+    assert.equal(initial.last_google_fetched_at, null);
+    assert.equal(initial.updated_at, clock.value);
+    assert.equal(initial.generated_at, null);
+
+    clock.value += 500;
+    store.markFeedFetched(tokenHash, clock.value);
+    assert.equal(store.getFeedStats(tokenHash).last_fetched_at, clock.value);
+    assert.equal(store.getFeedStats(tokenHash).last_google_fetched_at, null);
+
+    clock.value += 500;
+    store.markGoogleFeedFetched(tokenHash, clock.value);
+    const stats = store.getFeedStats(tokenHash);
+    assert.equal(stats.last_fetched_at, clock.value - 500);
+    assert.equal(stats.last_google_fetched_at, clock.value);
+
+    assert.equal(store.getFeedStats(hash("no-such-feed")), undefined);
+    store.deleteFeed(tokenHash);
+  });
+
+  it("keeps fetch timestamps when a feed is re-ingested", () => {
+    const tokenHash = hash("token-reingest");
+    store.upsertFeed(tokenHash, "BEGIN:VCALENDAR\r\nEND:VCALENDAR", null, clock.value);
+    store.markGoogleFeedFetched(tokenHash, clock.value);
+    clock.value += 1000;
+    store.upsertFeed(tokenHash, "BEGIN:VCALENDAR\r\nv2\r\nEND:VCALENDAR", null, clock.value);
+    assert.equal(store.getFeedStats(tokenHash).last_google_fetched_at, clock.value - 1000);
+    assert.equal(store.getFeed(tokenHash).updated_at, clock.value);
+    store.deleteFeed(tokenHash);
+  });
+
+  it("migrates legacy feeds tables by adding fetch columns", () => {
+    const legacyPath = path.join(dir, "legacy.sqlite");
+    const legacy = new DatabaseSync(legacyPath);
+    legacy.exec(`CREATE TABLE feeds (
+      token_hash TEXT PRIMARY KEY,
+      ics TEXT NOT NULL,
+      generated_at INTEGER,
+      updated_at INTEGER NOT NULL
+    )`);
+    legacy
+      .prepare("INSERT INTO feeds (token_hash, ics, generated_at, updated_at) VALUES (?, ?, ?, ?)")
+      .run(hash("legacy-token"), "BEGIN:VCALENDAR\r\nEND:VCALENDAR", null, 42);
+    legacy.close();
+
+    const migrated = openStore(legacyPath, { now: () => clock.value });
+    const feed = migrated.getFeed(hash("legacy-token"));
+    assert.equal(feed.ics, "BEGIN:VCALENDAR\r\nEND:VCALENDAR");
+    assert.equal(feed.last_fetched_at, null);
+    assert.equal(feed.last_google_fetched_at, null);
+    migrated.markFeedFetched(hash("legacy-token"), 77);
+    assert.equal(migrated.getFeedStats(hash("legacy-token")).last_fetched_at, 77);
+    migrated.close();
   });
 });

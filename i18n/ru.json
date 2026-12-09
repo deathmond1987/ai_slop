@@ -113,6 +113,7 @@
   "calendar.bridge.status.unknown": "неизвестно",
   "calendar.bridge.status.lastSync": "Последняя синхронизация",
   "calendar.bridge.status.never": "ещё не было",
+  "calendar.bridge.status.googleSync": "Синхронизация Google",
   "calendar.bridge.status.error": "Последняя ошибка",
   "calendar.bridge.status.syncNow": "Синхронизировать сейчас",
   "calendar.bridge.status.redeploy": "Переразвернуть",

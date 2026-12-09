@@ -13,7 +13,7 @@ import {
   googleCalendarImportUrl,
 } from "@/lib/calendar-feed-link";
 import { getBridgeEvents, getBridgeStatus } from "@/lib/bridge-store";
-import { checkBridgeHealth } from "@/lib/calendar-bridge";
+import { checkBridgeHealth, fetchBridgeFeedStats } from "@/lib/calendar-bridge";
 import { getCalendarView, parseCalendarSide, parseView } from "@/lib/display-mode";
 import { logDebug } from "@/lib/debug";
 import { getLang, getT } from "@/lib/i18n";
@@ -81,9 +81,12 @@ export default async function CalendarPage({
     getBridgeStatus(session.steamId),
     getBridgeEvents(session.steamId, 25),
   ]);
-  const bridgeHealth = await checkBridgeHealth(
-    bridgeStatus.configured ? bridgeStatus.bridgeUrl : undefined
-  );
+  const [bridgeHealth, bridgeFeedStats] = await Promise.all([
+    checkBridgeHealth(
+      bridgeStatus.configured ? bridgeStatus.bridgeUrl : undefined
+    ),
+    fetchBridgeFeedStats(session.steamId),
+  ]);
   const feedPath = feedToken ? calendarFeedPath(feedToken) : undefined;
   const localFeedUrl = feedToken && origin ? calendarFeedUrl(origin, feedToken) : undefined;
   const bridgeFeedUrl =
@@ -141,6 +144,7 @@ export default async function CalendarPage({
           bridgeFlash={bridgeFlash}
           bridgeEvents={bridgeEvents}
           bridgeHealth={bridgeHealth}
+          bridgeFeedStats={bridgeFeedStats}
           openGoogle={openGoogle}
         />
       </div>
