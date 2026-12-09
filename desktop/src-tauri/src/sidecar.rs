@@ -301,7 +301,8 @@ fn pick_free_port(start: u16) -> Option<u16> {
         }
     }
 
-    None
+    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).ok()?;
+    listener.local_addr().ok().map(|addr| addr.port())
 }
 
 fn app_resource_dir(app: &AppHandle) -> Result<PathBuf, String> {

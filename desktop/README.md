@@ -220,6 +220,7 @@ sidecar ready on port 3721
 
 - Default port: `3721`.
 - If `3721` is busy, the Rust sidecar scans nearby local ports.
+- If none of the scanned ports can be bound — for example when Hyper-V or WSL has reserved the whole range — the sidecar falls back to an OS-assigned ephemeral port.
 - Readiness window: `60` seconds of TCP health probing; after that the status becomes `failed`.
 - Status command: `sidecar_status`.
 - Restart command: `restart_sidecar`.
@@ -273,3 +274,4 @@ Custom NSIS includes live under `nsis/Win/`. The Windows Dockerfile installs `ns
 - The shell page uses Tauri IPC only before redirect. Once redirected, the Next.js app runs as a normal local HTTP app in the WebView.
 - The Next.js app mounts `DesktopExternalLinks` in the root layout. Inside Tauri, only links explicitly marked `data-external="true"` are opened through `window.__TAURI__.shell.open`; local sidecar links stay inside the WebView.
 - `src-tauri/capabilities/default.json` includes `shell:default` so the Tauri shell plugin permission needed by that interceptor is granted.
+- `no free local sidecar port found` in `sidecar.log` means every candidate port was unbindable. On Windows that is usually a system reservation rather than a running process: `Get-NetTCPConnection -State Listen` stays empty while `netsh int ipv4 show excludedportrange protocol=tcp` lists a range covering the candidate ports. Those reservations move between reboots, so the same machine can work on one boot and fail on the next.
