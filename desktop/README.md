@@ -61,6 +61,12 @@ The Rust sidecar log is stored next to the desktop SQLite database:
 ~/.local/share/com.steamcalendar.desktop/sidecar.log
 ```
 
+On Windows the same file lives in the roaming app data directory:
+
+```text
+%APPDATA%\com.steamcalendar.desktop\sidecar.log
+```
+
 ## Tauri Dev
 
 Install the Tauri CLI locally if it is not already available:
@@ -214,8 +220,10 @@ sidecar ready on port 3721
 
 - Default port: `3721`.
 - If `3721` is busy, the Rust sidecar scans nearby local ports.
+- Readiness window: `60` seconds of TCP health probing; after that the status becomes `failed`.
 - Status command: `sidecar_status`.
 - Restart command: `restart_sidecar`.
+- Restart stops the current process, waits for its port to be released, and spawns a new one. Every spawn carries a generation counter, so termination events from an already replaced process are ignored instead of marking the new sidecar as `exited`.
 - Status values: `idle`, `starting`, `ready`, `exited`, `failed`.
 - Sidecar binary name: `steam-calendar-node`.
 - Tauri bundle external binary pattern: `binaries/steam-calendar-node-<target-triple>`.

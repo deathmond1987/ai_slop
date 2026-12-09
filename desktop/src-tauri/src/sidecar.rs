@@ -3,7 +3,7 @@ use std::fs::{create_dir_all, OpenOptions};
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU16, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU16, AtomicU64, AtomicU8, Ordering};
 use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -15,7 +15,8 @@ use tauri_plugin_shell::ShellExt;
 const SIDECAR_NAME: &str = "steam-calendar-node";
 const DEFAULT_PORT: u16 = 3721;
 const PORT_SCAN_LIMIT: u16 = 20;
-const READY_TIMEOUT_SECS: u64 = 20;
+const READY_TIMEOUT_SECS: u64 = 60;
+const PORT_RELEASE_TIMEOUT_SECS: u64 = 3;
 
 const STATUS_IDLE: u8 = 0;
 const STATUS_STARTING: u8 = 1;
@@ -35,6 +36,7 @@ pub struct SidecarState {
     status: AtomicU8,
     port: AtomicU16,
     log_path: PathBuf,
+    generation: AtomicU64,
 }
 
 impl SidecarState {
@@ -48,6 +50,7 @@ impl SidecarState {
             status: AtomicU8::new(STATUS_IDLE),
             port: AtomicU16::new(DEFAULT_PORT),
             log_path,
+            generation: AtomicU64::new(0),
         }
     }
 }
@@ -80,6 +83,8 @@ pub fn ensure_sidecar(app: &AppHandle) {
         return;
     }
 
+    let generation = state.generation.fetch_add(1, Ordering::SeqCst) + 1;
+
     for _attempt in 0..=PORT_SCAN_LIMIT {
         let Some(port) = pick_free_port(DEFAULT_PORT) else {
             append_log(&state.log_path, b"no free local sidecar port found\n");
@@ -89,7 +94,7 @@ pub fn ensure_sidecar(app: &AppHandle) {
 
         state.port.store(port, Ordering::SeqCst);
 
-        match spawn_sidecar(app, &state, port) {
+        match spawn_sidecar(app, &state, port, generation) {
             Ok(child) => {
                 *state.child.lock().unwrap() = Some(child);
                 state.status.store(STATUS_STARTING, Ordering::SeqCst);
@@ -109,16 +114,30 @@ pub fn kill_sidecar(app: &AppHandle) {
         return;
     };
 
+    state.generation.fetch_add(1, Ordering::SeqCst);
+
+    let port = state.port.load(Ordering::SeqCst);
     let child = state.child.lock().unwrap().take();
+    let had_child = child.is_some();
+
     if let Some(child) = child {
         append_log(&state.log_path, b"stopping sidecar\n");
         let _ = child.kill();
     }
 
     state.status.store(STATUS_IDLE, Ordering::SeqCst);
+
+    if had_child {
+        wait_for_port_release(port);
+    }
 }
 
-fn spawn_sidecar(app: &AppHandle, state: &SidecarState, port: u16) -> Result<CommandChild, String> {
+fn spawn_sidecar(
+    app: &AppHandle,
+    state: &SidecarState,
+    port: u16,
+    generation: u64,
+) -> Result<CommandChild, String> {
     let app_dir = app_resource_dir(app)?;
     let data_dir = app_data_dir(app);
     let log_path = state.log_path.clone();
@@ -163,6 +182,11 @@ fn spawn_sidecar(app: &AppHandle, state: &SidecarState, port: u16) -> Result<Com
                     );
 
                     let state = event_handle.state::<SidecarState>();
+
+                    if state.generation.load(Ordering::SeqCst) != generation {
+                        break;
+                    }
+
                     let _ = state.child.lock().unwrap().take();
 
                     if state.status.load(Ordering::SeqCst) == STATUS_STARTING {
@@ -176,17 +200,22 @@ fn spawn_sidecar(app: &AppHandle, state: &SidecarState, port: u16) -> Result<Com
         }
     });
 
-    monitor_sidecar(monitor_handle, port);
+    monitor_sidecar(monitor_handle, port, generation);
 
     Ok(child)
 }
 
-fn monitor_sidecar(app: AppHandle, port: u16) {
+fn monitor_sidecar(app: AppHandle, port: u16, generation: u64) {
     thread::spawn(move || {
         let started = Instant::now();
 
         while started.elapsed() < Duration::from_secs(READY_TIMEOUT_SECS) {
             let state = app.state::<SidecarState>();
+
+            if state.generation.load(Ordering::SeqCst) != generation {
+                return;
+            }
+
             let status = state.status.load(Ordering::SeqCst);
 
             if status == STATUS_EXITED || status == STATUS_FAILED || status == STATUS_IDLE {
@@ -208,6 +237,11 @@ fn monitor_sidecar(app: AppHandle, port: u16) {
         }
 
         let state = app.state::<SidecarState>();
+
+        if state.generation.load(Ordering::SeqCst) != generation {
+            return;
+        }
+
         let _ = state.status.compare_exchange(
             STATUS_STARTING,
             STATUS_FAILED,
@@ -216,6 +250,19 @@ fn monitor_sidecar(app: AppHandle, port: u16) {
         );
         append_log(&state.log_path, format!("sidecar readiness timeout on port {}\n", port).as_bytes());
     });
+}
+
+fn wait_for_port_release(port: u16) {
+    let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let deadline = Instant::now() + Duration::from_secs(PORT_RELEASE_TIMEOUT_SECS);
+
+    while Instant::now() < deadline {
+        if TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_err() {
+            return;
+        }
+
+        thread::sleep(Duration::from_millis(100));
+    }
 }
 
 fn probe_health(port: u16) -> bool {

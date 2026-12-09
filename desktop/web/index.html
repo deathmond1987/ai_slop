@@ -213,7 +213,7 @@
         isPolling = true;
         showLaunching();
 
-        for (let attempt = 0; attempt < 120; attempt += 1) {
+        for (let attempt = 0; attempt < 600; attempt += 1) {
           try {
             const status = await window.__TAURI__.core.invoke("sidecar_status");
 
