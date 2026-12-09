@@ -10,6 +10,8 @@ ENV STEAM_CALENDAR_TARGET_TRIPLE=x86_64-pc-windows-msvc
 ENV STEAM_CALENDAR_NODE_BINARY=/workspace/desktop/.build/node-windows/node.exe
 ENV XWIN_CACHE_DIR=/usr/local/share/xwin
 
+WORKDIR /workspace
+
 COPY package.json package-lock.json ./
 
 RUN npm ci
