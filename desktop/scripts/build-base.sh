@@ -18,7 +18,7 @@ if [ -n "${CACHE_TO:-}" ]; then
 fi
 
 if [ "${#cache_args[@]}" -gt 0 ]; then
-  docker build "${cache_args[@]}" -f "$DOCKERFILE" -t "$IMAGE" .
+  docker buildx build "${cache_args[@]}" -f "$DOCKERFILE" -t "$IMAGE" .
 else
   docker build -f "$DOCKERFILE" -t "$IMAGE" .
 fi

@@ -31,6 +31,9 @@ RUN curl --proto '=https' --tlsv1.2 https://sh.rustup.rs -sSf | sh -s -- -y --pr
 
 COPY . .
 
+RUN node desktop/scripts/gen-icons.mjs
+RUN npm run build
+
 RUN node desktop/scripts/build-sidecar.mjs
 
 RUN cd desktop/.build/app && \

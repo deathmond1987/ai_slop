@@ -5,8 +5,3 @@ WORKDIR /workspace
 COPY package.json package-lock.json ./
 
 RUN npm ci
-
-COPY . .
-
-RUN npm run build
-RUN node desktop/scripts/gen-icons.mjs

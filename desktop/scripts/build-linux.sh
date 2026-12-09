@@ -23,7 +23,7 @@ if [ -n "${CACHE_TO:-}" ]; then
 fi
 
 if [ "${#cache_args[@]}" -gt 0 ]; then
-  docker build \
+  docker buildx build \
     "${cache_args[@]}" \
     -f "$DOCKERFILE" \
     --build-arg "BASE_IMAGE=$BASE_IMAGE" \

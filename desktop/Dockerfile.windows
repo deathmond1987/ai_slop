@@ -33,6 +33,9 @@ RUN cargo-xwin --version
 
 COPY . .
 
+RUN node desktop/scripts/gen-icons.mjs
+RUN npm run build
+
 RUN mkdir -p /usr/share/nsis/Include/Win && \
   cp /workspace/desktop/nsis/Win/RestartManager.nsh /usr/share/nsis/Include/Win/RestartManager.nsh
 
