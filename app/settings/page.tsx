@@ -5,12 +5,13 @@ import {
   formatCalendarCardScalePct,
   resolveCalendarCardScalePct,
 } from "@/lib/calendar-card-scale";
-import { getUserPreferences } from "@/lib/auth-store";
+import { getUserPreferences, getHomepageApiToken } from "@/lib/auth-store";
 import { logDebug } from "@/lib/debug";
 import { getLang, getT } from "@/lib/i18n";
 import { requireSteamSession } from "@/lib/session";
 import { formatSteamStoreCc } from "@/lib/store-cc";
 import { saveSettings } from "@/app/actions/settings";
+import { createHomepageToken, revokeHomepageToken } from "@/app/actions/homepage-token";
 import { AccountStatsButton } from "@/components/AccountStatsButton";
 import { EarlyAccessBlacklistButton } from "@/components/EarlyAccessBlacklistButton";
 import { FlashParamCleanup } from "@/components/FlashParamCleanup";
@@ -28,6 +29,8 @@ const SETTINGS_SAVED_TARGETS = new Set<string>([
   "proxy-save",
   "proxy-remove",
   "proxy-invalid",
+  "homepage-token-created",
+  "homepage-token-revoked",
 ]);
 
 function getSettingsSavedTarget(
@@ -55,12 +58,13 @@ export default async function SettingsPage({
     redirect("/auth/login");
   }
 
-  const [t, lang, sp, theme, prefs] = await Promise.all([
+  const [t, lang, sp, theme, prefs, homepageToken] = await Promise.all([
     getT(session.steamId),
     getLang(session.steamId),
     searchParams,
     getThemePreference(),
     getUserPreferences(session.steamId),
+    getHomepageApiToken(session.steamId),
   ]);
 
   const experimentalCalendarBg = prefs?.experimentalCalendarBg === true;
@@ -377,6 +381,47 @@ export default async function SettingsPage({
                 className="settings-remove-btn"
               >
                 {t("settings.proxy.remove")}
+              </button>
+            </form>
+          )}
+        </div>
+
+        <div className="settings-card">
+          <h2>{t("settings.homepageToken.label")}</h2>
+          <span className="settings-status">
+            {homepageToken ? t("settings.status.saved") : t("settings.status.notSet")}
+          </span>
+          <p>{t("settings.homepageToken.help")}</p>
+          {homepageToken && (
+            <input
+              readOnly
+              defaultValue={homepageToken}
+              className="settings-control"
+              aria-label={t("settings.homepageToken.label")}
+            />
+          )}
+          <p>{t("settings.homepageToken.usage")}</p>
+          {savedTarget === "homepage-token-created" && (
+            <span className="settings-applied settings-applied-save">
+              {t("settings.homepageToken.created")}
+            </span>
+          )}
+          {savedTarget === "homepage-token-revoked" && (
+            <span className="settings-applied settings-applied-remove">
+              {t("settings.homepageToken.revoked")}
+            </span>
+          )}
+          <form action={createHomepageToken}>
+            <button type="submit" className="settings-save-btn">
+              {homepageToken
+                ? t("settings.homepageToken.regenerate")
+                : t("settings.homepageToken.generate")}
+            </button>
+          </form>
+          {homepageToken && (
+            <form action={revokeHomepageToken}>
+              <button type="submit" className="settings-remove-btn">
+                {t("settings.homepageToken.revoke")}
               </button>
             </form>
           )}

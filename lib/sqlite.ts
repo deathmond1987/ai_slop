@@ -67,6 +67,15 @@ CREATE TABLE IF NOT EXISTS calendar_feeds (
 );
 CREATE INDEX IF NOT EXISTS calendar_feeds_steam_id_idx ON calendar_feeds (steam_id);
 
+CREATE TABLE IF NOT EXISTS homepage_api_tokens (
+  token_hash TEXT PRIMARY KEY,
+  steam_id TEXT NOT NULL REFERENCES users(steam_id) ON DELETE CASCADE,
+  token_cipher TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS homepage_api_tokens_steam_id_idx ON homepage_api_tokens (steam_id);
+
 CREATE TABLE IF NOT EXISTS bridge_deployments (
   steam_id TEXT PRIMARY KEY REFERENCES users(steam_id) ON DELETE CASCADE,
   bridge_url TEXT NOT NULL,

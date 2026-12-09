@@ -77,7 +77,16 @@ const SELECT_FEED_CIPHER_SQL = `SELECT token_cipher FROM calendar_feeds
 const SELECT_FEED_STEAM_SQL = "SELECT steam_id FROM calendar_feeds WHERE token_hash = ?";
 const DELETE_FEED_SQL = "DELETE FROM calendar_feeds WHERE steam_id = ?";
 const INSERT_FEED_SQL = `INSERT INTO calendar_feeds (token_hash, steam_id, token_cipher, created_at, updated_at)
- VALUES (?, ?, ?, ?, ?)`;
+  VALUES (?, ?, ?, ?, ?)`;
+
+const SELECT_HP_CIPHER_SQL = `SELECT token_cipher FROM homepage_api_tokens
+  WHERE steam_id = ?
+  ORDER BY updated_at DESC
+  LIMIT 1`;
+const SELECT_HP_STEAM_SQL = "SELECT steam_id FROM homepage_api_tokens WHERE token_hash = ?";
+const DELETE_HP_SQL = "DELETE FROM homepage_api_tokens WHERE steam_id = ?";
+const INSERT_HP_SQL = `INSERT INTO homepage_api_tokens (token_hash, steam_id, token_cipher, created_at, updated_at)
+  VALUES (?, ?, ?, ?, ?)`;
 
 export interface ProfileInput {
   steamId: string;
@@ -551,6 +560,43 @@ export async function revokeCalendarFeedToken(steamId: string): Promise<boolean>
 
 export async function getSteamIdFromCalendarFeedToken(token: string): Promise<string | undefined> {
   const row = await getStatementRow<SessionTokenRow>(SELECT_FEED_STEAM_SQL, hashToken(token));
+  return row?.steam_id;
+}
+
+export async function getHomepageApiToken(steamId: string): Promise<string | undefined> {
+  const row = await getStatementRow<FeedCipherRow>(SELECT_HP_CIPHER_SQL, steamId);
+  if (!row?.token_cipher) return undefined;
+  return decryptString(row.token_cipher);
+}
+
+export async function createHomepageApiToken(steamId: string): Promise<string | undefined> {
+  const ok = await ensureUserRow({ steamId });
+  if (!ok) return undefined;
+
+  await runStatement(DELETE_HP_SQL, steamId);
+
+  const token = randomBytes(24).toString("base64url");
+  const tokenCipher = await encryptString(token);
+  const now = Date.now();
+
+  const inserted = await runStatement(
+    INSERT_HP_SQL,
+    hashToken(token),
+    steamId,
+    tokenCipher,
+    now,
+    now
+  );
+
+  return inserted ? token : undefined;
+}
+
+export async function revokeHomepageApiToken(steamId: string): Promise<boolean> {
+  return runStatement(DELETE_HP_SQL, steamId);
+}
+
+export async function getSteamIdFromHomepageApiToken(token: string): Promise<string | undefined> {
+  const row = await getStatementRow<SessionTokenRow>(SELECT_HP_STEAM_SQL, hashToken(token));
   return row?.steam_id;
 }
 
