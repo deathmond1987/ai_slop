@@ -1,6 +1,6 @@
 [package]
 name = "steam-calendar-desktop"
-version = "1.2.2"
+version = "1.2.3"
 description = "Linux desktop wrapper for Steam Calendar"
 authors = ["Steam Calendar"]
 edition = "2021"
