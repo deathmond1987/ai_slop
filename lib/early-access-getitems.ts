@@ -1,5 +1,6 @@
 import "server-only";
 import { logDebug, sanitizeDebugError } from "./debug";
+import { proxiedFetch } from "./proxy.ts";
 import { cacheGetMany, cacheSetMany } from "./cache-store";
 import {
   buildGetItemsUrl,
@@ -18,7 +19,7 @@ function cacheKey(storeCc: string, appid: number): string {
 }
 
 async function fetchBatch(appids: number[], storeCc: string): Promise<GetItemsEarlyAccessItem[]> {
-  const res = await fetch(buildGetItemsUrl(appids, storeCc), {
+  const res = await proxiedFetch(buildGetItemsUrl(appids, storeCc), {
     cache: "no-store",
     signal: AbortSignal.timeout(earlyAccessTimeoutMs()),
     headers: { Accept: "application/json" },

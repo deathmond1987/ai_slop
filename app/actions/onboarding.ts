@@ -13,6 +13,7 @@ import {
   type PendingOnboardingSettings,
 } from "@/lib/onboarding";
 import { shouldUseSecureSessionCookie } from "@/lib/requestOrigin";
+import { runWithProxyContext } from "@/lib/proxy";
 import { requireSteamSession, saveSteamSession, updateSessionSettings } from "@/lib/session";
 import { getSteamProfile } from "@/lib/steam";
 import { THEME_COOKIE, parseThemePreference } from "@/lib/theme-mode";
@@ -28,7 +29,9 @@ type OnboardingTarget =
   | "rawg-save"
   | "rawg-remove"
   | "store-save"
-  | "store-remove";
+  | "store-remove"
+  | "proxy-save"
+  | "proxy-remove";
 
 type PendingSettingsKey = keyof PendingOnboardingSettings;
 
@@ -43,15 +46,23 @@ const VALID_TARGETS = new Set<string>([
   "rawg-remove",
   "store-save",
   "store-remove",
+  "proxy-save",
+  "proxy-remove",
 ]);
 
-const SAVE_TARGETS = new Set<string>(["steam-save", "rawg-save", "store-save"]);
-const REMOVE_TARGETS = new Set<string>(["steam-remove", "rawg-remove", "store-remove"]);
+const SAVE_TARGETS = new Set<string>(["steam-save", "rawg-save", "store-save", "proxy-save"]);
+const REMOVE_TARGETS = new Set<string>([
+  "steam-remove",
+  "rawg-remove",
+  "store-remove",
+  "proxy-remove",
+]);
 
 const REMOVE_TARGET_KEYS: Partial<Record<OnboardingTarget, PendingSettingsKey>> = {
   "steam-remove": "steamApiKey",
   "rawg-remove": "rawgApiKey",
   "store-remove": "storeCc",
+  "proxy-remove": "proxyUrl",
 };
 
 function getOnboardingTarget(formData: FormData, authenticated: boolean): OnboardingTarget {
@@ -71,6 +82,7 @@ function settingsToUpdates(settings: PendingOnboardingSettings): UserSettingsUpd
   if (settings.steamApiKey) updates.steamApiKey = settings.steamApiKey;
   if (settings.rawgApiKey) updates.rawgApiKey = settings.rawgApiKey;
   if (settings.storeCc) updates.storeCc = settings.storeCc;
+  if (settings.proxyUrl) updates.proxyUrl = settings.proxyUrl;
   return updates;
 }
 
@@ -94,8 +106,13 @@ async function loadMissingSteamProfile(
   const apiKey = typeof updates.steamApiKey === "string" ? updates.steamApiKey : session.apiKey;
   if (!apiKey || session.avatar) return;
 
+  const proxyUrl =
+    typeof updates.proxyUrl === "string" ? updates.proxyUrl : session.proxyUrl;
+
   try {
-    const profile = await getSteamProfile(session.steamId, apiKey);
+    const profile = await runWithProxyContext(proxyUrl, () =>
+      getSteamProfile(session.steamId, apiKey)
+    );
     if (!profile.avatar && !profile.displayName) return;
 
     await saveSteamSession({
@@ -105,6 +122,7 @@ async function loadMissingSteamProfile(
       apiKey,
       rawgApiKey: typeof updates.rawgApiKey === "string" ? updates.rawgApiKey : session.rawgApiKey,
       storeCc: typeof updates.storeCc === "string" ? updates.storeCc : session.storeCc,
+      proxyUrl,
     });
     logDebug("onboarding.action.avatar_loaded", {
       hasSteamId: true,

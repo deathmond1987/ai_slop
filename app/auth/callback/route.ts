@@ -8,6 +8,7 @@ import {
   readPendingOnboardingSettings,
 } from "@/lib/onboarding";
 import { getSteamSession, saveSteamSession } from "@/lib/session";
+import { runWithProxyContext } from "@/lib/proxy";
 import { extractSteamIdFromOpenId, getSteamProfile } from "@/lib/steam";
 import { getExternalOrigin, shouldUseSecureSessionCookie } from "@/lib/requestOrigin";
 
@@ -31,11 +32,6 @@ export async function GET(req: NextRequest) {
   }
 
   const verifyBody = collectSignedOpenIdParams(params);
-  const verified = await verifySteamOpenId(verifyBody);
-  if (!verified.ok) {
-    return redirectNoStore(`${origin}/auth/error?reason=${verified.failure}`);
-  }
-
   const claimedId = params.get("openid.claimed_id") ?? "";
   const steamId = extractSteamIdFromOpenId(claimedId);
   if (!steamId) {
@@ -46,18 +42,29 @@ export async function GET(req: NextRequest) {
   }
 
   const [current, pending] = await Promise.all([getSteamSession(), readPendingOnboardingSettings()]);
+  const verified = await runWithProxyContext(
+    current?.proxyUrl ?? pending?.proxyUrl,
+    () => verifySteamOpenId(verifyBody)
+  );
+  if (!verified.ok) {
+    return redirectNoStore(`${origin}/auth/error?reason=${verified.failure}`);
+  }
+
   const firstEntry = !current?.steamId;
   const sameUser = current?.steamId === steamId;
   const known = sameUser ? current : undefined;
   const steamApiKey = known?.apiKey ?? pending?.steamApiKey;
   const rawgApiKey = known?.rawgApiKey ?? pending?.rawgApiKey;
   const storeCc = known?.storeCc ?? pending?.storeCc;
+  const proxyUrl = known?.proxyUrl ?? pending?.proxyUrl;
   let displayName = known?.displayName;
   let avatar = known?.avatar;
 
   if (!avatar) {
     try {
-      const profile = await getSteamProfile(steamId, steamApiKey);
+      const profile = await runWithProxyContext(proxyUrl, () =>
+        getSteamProfile(steamId, steamApiKey)
+      );
       displayName = profile.displayName ?? displayName;
       avatar = profile.avatar ?? avatar;
       logDebug("auth.callback.profile_lookup", {
@@ -82,6 +89,7 @@ export async function GET(req: NextRequest) {
     apiKey: steamApiKey,
     rawgApiKey,
     storeCc,
+    proxyUrl,
   });
   await clearPendingOnboardingSettings();
   logDebug("auth.callback.success", {

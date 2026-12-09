@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import type { EarlyAccessBlacklistEntry } from "@/lib/early-access-core";
+import { proxyImageUrl } from "@/lib/image-url";
 import { formatTemplate, tFor } from "@/lib/i18n-core";
 import type { Lang } from "@/lib/types";
 import { ModalShell } from "./ModalShell";
@@ -97,10 +98,11 @@ function EarlyAccessBlacklistModal({ lang, onClose }: { lang: Lang; onClose: () 
                   />
                   {entry.headerImage ? (
                     <Image
-                      src={entry.headerImage}
+                      src={proxyImageUrl(entry.headerImage)}
                       alt=""
                       width={92}
                       height={43}
+                      unoptimized
                       className="h-[43px] w-[92px] shrink-0 rounded object-cover"
                     />
                   ) : (

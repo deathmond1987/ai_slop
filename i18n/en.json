@@ -86,6 +86,13 @@
   "settings.storeCc.placeholder": "DE",
   "settings.storeCc.remove": "Remove region",
 
+  "settings.proxy.label": "Proxy (optional)",
+  "settings.proxy.help": "All Steam and RAWG API requests go through this proxy. Supported schemes: http, https, socks5, socks5h; credentials (user:pass) are optional. SSH and direct bridge connections never use the proxy.",
+  "settings.proxy.placeholder": "socks5://host:1080",
+  "settings.proxy.save": "Save proxy",
+  "settings.proxy.remove": "Remove proxy",
+  "settings.proxy.invalid": "Invalid proxy URL. Example: socks5://user:pass@host:1080",
+
   "calendar.title": "Release calendar",
   "calendar.today": "Today",
   "calendar.prev": "←",

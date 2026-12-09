@@ -6,6 +6,7 @@ import { DRAG_MIME } from "./DayDropZone";
 import { consumeDropHandled } from "./drag-drop-state";
 import { createPortal } from "react-dom";
 import Image from "next/image";
+import { proxyImageUrl } from "@/lib/image-url";
 import { tFor, formatDateWithYear, formatPlaytime, formatTemplate } from "@/lib/i18n-core";
 import { steamAppUrl } from "@/lib/steam-app";
 import type { Lang, UpcomingGame } from "@/lib/types";
@@ -208,9 +209,10 @@ export function GameCard({
           <div className="release-game-image">
             {game.headerImage ? (
               <Image
-                src={game.headerImage}
+                src={proxyImageUrl(game.headerImage)}
                 alt={game.name}
                 fill
+                unoptimized
                 sizes="(max-width: 480px) 72px, (max-width: 640px) 96px, 240px"
                 loading="lazy"
                 style={{ objectFit: "cover" }}
@@ -265,9 +267,10 @@ export function GameCard({
           {game.headerImage ? (
             <div className="compact-game-media">
               <Image
-                src={game.headerImage}
+                src={proxyImageUrl(game.headerImage)}
                 alt={game.name}
                 fill
+                unoptimized
                 loading="lazy"
                 sizes="(max-width: 1024px) 100vw, 22rem"
                 style={{ objectFit: "cover" }}
@@ -309,10 +312,11 @@ export function GameCard({
           {game.headerImage ? (
             <div className="calendar-game-media">
               <Image
-                src={game.headerImage}
+                src={proxyImageUrl(game.headerImage)}
                 alt={game.name}
                 fill
                 loading="eager"
+                unoptimized
                 sizes="(max-width: 480px) 100vw, 220px"
                 style={{ objectFit: "cover" }}
               />
@@ -412,8 +416,9 @@ function GameModal({
       <div className="max-w-md w-full max-h-[90vh] overflow-y-auto rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 shadow-2xl">
         {game.headerImage ? (
           <Image
-            src={game.headerImage}
+            src={proxyImageUrl(game.headerImage)}
             alt={game.name}
+            unoptimized
             width={460}
             height={215}
             className="w-full h-40 object-cover"

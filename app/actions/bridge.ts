@@ -23,6 +23,7 @@ import {
 } from "@/lib/bridge-store";
 import { logDebug } from "@/lib/debug";
 import { parseView } from "@/lib/display-mode";
+import { runWithProxyContext } from "@/lib/proxy";
 import { requireSteamSession } from "@/lib/session";
 
 function monthFromFormData(formData: FormData): string | undefined {
@@ -86,13 +87,17 @@ export async function deployBridgeAction(formData: FormData): Promise<void> {
   }
   activeDeploys.add(session.steamId);
   try {
-    await runDeployBridgeAction(session.steamId, formData);
+    await runDeployBridgeAction(session.steamId, session.proxyUrl, formData);
   } finally {
     activeDeploys.delete(session.steamId);
   }
 }
 
-async function runDeployBridgeAction(steamId: string, formData: FormData): Promise<void> {
+async function runDeployBridgeAction(
+  steamId: string,
+  proxyUrl: string | undefined,
+  formData: FormData
+): Promise<void> {
   const domain = normalizeBridgeDomain(stringField(formData, "domain"));
   const sshHost = normalizeSshHost(stringField(formData, "sshHost"));
   const sshUser = normalizeSshUser(stringField(formData, "sshUser"));
@@ -113,17 +118,19 @@ async function runDeployBridgeAction(steamId: string, formData: FormData): Promi
   }
 
   const existing = await getBridgeDeployment(steamId);
-  const outcome = await deployBridge(
-    {
-      domain,
-      sshHost,
-      sshPort,
-      sshUser,
-      sshKey,
-      remoteDir,
-      expectedHostKeyFingerprint: existing?.hostKeyFingerprint,
-    },
-    { onLog: logger.onLog }
+  const outcome = await runWithProxyContext(proxyUrl, () =>
+    deployBridge(
+      {
+        domain,
+        sshHost,
+        sshPort,
+        sshUser,
+        sshKey,
+        remoteDir,
+        expectedHostKeyFingerprint: existing?.hostKeyFingerprint,
+      },
+      { onLog: logger.onLog }
+    )
   );
 
   if (!outcome.ok) {
@@ -194,19 +201,21 @@ export async function redeployBridgeAction(formData: FormData): Promise<void> {
     redirectBridge("not_configured", formData);
   }
 
-  const outcome = await deployBridge(
-    {
-      domain,
-      sshHost: deployment.sshHost,
-      sshPort: deployment.sshPort,
-      sshUser: deployment.sshUser,
-      sshKey: deployment.sshKey,
-      remoteDir: deployment.remoteDir,
-      imageTag: deployment.imageTag,
-      ingestKey: deployment.ingestKey,
-      expectedHostKeyFingerprint: deployment.hostKeyFingerprint,
-    },
-    { onLog: logger.onLog }
+  const outcome = await runWithProxyContext(session.proxyUrl, () =>
+    deployBridge(
+      {
+        domain,
+        sshHost: deployment.sshHost,
+        sshPort: deployment.sshPort,
+        sshUser: deployment.sshUser,
+        sshKey: deployment.sshKey,
+        remoteDir: deployment.remoteDir,
+        imageTag: deployment.imageTag,
+        ingestKey: deployment.ingestKey,
+        expectedHostKeyFingerprint: deployment.hostKeyFingerprint,
+      },
+      { onLog: logger.onLog }
+    )
   );
 
   if (!outcome.ok) {

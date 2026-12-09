@@ -8,6 +8,7 @@ import {
   resolveCalendarCardScalePct,
 } from "@/lib/calendar-card-scale";
 import { getLang, getT } from "@/lib/i18n";
+import { runWithProxyContext } from "@/lib/proxy";
 import { getSteamSession } from "@/lib/session";
 import { getWishlistTotalForSession } from "@/lib/wishlist-total-cache";
 import { getThemePreference, themeClass } from "@/lib/theme-mode";
@@ -41,7 +42,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   } as CSSProperties;
   const signedIn = Boolean(session?.steamId);
   const wishlistTotal = signedIn
-    ? await getWishlistTotalForSession(session, { refresh: false })
+    ? await runWithProxyContext(session?.proxyUrl, () =>
+        getWishlistTotalForSession(session, { refresh: false })
+      )
     : undefined;
   return (
     <html

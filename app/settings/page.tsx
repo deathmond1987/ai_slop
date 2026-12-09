@@ -27,6 +27,9 @@ const SETTINGS_SAVED_TARGETS = new Set<string>([
   "rawg-remove",
   "store-save",
   "store-remove",
+  "proxy-save",
+  "proxy-remove",
+  "proxy-invalid",
 ]);
 
 function getSettingsSavedTarget(
@@ -380,6 +383,54 @@ export default async function SettingsPage({
                 className="settings-remove-btn"
               >
                 {t("settings.storeCc.remove")}
+              </button>
+            </form>
+          )}
+        </div>
+
+        <div className="settings-card">
+          <h2>{t("settings.proxy.label")}</h2>
+          <span className="settings-status">
+            {session.proxyUrl ? t("settings.status.saved") : t("settings.status.notSet")}
+          </span>
+          <p>{t("settings.proxy.help")}</p>
+          <form action={saveSettings}>
+            <input
+              id="proxyUrl"
+              name="proxyUrl"
+              type="text"
+              defaultValue=""
+              placeholder={t("settings.proxy.placeholder")}
+              className="settings-control"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            {savedTarget === "proxy-save" && (
+              <span className="settings-applied settings-applied-save">
+                {t("settings.applied")}
+              </span>
+            )}
+            {savedTarget === "proxy-invalid" && (
+              <span className="settings-applied">{t("settings.proxy.invalid")}</span>
+            )}
+            <button type="submit" className="settings-save-btn">
+              {t("settings.proxy.save")}
+            </button>
+          </form>
+          {session.proxyUrl && (
+            <form action={saveSettings}>
+              {savedTarget === "proxy-remove" && (
+                <span className="settings-applied settings-applied-remove">
+                  {t("settings.applied")}
+                </span>
+              )}
+              <button
+                type="submit"
+                name="remove"
+                value="proxy"
+                className="settings-remove-btn"
+              >
+                {t("settings.proxy.remove")}
               </button>
             </form>
           )}

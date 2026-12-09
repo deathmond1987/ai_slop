@@ -86,6 +86,13 @@
   "settings.storeCc.placeholder": "DE",
   "settings.storeCc.remove": "Удалить регион",
 
+  "settings.proxy.label": "Прокси (необязательно)",
+  "settings.proxy.help": "Все запросы к Steam и RAWG API пойдут через этот прокси. Поддерживаемые схемы: http, https, socks5, socks5h; учётные данные (user:pass) необязательны. SSH и прямые соединения с bridge прокси не используют.",
+  "settings.proxy.placeholder": "socks5://host:1080",
+  "settings.proxy.save": "Сохранить прокси",
+  "settings.proxy.remove": "Удалить прокси",
+  "settings.proxy.invalid": "Неверный URL прокси. Пример: socks5://user:pass@host:1080",
+
   "calendar.title": "Календарь релизов",
   "calendar.today": "Сегодня",
   "calendar.prev": "←",

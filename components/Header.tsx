@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { getAppVersion } from "@/lib/app-version";
+import { proxyImageUrl } from "@/lib/image-url";
 import { tFor } from "@/lib/i18n";
 import type { ThemePreference } from "@/lib/theme-mode";
 import type { Lang } from "@/lib/types";
@@ -72,10 +73,11 @@ export function Header({
           <form action="/auth/logout" method="post">
             {avatar ? (
               <Image
-                src={avatar}
+                src={proxyImageUrl(avatar)}
                 alt=""
                 width={22}
                 height={22}
+                unoptimized
                 className="mr-2 inline-block rounded-full border border-zinc-300 dark:border-zinc-700 object-cover align-middle"
               />
             ) : null}

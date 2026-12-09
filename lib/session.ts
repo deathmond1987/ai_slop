@@ -45,6 +45,7 @@ async function getLegacySteamSession(
       apiKey: legacy.apiKey,
       rawgApiKey: legacy.rawgApiKey,
       storeCc: legacy.storeCc,
+      proxyUrl: legacy.proxyUrl,
     };
   } catch (error) {
     logDebug("session.legacy.read_failed", {
@@ -82,6 +83,7 @@ export async function requireSteamSession(): Promise<IdentifiedSession | null> {
     apiKey: session.apiKey,
     rawgApiKey: session.rawgApiKey,
     storeCc: session.storeCc,
+    proxyUrl: session.proxyUrl,
   };
 }
 
@@ -103,6 +105,7 @@ export async function saveSteamSession(profile: SteamSession): Promise<void> {
     if (profile.apiKey) updates.steamApiKey = profile.apiKey;
     if (profile.rawgApiKey) updates.rawgApiKey = profile.rawgApiKey;
     if (profile.storeCc) updates.storeCc = profile.storeCc;
+    if (profile.proxyUrl) updates.proxyUrl = profile.proxyUrl;
 
     if (Object.keys(updates).length > 0) {
       await saveUserSettings(profile.steamId, updates);
@@ -125,13 +128,14 @@ export async function saveSteamSession(profile: SteamSession): Promise<void> {
     cookieStore,
     await ironSessionOptions(cookieSecure)
   );
-  legacy.steamId = profile.steamId;
-  if (profile.displayName !== undefined) legacy.displayName = profile.displayName;
-  if (profile.avatar !== undefined) legacy.avatar = profile.avatar;
-  if (profile.apiKey !== undefined) legacy.apiKey = profile.apiKey;
-  if (profile.rawgApiKey !== undefined) legacy.rawgApiKey = profile.rawgApiKey;
-  if (profile.storeCc !== undefined) legacy.storeCc = normalizeSteamStoreCc(profile.storeCc);
-  await legacy.save();
+    legacy.steamId = profile.steamId;
+    if (profile.displayName !== undefined) legacy.displayName = profile.displayName;
+    if (profile.avatar !== undefined) legacy.avatar = profile.avatar;
+    if (profile.apiKey !== undefined) legacy.apiKey = profile.apiKey;
+    if (profile.rawgApiKey !== undefined) legacy.rawgApiKey = profile.rawgApiKey;
+    if (profile.storeCc !== undefined) legacy.storeCc = normalizeSteamStoreCc(profile.storeCc);
+    if (profile.proxyUrl !== undefined) legacy.proxyUrl = profile.proxyUrl;
+    await legacy.save();
 }
 
 export async function updateSessionSettings(
@@ -153,6 +157,7 @@ export async function updateSessionSettings(
     if ("steamApiKey" in updates) legacy.apiKey = updates.steamApiKey ?? undefined;
     if ("rawgApiKey" in updates) legacy.rawgApiKey = updates.rawgApiKey ?? undefined;
     if ("storeCc" in updates) legacy.storeCc = normalizeSteamStoreCc(updates.storeCc);
+    if ("proxyUrl" in updates) legacy.proxyUrl = updates.proxyUrl ?? undefined;
 
     await legacy.save();
     return true;

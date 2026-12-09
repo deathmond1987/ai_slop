@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS user_settings (
   steam_api_key_cipher TEXT,
   rawg_api_key_cipher TEXT,
   store_cc TEXT,
+  proxy_url_cipher TEXT,
   calendar_view TEXT,
   lang TEXT,
   experimental_calendar_bg INTEGER,
@@ -114,6 +115,9 @@ function migrateUserSettings(db: DatabaseSync): void {
   }
   if (!columns.some((column) => column.name === "calendar_card_scale")) {
     db.exec("ALTER TABLE user_settings ADD COLUMN calendar_card_scale INTEGER");
+  }
+  if (!columns.some((column) => column.name === "proxy_url_cipher")) {
+    db.exec("ALTER TABLE user_settings ADD COLUMN proxy_url_cipher TEXT");
   }
   if (columns.some((column) => column.name === "experimental_early_access")) {
     db.exec("ALTER TABLE user_settings DROP COLUMN experimental_early_access");

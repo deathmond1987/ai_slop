@@ -48,6 +48,7 @@ export interface SteamSession {
   apiKey?: string;
   rawgApiKey?: string;
   storeCc?: string;
+  proxyUrl?: string;
 }
 
 export type IdentifiedSession = SteamSession & { steamId: string };

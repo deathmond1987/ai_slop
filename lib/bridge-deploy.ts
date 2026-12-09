@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import type { Client as Ssh2Client } from "ssh2";
+import { proxiedFetch } from "./proxy";
 
 export const DEFAULT_BRIDGE_IMAGE_REPO = "ghcr.io/deathmond1987/steam-calendar-bridge";
 export const DEFAULT_REMOTE_DIR = "/opt/steam-calendar-bridge";
@@ -327,7 +328,7 @@ function createSsh2Session(conn: Ssh2Client): BridgeSshSession {
 
 async function defaultHealthCheck(url: string): Promise<boolean> {
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(8_000) });
+    const response = await proxiedFetch(url, { signal: AbortSignal.timeout(8_000) });
     if (!response.ok) return false;
     const body = (await response.json()) as { ok?: boolean };
     return body.ok === true;

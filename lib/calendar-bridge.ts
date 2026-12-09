@@ -4,6 +4,7 @@ import { getCalendarFeedToken, getSteamSessionData } from "./auth-store";
 import { getBridgeDeployment, updateBridgePushState } from "./bridge-store";
 import { logDebug, sanitizeDebugError } from "./debug";
 import { buildIcsCalendar } from "./ical";
+import { proxiedFetch, runWithProxyContext } from "./proxy";
 import { collectUpcoming } from "./upcoming";
 import type { IdentifiedSession } from "./types";
 
@@ -17,17 +18,22 @@ export type BridgeHealth = "online" | "offline" | "unknown";
 
 const healthCache = new Map<string, { at: number; health: BridgeHealth }>();
 
-export async function checkBridgeHealth(bridgeUrl: string | undefined): Promise<BridgeHealth> {
+export async function checkBridgeHealth(
+  bridgeUrl: string | undefined,
+  proxyUrl?: string
+): Promise<BridgeHealth> {
   if (!bridgeUrl) return "unknown";
   const cached = healthCache.get(bridgeUrl);
   if (cached && Date.now() - cached.at < HEALTH_CACHE_TTL_MS) return cached.health;
 
   let health: BridgeHealth = "offline";
   try {
-    const response = await fetch(`${bridgeUrl.replace(/\/+$/, "")}/healthz`, {
-      signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
-      cache: "no-store",
-    });
+    const response = await runWithProxyContext(proxyUrl, () =>
+      proxiedFetch(`${bridgeUrl.replace(/\/+$/, "")}/healthz`, {
+        signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+        cache: "no-store",
+      })
+    );
     health = response.ok ? "online" : "offline";
   } catch {
     health = "offline";
@@ -60,15 +66,18 @@ export async function fetchBridgeFeedStats(steamId: string): Promise<BridgeFeedS
   const cached = feedStatsCache.get(cacheKey);
   if (cached && Date.now() - cached.at < FEED_STATS_CACHE_TTL_MS) return cached.stats;
 
+  const profile = await getSteamSessionData(steamId);
   let stats: BridgeFeedStats | undefined;
   try {
-    const response = await fetch(
-      `${deployment.bridgeUrl.replace(/\/+$/, "")}/ingest/stats?token=${encodeURIComponent(feedToken)}`,
-      {
-        headers: { authorization: `Bearer ${deployment.ingestKey}` },
-        signal: AbortSignal.timeout(FEED_STATS_TIMEOUT_MS),
-        cache: "no-store",
-      }
+    const response = await runWithProxyContext(profile?.proxyUrl, () =>
+      proxiedFetch(
+        `${deployment.bridgeUrl.replace(/\/+$/, "")}/ingest/stats?token=${encodeURIComponent(feedToken)}`,
+        {
+          headers: { authorization: `Bearer ${deployment.ingestKey}` },
+          signal: AbortSignal.timeout(FEED_STATS_TIMEOUT_MS),
+          cache: "no-store",
+        }
+      )
     );
     if (response.ok) {
       const body = (await response.json()) as {
@@ -140,9 +149,9 @@ export async function pushCalendarSnapshot(
 
   let ics: string;
   try {
-    const result = await collectUpcoming(
-      session,
-      session.rawgApiKey ?? process.env.RAWG_API_KEY
+    // Steam/RAWG collection and the bridge push both use the user's proxy.
+    const result = await runWithProxyContext(profile.proxyUrl, () =>
+      collectUpcoming(session, session.rawgApiKey ?? process.env.RAWG_API_KEY)
     );
     ics = buildIcsCalendar(result.games);
   } catch (error) {
@@ -158,19 +167,21 @@ export async function pushCalendarSnapshot(
   }
 
   try {
-    const response = await fetch(`${deployment.bridgeUrl}/ingest`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${deployment.ingestKey}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        token: feedToken,
-        ics,
-        generatedAt: new Date().toISOString(),
-      }),
-      signal: AbortSignal.timeout(INGEST_TIMEOUT_MS),
-    });
+    const response = await runWithProxyContext(profile.proxyUrl, () =>
+      proxiedFetch(`${deployment.bridgeUrl}/ingest`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${deployment.ingestKey}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          token: feedToken,
+          ics,
+          generatedAt: new Date().toISOString(),
+        }),
+        signal: AbortSignal.timeout(INGEST_TIMEOUT_MS),
+      })
+    );
 
     if (!response.ok) {
       const detail = `ingest_http_${response.status}`;
@@ -201,16 +212,19 @@ export async function notifyBridgeRevocation(
   const deployment = await getBridgeDeployment(steamId);
   if (!deployment) return false;
 
+  const profile = await getSteamSessionData(steamId);
   try {
-    const response = await fetch(`${deployment.bridgeUrl}/ingest`, {
-      method: "DELETE",
-      headers: {
-        authorization: `Bearer ${deployment.ingestKey}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ token: feedToken }),
-      signal: AbortSignal.timeout(INGEST_TIMEOUT_MS),
-    });
+    const response = await runWithProxyContext(profile?.proxyUrl, () =>
+      proxiedFetch(`${deployment.bridgeUrl}/ingest`, {
+        method: "DELETE",
+        headers: {
+          authorization: `Bearer ${deployment.ingestKey}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ token: feedToken }),
+        signal: AbortSignal.timeout(INGEST_TIMEOUT_MS),
+      })
+    );
     if (!response.ok) {
       logDebug("bridge.revocation_unhealthy", { status: response.status });
       return false;

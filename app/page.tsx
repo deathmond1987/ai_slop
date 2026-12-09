@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { logDebug } from "@/lib/debug";
+import { proxyImageUrl } from "@/lib/image-url";
 import { getLang, getT } from "@/lib/i18n";
 import { readPendingOnboardingSettings } from "@/lib/onboarding";
 import { getSteamSession } from "@/lib/session";
@@ -19,6 +20,8 @@ const ONBOARDING_SAVED_TARGETS = new Set<string>([
   "rawg-remove",
   "store-save",
   "store-remove",
+  "proxy-save",
+  "proxy-remove",
 ]);
 
 const STORE_CC_REGION_OPTIONS = [
@@ -69,6 +72,7 @@ export default async function Home({
   const steamApiKey = pending?.steamApiKey ?? "";
   const rawgApiKey = pending?.rawgApiKey ?? "";
   const storeCc = pending?.storeCc ?? session?.storeCc ?? "";
+  const proxyUrl = pending?.proxyUrl ?? "";
   const accountName = session?.displayName ?? (session?.steamId ? "Steam user" : "");
   const storeCcOptions = [
     { value: "", label: t("settings.storeCc.option.none") },
@@ -106,10 +110,11 @@ export default async function Home({
           <div className="onboarding-account-info">
             {authenticated && session?.avatar ? (
               <Image
-                src={session.avatar}
+                src={proxyImageUrl(session.avatar)}
                 alt=""
                 width={48}
                 height={48}
+                unoptimized
                 className="onboarding-avatar"
               />
             ) : null}
@@ -331,6 +336,54 @@ export default async function Home({
                   className="settings-remove-btn"
                 >
                   {t("settings.storeCc.remove")}
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="settings-card">
+            <h2>{t("settings.proxy.label")}</h2>
+            <span className="settings-status">
+              {session?.proxyUrl ? t("settings.status.saved") : t("settings.status.notSet")}
+            </span>
+            <p>{t("settings.proxy.help")}</p>
+            <input
+              id="proxyUrl"
+              name="proxyUrl"
+              type="text"
+              defaultValue={proxyUrl}
+              placeholder={t("settings.proxy.placeholder")}
+              className="settings-control"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            {savedTarget === "proxy-save" && (
+              <span className="settings-applied settings-applied-save">
+                {t("settings.applied")}
+              </span>
+            )}
+            <button
+              type="submit"
+              name="onboardingTarget"
+              value="proxy-save"
+              className="settings-save-btn"
+            >
+              {t("settings.proxy.save")}
+            </button>
+            {session?.proxyUrl && (
+              <>
+                {savedTarget === "proxy-remove" && (
+                  <span className="settings-applied settings-applied-remove">
+                    {t("settings.applied")}
+                  </span>
+                )}
+                <button
+                  type="submit"
+                  name="onboardingTarget"
+                  value="proxy-remove"
+                  className="settings-remove-btn"
+                >
+                  {t("settings.proxy.remove")}
                 </button>
               </>
             )}

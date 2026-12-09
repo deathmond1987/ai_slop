@@ -48,11 +48,12 @@ const INSERT_USER_SETTINGS_SQL = `INSERT INTO user_settings (steam_id, updated_a
  ON CONFLICT(steam_id) DO NOTHING`;
 
 const UPDATE_USER_SETTINGS_SQL = `UPDATE user_settings
-  SET steam_api_key_cipher = ?, rawg_api_key_cipher = ?, store_cc = ?, updated_at = ?
+  SET steam_api_key_cipher = ?, rawg_api_key_cipher = ?, store_cc = ?, proxy_url_cipher = ?, updated_at = ?
   WHERE steam_id = ?`;
 
 const GET_USER_SQL = `SELECT u.steam_id, u.display_name, u.avatar,
-  us.steam_api_key_cipher, us.rawg_api_key_cipher, us.store_cc, us.calendar_view, us.lang,
+  us.steam_api_key_cipher, us.rawg_api_key_cipher, us.store_cc, us.proxy_url_cipher,
+  us.calendar_view, us.lang,
   us.experimental_calendar_bg, us.calendar_card_scale
   FROM users u
   LEFT JOIN user_settings us ON us.steam_id = u.steam_id
@@ -88,6 +89,7 @@ export interface UserSettingsUpdate {
   steamApiKey?: string | null;
   rawgApiKey?: string | null;
   storeCc?: string | null;
+  proxyUrl?: string | null;
 }
 
 export interface UserPreferences {
@@ -104,6 +106,7 @@ interface UserRow {
   steam_api_key_cipher?: string | null;
   rawg_api_key_cipher?: string | null;
   store_cc?: string | null;
+  proxy_url_cipher?: string | null;
   calendar_view?: string | null;
   lang?: string | null;
   experimental_calendar_bg?: number | null;
@@ -405,6 +408,7 @@ async function readDecryptedSettings(
 ): Promise<{
   apiKey?: string;
   rawgApiKey?: string;
+  proxyUrl?: string;
   storeCc?: string;
 }> {
   const apiKey = await decryptString(row.steam_api_key_cipher);
@@ -412,6 +416,7 @@ async function readDecryptedSettings(
   return {
     apiKey,
     rawgApiKey,
+    proxyUrl: await decryptString(row.proxy_url_cipher),
     storeCc: normalizeSteamStoreCc(row.store_cc),
   };
 }
@@ -451,6 +456,13 @@ export async function saveUserSettings(
       ? normalizeSteamStoreCc(updates.storeCc)
       : normalizeSteamStoreCc(currentRow?.store_cc);
 
+  const proxyUrlCipher =
+    "proxyUrl" in updates
+      ? updates.proxyUrl
+        ? await encryptString(updates.proxyUrl)
+        : null
+      : currentRow?.proxy_url_cipher ?? null;
+
   const ok = await ensureUserSettingsRow(steamId);
   if (!ok) return false;
 
@@ -459,6 +471,7 @@ export async function saveUserSettings(
     steamApiKeyCipher,
     rawgApiKeyCipher,
     storeCc ?? null,
+    proxyUrlCipher,
     Date.now(),
     steamId
   );
@@ -561,6 +574,7 @@ export async function getSteamSessionData(
     apiKey?: string;
     rawgApiKey?: string;
     storeCc?: string;
+    proxyUrl?: string;
   })
   | undefined
 > {
@@ -575,6 +589,7 @@ export async function getSteamSessionData(
     apiKey: settings.apiKey,
     rawgApiKey: settings.rawgApiKey,
     storeCc: settings.storeCc,
+    proxyUrl: settings.proxyUrl,
   };
 }
 
@@ -607,6 +622,7 @@ export async function getSteamSessionDataFromToken(
     apiKey?: string;
     rawgApiKey?: string;
     storeCc?: string;
+    proxyUrl?: string;
   })
   | undefined
 > {

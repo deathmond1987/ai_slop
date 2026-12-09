@@ -11,6 +11,7 @@ import {
 import { logDebug } from "@/lib/debug";
 import { calendarSideQueryValue, type CalendarSide } from "@/lib/display-mode";
 import { formatTemplate, monthName, tFor, weekdayNames } from "@/lib/i18n";
+import { runWithProxyContext } from "@/lib/proxy";
 import { collectUpcoming } from "@/lib/upcoming";
 import { earlyAccessStoreCc } from "@/lib/early-access-core.ts";
 import { mergeManualReleaseDates } from "@/lib/manual-release-dates-core.ts";
@@ -78,11 +79,17 @@ export async function CalendarFeed({
   month1: number;
   bgExperimental?: boolean;
 }) {
-  const collected = await collectUpcoming(session, session.rawgApiKey ?? process.env.RAWG_API_KEY);
-  const manualEntries = await reconcileManualReleaseDates(
-    session.steamId,
-    earlyAccessStoreCc(session.storeCc)
-  );
+  const { collected, manualEntries } = await runWithProxyContext(session.proxyUrl, async () => {
+    const collectedData = await collectUpcoming(
+      session,
+      session.rawgApiKey ?? process.env.RAWG_API_KEY
+    );
+    const manualData = await reconcileManualReleaseDates(
+      session.steamId,
+      earlyAccessStoreCc(session.storeCc)
+    );
+    return { collected: collectedData, manualEntries: manualData };
+  });
   const result = { ...collected, games: mergeManualReleaseDates(collected.games, manualEntries) };
   logDebug("calendar.manualDates.merged", { entries: manualEntries.length });
   logDebug("calendarFeed.render", {

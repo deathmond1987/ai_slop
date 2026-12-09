@@ -6,6 +6,7 @@ import {
 } from "@/lib/auth-store";
 import { logDebug, sanitizeDebugError } from "@/lib/debug";
 import { buildIcsCalendar } from "@/lib/ical";
+import { runWithProxyContext } from "@/lib/proxy";
 import { requireSteamSession } from "@/lib/session";
 import { collectUpcoming } from "@/lib/upcoming";
 import type { IdentifiedSession } from "@/lib/types";
@@ -54,9 +55,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const result = await collectUpcoming(
-      session,
-      session.rawgApiKey ?? process.env.RAWG_API_KEY
+    const result = await runWithProxyContext(session.proxyUrl, () =>
+      collectUpcoming(session, session.rawgApiKey ?? process.env.RAWG_API_KEY)
     );
     const body = buildIcsCalendar(result.games);
     logDebug("ics.built", {

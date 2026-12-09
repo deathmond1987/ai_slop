@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { getOrCreateSessionSecret } from "./auth-store";
+import { normalizeProxyUrl } from "./proxy";
 import { normalizeSteamStoreCc } from "./store-cc";
 import { shouldUseSecureSessionCookie } from "./requestOrigin";
 
@@ -15,6 +16,7 @@ export interface PendingOnboardingSettings {
   steamApiKey?: string;
   rawgApiKey?: string;
   storeCc?: string;
+  proxyUrl?: string;
 }
 
 function optionalFormValue(formData: FormData, key: string): string | undefined {
@@ -27,7 +29,7 @@ function optionalFormValue(formData: FormData, key: string): string | undefined 
 }
 
 function hasPendingSettings(data: PendingOnboardingSettings): boolean {
-  return Boolean(data.steamApiKey || data.rawgApiKey || data.storeCc);
+  return Boolean(data.steamApiKey || data.rawgApiKey || data.storeCc || data.proxyUrl);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -42,11 +44,18 @@ function isBase64UrlPart(value: string): boolean {
   return /^[A-Za-z0-9_-]+$/.test(value);
 }
 
+function optionalProxyValue(formData: FormData): string | undefined {
+  const value = optionalFormValue(formData, "proxyUrl");
+  if (!value) return undefined;
+  return normalizeProxyUrl(value) ? value : undefined;
+}
+
 export function pendingSettingsFromFormData(formData: FormData): PendingOnboardingSettings {
   return {
     steamApiKey: optionalFormValue(formData, "steamApiKey"),
     rawgApiKey: optionalFormValue(formData, "rawgApiKey"),
     storeCc: normalizeSteamStoreCc(optionalFormValue(formData, "storeCc")),
+    proxyUrl: optionalProxyValue(formData),
   };
 }
 
@@ -91,6 +100,10 @@ export async function decryptPendingOnboardingSettings(
       steamApiKey: typeof parsed.steamApiKey === "string" ? parsed.steamApiKey : undefined,
       rawgApiKey: typeof parsed.rawgApiKey === "string" ? parsed.rawgApiKey : undefined,
       storeCc: typeof parsed.storeCc === "string" ? normalizeSteamStoreCc(parsed.storeCc) : undefined,
+      proxyUrl:
+        typeof parsed.proxyUrl === "string" && normalizeProxyUrl(parsed.proxyUrl)
+          ? parsed.proxyUrl
+          : undefined,
     };
 
     return hasPendingSettings(settings) ? settings : null;

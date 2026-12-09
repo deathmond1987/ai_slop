@@ -18,6 +18,7 @@ import { getCalendarView, parseCalendarSide, parseView } from "@/lib/display-mod
 import { logDebug } from "@/lib/debug";
 import { getLang, getT } from "@/lib/i18n";
 import { getExternalOriginFromHeaders } from "@/lib/requestOrigin";
+import { runWithProxyContext } from "@/lib/proxy";
 import { requireSteamSession } from "@/lib/session";
 import type { IdentifiedSession } from "@/lib/types";
 import { collectUpcoming } from "@/lib/upcoming";
@@ -29,11 +30,17 @@ export const dynamic = "force-dynamic";
 
 /** Streamed counter for the "by dates" tab; reuses the cached calendar collection. */
 async function CalendarUpcomingCount({ session }: { session: IdentifiedSession }) {
-  const collected = await collectUpcoming(session, session.rawgApiKey ?? process.env.RAWG_API_KEY);
-  const manualEntries = await reconcileManualReleaseDates(
-    session.steamId,
-    earlyAccessStoreCc(session.storeCc)
-  );
+  const { collected, manualEntries } = await runWithProxyContext(session.proxyUrl, async () => {
+    const collectedData = await collectUpcoming(
+      session,
+      session.rawgApiKey ?? process.env.RAWG_API_KEY
+    );
+    const manualData = await reconcileManualReleaseDates(
+      session.steamId,
+      earlyAccessStoreCc(session.storeCc)
+    );
+    return { collected: collectedData, manualEntries: manualData };
+  });
   const count = mergeManualReleaseDates(collected.games, manualEntries).filter(
     (game) => game.releaseDate || typeof game.releaseYear === "number"
   ).length;
@@ -83,7 +90,8 @@ export default async function CalendarPage({
   ]);
   const [bridgeHealth, bridgeFeedStats] = await Promise.all([
     checkBridgeHealth(
-      bridgeStatus.configured ? bridgeStatus.bridgeUrl : undefined
+      bridgeStatus.configured ? bridgeStatus.bridgeUrl : undefined,
+      session.proxyUrl
     ),
     fetchBridgeFeedStats(session.steamId),
   ]);

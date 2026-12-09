@@ -2,6 +2,7 @@ import { processSingleton } from "./process-singleton.ts";
 import "server-only";
 import { cacheGet, cacheSet } from "./cache-store";
 import { logDebug, sanitizeDebugError } from "./debug";
+import { proxiedFetch } from "./proxy.ts";
 import { loadWithCacheAndDedupe } from "./cached-dedupe.ts";
 import {
   RAWG_FETCH_TIMEOUT_MS,
@@ -33,7 +34,7 @@ async function fetchRawg(name: string, key: string): Promise<RawgHit | null> {
   });
 
   try {
-    const res = await fetch(`${BASE}/games?${params}`, {
+    const res = await proxiedFetch(`${BASE}/games?${params}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(RAWG_FETCH_TIMEOUT_MS),
     });

@@ -5,6 +5,7 @@ import {
 } from "@/lib/early-access";
 import { applyEarlyAccessBlacklist } from "@/lib/early-access-core";
 import { loadEarlyAccessBlacklistSet } from "@/lib/early-access-blacklist";
+import { runWithProxyContext } from "@/lib/proxy";
 import { getSteamSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -27,8 +28,10 @@ export async function GET(request: Request): Promise<NextResponse> {
   const blacklisted = session?.steamId
     ? await loadEarlyAccessBlacklistSet(session.steamId)
     : new Set<number>();
-  const result = wait
-    ? await getEarlyAccessSessionResult(session, options)
-    : await getEarlyAccessSessionSnapshot(session, options);
+  const result = await runWithProxyContext(session?.proxyUrl, () =>
+    wait
+      ? getEarlyAccessSessionResult(session, options)
+      : getEarlyAccessSessionSnapshot(session, options)
+  );
   return NextResponse.json(applyEarlyAccessBlacklist(result, blacklisted));
 }

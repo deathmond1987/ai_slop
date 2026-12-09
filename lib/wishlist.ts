@@ -2,6 +2,7 @@ import { processSingleton } from "./process-singleton.ts";
 import "server-only";
 import { getAppDetails } from "./steam";
 import { normalizeSteamStoreCc } from "./store-cc.ts";
+import { proxiedFetch } from "./proxy.ts";
 import {
   WISHLIST_CACHE_TTL_MS,
   wishlistCacheKey,
@@ -66,7 +67,7 @@ async function fetchWishlistJsonMethod(
 ): Promise<{ ok: boolean; private: boolean; data: unknown }> {
   try {
     const params = new URLSearchParams({ steamid: steamId });
-    const res = await fetch(`${API_BASE}/IWishlistService/${method}/v1?${params}`, {
+    const res = await proxiedFetch(`${API_BASE}/IWishlistService/${method}/v1?${params}`, {
       headers: {
         "User-Agent": UA,
         Accept: "application/json",
@@ -110,7 +111,7 @@ async function fetchWishlistApiMethod(
       origin: API_ORIGIN,
       input_protobuf_encoded: encodeWishlistRequest(steamId),
     });
-    const res = await fetch(`${API_BASE}/IWishlistService/${method}/v1?${params}`, {
+    const res = await proxiedFetch(`${API_BASE}/IWishlistService/${method}/v1?${params}`, {
       headers: {
         "User-Agent": UA,
         Accept: "application/octet-stream",
@@ -408,7 +409,7 @@ async function fetchWishlistUncached(
 
 async function fetchWishlistFromPage(steamId: string): Promise<WishlistResult> {
   const url = `https://store.steampowered.com/wishlist/profiles/${encodeURIComponent(steamId)}/`;
-  const res = await fetch(url, {
+  const res = await proxiedFetch(url, {
     headers: { "User-Agent": UA, Accept: "text/html" },
     cache: "no-store",
     signal: AbortSignal.timeout(wishlistFetchTimeoutMs()),

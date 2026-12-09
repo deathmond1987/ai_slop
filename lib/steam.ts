@@ -11,6 +11,7 @@ import {
 } from "./app-details-retry.ts";
 import { UPCOMING_CACHE_PREFIX } from "./aggregate-cache.ts";
 import { normalizeSteamStoreCc } from "./store-cc.ts";
+import { proxiedFetch } from "./proxy.ts";
 import { parseAppid } from "./steam-app.ts";
 import { WISHLIST_CACHE_PREFIX } from "./wishlist-cache-core.ts";
 import {
@@ -132,7 +133,7 @@ async function acquireAppDetailsFetchSlot(priority: AppDetailsPriority = "normal
 async function jsonFetch(url: string, timeoutMs = steamFetchTimeoutMs()): Promise<unknown> {
   let status: number | undefined;
   try {
-    const res = await fetch(url, {
+    const res = await proxiedFetch(url, {
       cache: "no-store",
       signal: AbortSignal.timeout(timeoutMs),
       headers: {
@@ -246,7 +247,7 @@ async function fetchSteamProfileHtml(steamId: string): Promise<string> {
   const url = `https://steamcommunity.com/profiles/${encodeURIComponent(steamId)}`;
   let status: number | undefined;
   try {
-    const res = await fetch(url, {
+    const res = await proxiedFetch(url, {
       cache: "no-store",
       redirect: "follow",
       signal: AbortSignal.timeout(steamProfileTimeoutMs()),

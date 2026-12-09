@@ -48,7 +48,7 @@ test("calendar feed renders without waiting for early access and lets the side p
   assert.doesNotMatch(feed, /getEarlyAccessSessionResult/);
   assert.match(
     feed,
-    /const (?:collected|result) = await collectUpcoming\(session, session\.rawgApiKey \?\? process\.env\.RAWG_API_KEY\);/
+    /const \{ collected, manualEntries \} = await runWithProxyContext\(session\.proxyUrl, async \(\) => \{[\s\S]*?await collectUpcoming\(\s*session,\s*session\.rawgApiKey \?\? process\.env\.RAWG_API_KEY\s*\);[\s\S]*?await reconcileManualReleaseDates\(/
   );
   assert.match(feed, /mergeManualReleaseDates\(collected\.games, manualEntries\)/);
   assert.match(

@@ -1,6 +1,7 @@
 import "server-only";
 import https from "node:https";
 import { logDebug, sanitizeDebugError, sanitizeDebugText } from "./debug";
+import { currentProxySettings, proxiedFetch } from "./proxy.ts";
 
 export const STEAM_OPENID_ENDPOINT = "https://steamcommunity.com/openid/login";
 
@@ -110,6 +111,31 @@ export function steamOpenidVerifyEndpoint(): URL | undefined {
   return undefined;
 }
 
+async function readResponseTextWithLimit(response: Response): Promise<string> {
+  if (!response.body) {
+    const text = await response.text();
+    if (Buffer.byteLength(text) > MAX_STEAM_OPENID_RESPONSE_BYTES) {
+      throw new Error(`Steam OpenID response exceeded ${MAX_STEAM_OPENID_RESPONSE_BYTES} bytes`);
+    }
+    return text;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes += value.byteLength;
+    if (bytes > MAX_STEAM_OPENID_RESPONSE_BYTES) {
+      await reader.cancel();
+      throw new Error(`Steam OpenID response exceeded ${MAX_STEAM_OPENID_RESPONSE_BYTES} bytes`);
+    }
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 async function fetchOpenIdForm(
   endpoint: URL,
   body: URLSearchParams,
@@ -120,7 +146,7 @@ async function fetchOpenIdForm(
     throw new Error(`Steam OpenID request exceeded ${MAX_STEAM_OPENID_RESPONSE_BYTES} bytes`);
   }
 
-  const response = await fetch(endpoint, {
+  const response = await proxiedFetch(endpoint, {
     method: "POST",
     body: payload,
     cache: "no-store",
@@ -134,13 +160,19 @@ async function fetchOpenIdForm(
 
   return {
     status: response.status,
-    text: await response.text(),
+    text: await readResponseTextWithLimit(response),
   };
 }
 
 function postOpenIdForm(body: URLSearchParams, timeoutMs: number): Promise<HttpResponse> {
   const overrideEndpoint = steamOpenidVerifyEndpoint();
   if (overrideEndpoint) return fetchOpenIdForm(overrideEndpoint, body, timeoutMs);
+
+  // With a proxy configured, DNS resolution happens on the proxy side, so the
+  // direct https.request path (which controls the address family) is skipped.
+  if (currentProxySettings()) {
+    return fetchOpenIdForm(new URL(STEAM_OPENID_ENDPOINT), body, timeoutMs);
+  }
 
   const payload = body.toString();
   const family = steamOpenidFamily();
