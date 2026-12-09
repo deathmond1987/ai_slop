@@ -17,6 +17,7 @@ export function CalendarSubscriptionModalTrigger({
   status,
   statusTitle,
   statusInfo,
+  statusActions,
   children,
 }: {
   label: string;
@@ -27,6 +28,7 @@ export function CalendarSubscriptionModalTrigger({
   status?: "online" | "offline";
   statusTitle?: string;
   statusInfo?: BridgeStatusPopoverInfo;
+  statusActions?: ReactNode;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -69,7 +71,12 @@ export function CalendarSubscriptionModalTrigger({
           </button>
         ) : null}
         {showStatus && status && statusInfo && statusOpen ? (
-          <CalendarBridgeStatusPopover status={status} info={statusInfo} onClose={closeStatus} />
+          <CalendarBridgeStatusPopover
+            status={status}
+            info={statusInfo}
+            actions={statusActions}
+            onClose={closeStatus}
+          />
         ) : null}
       </div>
       {open ? (

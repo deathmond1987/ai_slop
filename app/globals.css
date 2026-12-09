@@ -174,8 +174,8 @@ body {
 
 .calendar-subscription-trigger-status-icon {
   width: calc(0.625rem * var(--ui-scale));
-  height: calc(0.5rem * var(--ui-scale));
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  height: calc(0.625rem * var(--ui-scale));
+  border-radius: 9999px;
   background: currentColor;
 }
 
@@ -194,11 +194,11 @@ body {
 .calendar-bridge-status-popover {
   position: absolute;
   top: calc(100% + 0.25rem);
-  left: 0;
+  right: 0;
   z-index: 50;
   box-sizing: border-box;
-  min-width: 13rem;
-  max-width: min(20rem, 90vw);
+  min-width: 14rem;
+  max-width: min(20rem, calc(100vw - 1.5rem));
   display: flex;
   flex-direction: column;
   gap: 0.25rem;

@@ -137,35 +137,37 @@ export async function CalendarSubscriptionMenu({
             : t("calendar.bridge.status.never"),
         }
       : undefined;
-  const bridgeSection = bridge?.configured ? (
-    <div className="rounded border border-zinc-200 dark:border-zinc-800 px-2 py-2">
-      <div className="flex items-center gap-3 flex-wrap">
-        <form action={syncBridgeNowAction}>
-          <input type="hidden" name="month" value={monthValue} />
-          <input type="hidden" name="view" value={view} />
-          <PendingSubmitButton
-            label={t("calendar.bridge.status.syncNow")}
-            className={`${smallFormButton} inline-flex items-center gap-1 disabled:opacity-60`}
-          />
-        </form>
-        <form action={redeployBridgeAction}>
-          <input type="hidden" name="month" value={monthValue} />
-          <input type="hidden" name="view" value={view} />
-          <PendingSubmitButton
-            label={t("calendar.bridge.status.redeploy")}
-            className={`${smallFormButton} inline-flex items-center gap-1 disabled:opacity-60`}
-          />
-        </form>
-        <form action={disconnectBridgeAction}>
-          <input type="hidden" name="month" value={monthValue} />
-          <input type="hidden" name="view" value={view} />
-          <button type="submit" className={`${smallFormButton} text-red-600`}>
-            {t("calendar.bridge.status.disconnect")}
-          </button>
-        </form>
-      </div>
+  const bridgeActionsNode = bridge?.configured ? (
+    <div className="flex flex-col gap-1.5">
+      <form action={syncBridgeNowAction} className="w-full">
+        <input type="hidden" name="month" value={monthValue} />
+        <input type="hidden" name="view" value={view} />
+        <PendingSubmitButton
+          label={t("calendar.bridge.status.syncNow")}
+          className={`${smallFormButton} w-full inline-flex items-center justify-center gap-1 disabled:opacity-60`}
+        />
+      </form>
+      <form action={redeployBridgeAction} className="w-full">
+        <input type="hidden" name="month" value={monthValue} />
+        <input type="hidden" name="view" value={view} />
+        <PendingSubmitButton
+          label={t("calendar.bridge.status.redeploy")}
+          className={`${smallFormButton} w-full inline-flex items-center justify-center gap-1 disabled:opacity-60`}
+        />
+      </form>
+      <form action={disconnectBridgeAction} className="w-full">
+        <input type="hidden" name="month" value={monthValue} />
+        <input type="hidden" name="view" value={view} />
+        <button
+          type="submit"
+          className={`${smallFormButton} w-full inline-flex items-center justify-center text-red-600`}
+        >
+          {t("calendar.bridge.status.disconnect")}
+        </button>
+      </form>
     </div>
-  ) : (
+  ) : null;
+  const bridgeSection = bridge?.configured ? null : (
     <BridgeDeployForm
       monthValue={monthValue}
       view={view}
@@ -294,6 +296,7 @@ export async function CalendarSubscriptionMenu({
       status={bridgeButtonStatus}
       statusTitle={bridgeButtonStatusTitle}
       statusInfo={bridgeStatusInfo}
+      statusActions={bridgeActionsNode}
     >
       <BridgeDeployDraftCleanup />
       {subscriptionContent}

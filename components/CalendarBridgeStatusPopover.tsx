@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 export interface BridgeStatusPopoverInfo {
   domain?: string;
@@ -14,10 +14,12 @@ export interface BridgeStatusPopoverInfo {
 export function CalendarBridgeStatusPopover({
   status,
   info,
+  actions,
   onClose,
 }: {
   status: "online" | "offline";
   info: BridgeStatusPopoverInfo;
+  actions?: ReactNode;
   onClose: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -55,20 +57,25 @@ export function CalendarBridgeStatusPopover({
             status === "online" ? "bg-green-500" : "bg-red-500"
           }`}
         />
-        <span>
+        <span className="min-w-0 break-words">
           {info.connectionLabel}: {info.statusLabel}
         </span>
       </div>
       {info.domain ? (
-        <div className="flex items-baseline gap-1.5">
-          <span className="shrink-0 opacity-70">{info.domainLabel}:</span>
-          <span className="break-all">{info.domain}</span>
+        <div className="flex flex-wrap items-baseline gap-1.5">
+          <span className="opacity-70">{info.domainLabel}:</span>
+          <span className="min-w-0 break-all">{info.domain}</span>
         </div>
       ) : null}
-      <div className="flex items-baseline gap-1.5">
-        <span className="shrink-0 opacity-70">{info.lastSyncLabel}:</span>
-        <span>{info.lastSyncValue}</span>
+      <div className="flex flex-wrap items-baseline gap-1.5">
+        <span className="opacity-70">{info.lastSyncLabel}:</span>
+        <span className="min-w-0 break-words">{info.lastSyncValue}</span>
       </div>
+      {actions ? (
+        <div className="mt-1 border-t border-[var(--surface-border)] pt-2">
+          {actions}
+        </div>
+      ) : null}
     </div>
   );
 }
