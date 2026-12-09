@@ -26,16 +26,37 @@ export function MonthSideNav({
   direction: "prev" | "next";
   query?: Record<string, unknown>;
 }) {
-  const t = tFor(lang);
   const target = shiftMonth(year, month1, direction === "prev" ? -1 : 1);
   return (
     <Link
       href={monthHref(target.year, target.month1, query)}
       aria-label={monthLabel(lang, target.year, target.month1)}
       title={monthLabel(lang, target.year, target.month1)}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 bg-white text-sm hover:bg-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-800"
+      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 bg-white hover:bg-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-800"
     >
-      {direction === "prev" ? t("calendar.prev") : t("calendar.next")}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {direction === "prev" ? (
+          <>
+            <path d="M19 12H5" />
+            <path d="m12 19-7-7 7-7" />
+          </>
+        ) : (
+          <>
+            <path d="M5 12h14" />
+            <path d="m12 5 7 7-7 7" />
+          </>
+        )}
+      </svg>
     </Link>
   );
 }

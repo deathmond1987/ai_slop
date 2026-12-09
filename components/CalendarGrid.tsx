@@ -112,8 +112,8 @@ export function CalendarGrid({
                         iso={cell.iso}
                         className={[
                           "calendar-day-cell bg-zinc-100 dark:bg-zinc-950",
-                          cell.inMonth ? "" : "opacity-40",
-                          cell.isToday ? "ring-2 ring-blue-500" : "",
+                          cell.inMonth ? "" : "calendar-day-cell-out",
+                          cell.isToday ? "calendar-day-cell-today" : "",
                         ].join(" ")}
                       >
                         <div

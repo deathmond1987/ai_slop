@@ -7,6 +7,7 @@ import { readPendingOnboardingSettings } from "@/lib/onboarding";
 import { getSteamSession } from "@/lib/session";
 import { formatSteamStoreCc } from "@/lib/store-cc";
 import { getThemePreference, type ThemePreference } from "@/lib/theme-mode";
+import { FlashParamCleanup } from "@/components/FlashParamCleanup";
 import { submitOnboardingSettings } from "@/app/actions/onboarding";
 
 const ONBOARDING_SAVED_TARGETS = new Set<string>([
@@ -98,6 +99,8 @@ export default async function Home({
         <h1 className="text-scale-11 font-semibold">{t("settings.title")}</h1>
         <p>{authenticated ? t("onboarding.enterApp") : t("auth.desc")}</p>
       </header>
+
+      <FlashParamCleanup param="saved" />
 
       <form action={submitOnboardingSettings} className="onboarding-settings-layout">
         <div className="onboarding-account-card">

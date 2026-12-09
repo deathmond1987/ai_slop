@@ -597,8 +597,8 @@ test("bridge UI and actions are wired together", () => {
   assert.ok(bridgeLibSource.includes("/ingest/stats"));
   assert.ok(bridgeHandlerSource.includes("/ingest/stats"));
 
-  assert.ok(settingsSource.includes("getBridgeStatus"));
-  assert.ok(settingsSource.includes("settings.bridge.label"));
+  assert.ok(!settingsSource.includes("getBridgeStatus"));
+  assert.ok(!settingsSource.includes("settings.bridge."));
 
   assert.ok(actionsSource.includes("deployBridgeAction"));
   assert.ok(actionsSource.includes("redeployBridgeAction"));

@@ -6,7 +6,6 @@ import {
   resolveCalendarCardScalePct,
 } from "@/lib/calendar-card-scale";
 import { getUserPreferences } from "@/lib/auth-store";
-import { getBridgeStatus } from "@/lib/bridge-store";
 import { logDebug } from "@/lib/debug";
 import { getLang, getT } from "@/lib/i18n";
 import { requireSteamSession } from "@/lib/session";
@@ -14,6 +13,7 @@ import { formatSteamStoreCc } from "@/lib/store-cc";
 import { saveSettings } from "@/app/actions/settings";
 import { AccountStatsButton } from "@/components/AccountStatsButton";
 import { EarlyAccessBlacklistButton } from "@/components/EarlyAccessBlacklistButton";
+import { FlashParamCleanup } from "@/components/FlashParamCleanup";
 import { getThemePreference, type ThemePreference } from "@/lib/theme-mode";
 
 const SETTINGS_SAVED_TARGETS = new Set<string>([
@@ -55,13 +55,12 @@ export default async function SettingsPage({
     redirect("/auth/login");
   }
 
-  const [t, lang, sp, theme, prefs, bridgeStatus] = await Promise.all([
+  const [t, lang, sp, theme, prefs] = await Promise.all([
     getT(session.steamId),
     getLang(session.steamId),
     searchParams,
     getThemePreference(),
     getUserPreferences(session.steamId),
-    getBridgeStatus(session.steamId),
   ]);
 
   const experimentalCalendarBg = prefs?.experimentalCalendarBg === true;
@@ -84,6 +83,7 @@ export default async function SettingsPage({
   return (
     <section className="settings-page app-shell mt-3">
       <h1 className="text-scale-11 font-semibold">{t("settings.title")}</h1>
+      <FlashParamCleanup param="saved" />
 
       <div className="settings-grid">
         <div className="settings-card">
@@ -209,34 +209,6 @@ export default async function SettingsPage({
               {t("settings.cardScale.save")}
             </button>
           </form>
-        </div>
-
-        <div className="settings-card" data-testid="bridge-card">
-          <h2>{t("settings.bridge.label")}</h2>
-          <span className="settings-status">
-            {bridgeStatus.configured
-              ? `${t("settings.bridge.configured")}: ${bridgeStatus.domain ?? bridgeStatus.bridgeUrl}`
-              : t("settings.bridge.notConfigured")}
-          </span>
-          <p>{t("settings.bridge.help")}</p>
-          {bridgeStatus.configured ? (
-            <div className="flex flex-col gap-1">
-              <span className="settings-status">
-                {t("settings.bridge.lastSync")}:{" "}
-                {bridgeStatus.lastPushAt
-                  ? `${new Date(bridgeStatus.lastPushAt).toISOString().slice(0, 16).replace("T", " ")} UTC`
-                  : t("settings.bridge.never")}
-              </span>
-              {bridgeStatus.lastError ? (
-                <span className="text-xs text-red-600 dark:text-red-400">
-                  {t("settings.bridge.error")}: {bridgeStatus.lastError}
-                </span>
-              ) : null}
-              <a href="/calendar" className="settings-save-btn text-center no-underline">
-                {t("settings.bridge.manage")}
-              </a>
-            </div>
-          ) : null}
         </div>
 
         <div className="settings-card">

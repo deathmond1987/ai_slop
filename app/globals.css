@@ -417,6 +417,14 @@ body:has(.settings-page) .settings-card form {
   gap: 0.25rem;
 }
 
+body:has(.settings-page) .settings-card form:has(.settings-save-btn) {
+  margin-top: auto;
+}
+
+body:has(.settings-page) .settings-card form:not(:has(.settings-save-btn)) {
+  display: contents;
+}
+
 body:has(.settings-page) .settings-card fieldset {
   display: flex;
   min-width: 0;
@@ -463,7 +471,7 @@ body:has(.settings-page) .settings-applied-save {
 
 body:has(.settings-page) .settings-applied-remove {
   right: calc(0.5rem * var(--ui-scale));
-  bottom: calc(1.75rem * var(--ui-scale));
+  bottom: calc(1.95rem * var(--ui-scale));
 }
 
 @keyframes settings-applied-fade {
@@ -519,7 +527,9 @@ body:has(.settings-page) .settings-remove-btn {
   bottom: calc(0.25rem * var(--ui-scale));
   left: auto;
   box-sizing: border-box;
-  height: calc(1.35rem * var(--ui-scale));
+  display: inline-flex;
+  align-items: center;
+  height: calc(1.5rem * var(--ui-scale));
   padding: 0 0.25rem;
   border: 0;
   background: transparent;
@@ -530,22 +540,6 @@ body:has(.settings-page) .settings-remove-btn {
 
 body:has(.settings-page) .settings-remove-btn:hover {
   text-decoration: underline;
-}
-
-body:has(.settings-page) .settings-card:has(.settings-remove-btn) {
-  padding-bottom: calc(4.25rem * var(--ui-scale));
-}
-
-body:has(.settings-page) .settings-card:has(.settings-remove-btn) .settings-remove-btn {
-  right: auto;
-  left: calc(0.5rem * var(--ui-scale));
-  bottom: calc(2rem * var(--ui-scale));
-}
-
-body:has(.settings-page) .settings-card:has(.settings-remove-btn) .settings-applied-remove {
-  right: auto;
-  left: calc(0.5rem * var(--ui-scale));
-  bottom: calc(3.5rem * var(--ui-scale));
 }
 
 body:has(.onboarding-page) {
@@ -1001,6 +995,7 @@ header.app-shell {
 
 body:has(.calendar-bg-layer) .calendar-grid-rows {
   background-color: rgb(244 244 245 / 0.8);
+  row-gap: 0;
 }
 
 .dark body:has(.calendar-bg-layer) .calendar-grid-rows {
@@ -1010,6 +1005,27 @@ body:has(.calendar-bg-layer) .calendar-grid-rows {
 body:has(.calendar-bg-layer) .calendar-grid-header > div,
 body:has(.calendar-bg-layer) .calendar-day-cell {
   background-color: transparent;
+}
+
+body:has(.calendar-bg-layer) .calendar-day-cell.is-drop-target {
+  background-color: rgb(37 99 235 / 0.16);
+}
+
+body:not(:has(.calendar-bg-layer)) .calendar-day-cell-out {
+  opacity: 0.4;
+}
+
+body:has(.calendar-bg-layer) .calendar-day-cell-out {
+  background-color: rgb(113 113 122 / 0.25);
+}
+
+body:has(.calendar-bg-layer) .calendar-day-cell-out .calendar-day-date,
+body:has(.calendar-bg-layer) .calendar-day-cell-out .calendar-day-content {
+  opacity: 0.6;
+}
+
+body:has(.calendar-bg-layer) .calendar-grid-header > div {
+  box-shadow: inset 0 -1px 0 var(--surface-border);
 }
 
 body:has(.calendar-bg-layer) .calendar-grid-header > div:not(:last-child),
@@ -1888,6 +1904,11 @@ body:has(.calendar-bg-layer) .calendar-week-row:not(:last-child) .calendar-day-c
   .history-calendar {
     overflow: visible;
   }
+}
+
+.calendar-day-cell-today {
+  outline: 2px solid var(--color-blue-500);
+  outline-offset: -2px;
 }
 
 /* Dropping an Early Access card onto a calendar day sets its release date. */
