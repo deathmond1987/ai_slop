@@ -1,4 +1,4 @@
-ARG BASE_IMAGE=steam-calendar-desktop-base:latest
+ARG BASE_IMAGE=node:24-bookworm
 
 FROM ${BASE_IMAGE}
 
@@ -7,6 +7,10 @@ ENV CARGO_HOME=/usr/local/cargo
 ENV RUSTUP_HOME=/usr/local/rustup
 ENV PATH="/usr/local/cargo/bin:${PATH}"
 ENV APPIMAGE_EXTRACT_AND_RUN=1
+
+COPY package.json package-lock.json ./
+
+RUN npm ci
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
   build-essential \

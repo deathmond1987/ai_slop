@@ -1,4 +1,4 @@
-ARG BASE_IMAGE=steam-calendar-desktop-base:latest
+ARG BASE_IMAGE=node:24-bookworm
 
 FROM ${BASE_IMAGE}
 
@@ -9,6 +9,10 @@ ENV PATH="/usr/local/cargo/bin:${PATH}"
 ENV STEAM_CALENDAR_TARGET_TRIPLE=x86_64-pc-windows-msvc
 ENV STEAM_CALENDAR_NODE_BINARY=/workspace/desktop/.build/node-windows/node.exe
 ENV XWIN_CACHE_DIR=/usr/local/share/xwin
+
+COPY package.json package-lock.json ./
+
+RUN npm ci
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
   build-essential \

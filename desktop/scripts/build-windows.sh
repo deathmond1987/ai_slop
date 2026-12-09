@@ -5,14 +5,10 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
 IMAGE="${IMAGE:-steam-calendar-windows-build:latest}"
-BASE_IMAGE="${BASE_IMAGE:-steam-calendar-desktop-base:latest}"
+BASE_IMAGE="${BASE_IMAGE:-node:24-bookworm}"
 DOCKERFILE="${DOCKERFILE:-desktop/Dockerfile.windows}"
 
 node scripts/release/version.mjs sync
-
-if ! docker image inspect "$BASE_IMAGE" >/dev/null 2>&1; then
-  IMAGE="$BASE_IMAGE" bash desktop/scripts/build-base.sh
-fi
 
 cache_args=()
 if [ -n "${CACHE_FROM:-}" ]; then
