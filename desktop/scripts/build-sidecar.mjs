@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -109,6 +109,77 @@ function stageNextApp() {
 
   if (existsSync(publicDir)) {
     cpSync(publicDir, path.join(appDir, "public"), { recursive: true, dereference: false });
+  }
+
+  materializeExternalAliases(appDir);
+  assertSelfContained(appDir);
+}
+
+function materializeExternalAliases(appDir) {
+  const aliasDir = path.join(appDir, ".next", "node_modules");
+
+  if (!existsSync(aliasDir)) {
+    return;
+  }
+
+  for (const entry of readdirSync(aliasDir, { withFileTypes: true })) {
+    const aliasPath = path.join(aliasDir, entry.name);
+
+    if (!entry.isSymbolicLink()) {
+      continue;
+    }
+
+    let target;
+
+    try {
+      target = realpathSync(aliasPath);
+    } catch {
+      rmSync(aliasPath, { force: true });
+      continue;
+    }
+
+    rmSync(aliasPath, { force: true });
+    cpSync(target, aliasPath, { recursive: true, dereference: true });
+
+    requireFile(
+      path.join(aliasPath, "package.json"),
+      "External alias " + entry.name + " was materialized without a package manifest",
+    );
+  }
+}
+
+function assertSelfContained(appDir) {
+  const root = realpathSync(appDir);
+  const pending = [appDir];
+
+  while (pending.length > 0) {
+    const dir = pending.pop();
+
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const entryPath = path.join(dir, entry.name);
+
+      if (entry.isSymbolicLink()) {
+        let target;
+
+        try {
+          target = realpathSync(entryPath);
+        } catch {
+          throw new Error("Staged sidecar app contains a broken symlink: " + entryPath);
+        }
+
+        if (!target.startsWith(root + path.sep)) {
+          throw new Error(
+            "Staged sidecar app contains a symlink outside itself: " + entryPath + " -> " + target,
+          );
+        }
+
+        continue;
+      }
+
+      if (entry.isDirectory()) {
+        pending.push(entryPath);
+      }
+    }
   }
 }
 
