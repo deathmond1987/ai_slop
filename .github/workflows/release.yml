@@ -10,6 +10,16 @@ on:
         description: Release tag to build manually, for example v1.0.8
         required: true
         type: string
+      dry_run:
+        description: Build without pushing images or publishing a release
+        required: false
+        type: boolean
+        default: false
+      skip_desktop:
+        description: Skip the desktop package builds
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -174,7 +184,7 @@ jobs:
           context: .
           file: ./Dockerfile
           platforms: linux/amd64, linux/arm64
-          push: true
+          push: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
@@ -229,7 +239,7 @@ jobs:
           context: ./bridge
           file: ./bridge/Dockerfile
           platforms: linux/amd64, linux/arm64
-          push: true
+          push: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -238,6 +248,7 @@ jobs:
   desktop:
     name: Build ${{ matrix.platform }} desktop packages
     needs: [preflight, checks]
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_desktop) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -277,6 +288,11 @@ jobs:
   release:
     name: Publish GitHub release
     needs: [preflight, checks, docker, docker-bridge, desktop]
+    if: >-
+      ${{ !cancelled()
+      && !(github.event_name == 'workflow_dispatch' && (inputs.dry_run || inputs.skip_desktop))
+      && !contains(needs.*.result, 'failure')
+      && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
