@@ -8,6 +8,7 @@ import {
   revokeCalendarFeedLink,
 } from "@/app/actions/calendar-feed";
 import { BridgeDeployForm } from "@/components/BridgeDeployForm";
+import { BridgeDeployDraftCleanup } from "@/components/BridgeDeployDraftCleanup";
 import { PendingSubmitButton } from "@/components/PendingSubmitButton";
 import { CalendarExportButton } from "@/components/CalendarExportButton";
 import { CalendarSubscriptionModalTrigger } from "@/components/CalendarSubscriptionModalTrigger";
@@ -109,36 +110,35 @@ export async function CalendarSubscriptionMenu({
   const bridgeLogBox = bridgeFlash ? (
     <BridgeLogBox events={bridgeEvents ?? []} title={t("calendar.bridge.logs.title")} />
   ) : null;
-  const bridgeHealthDot =
-    bridgeHealth === "online"
-      ? "bg-green-500"
-      : bridgeHealth === "offline"
-        ? "bg-red-500"
-        : "bg-zinc-400";
-  const bridgeHealthLabel =
-    bridgeHealth === "online"
-      ? t("calendar.bridge.status.online")
-      : bridgeHealth === "offline"
-        ? t("calendar.bridge.status.offline")
-        : t("calendar.bridge.status.unknown");
+  const bridgeButtonStatus =
+    bridge?.configured && (bridgeHealth === "online" || bridgeHealth === "offline")
+      ? bridgeHealth
+      : undefined;
+  const bridgeButtonStatusTitle = bridgeButtonStatus
+    ? `${t("calendar.bridge.status.connection")}: ${
+        bridgeButtonStatus === "online"
+          ? t("calendar.bridge.status.online")
+          : t("calendar.bridge.status.offline")
+      }`
+    : undefined;
+  const bridgeStatusInfo =
+    bridge?.configured && bridgeButtonStatus
+      ? {
+          domain: bridge.domain ?? bridge.bridgeUrl,
+          domainLabel: t("calendar.bridge.deploy.domain"),
+          connectionLabel: t("calendar.bridge.status.connection"),
+          statusLabel:
+            bridgeButtonStatus === "online"
+              ? t("calendar.bridge.status.online")
+              : t("calendar.bridge.status.offline"),
+          lastSyncLabel: t("calendar.bridge.status.lastSync"),
+          lastSyncValue: bridge.lastPushAt
+            ? formatPushTime(bridge.lastPushAt)
+            : t("calendar.bridge.status.never"),
+        }
+      : undefined;
   const bridgeSection = bridge?.configured ? (
-    <div className="rounded border border-zinc-200 dark:border-zinc-800 px-2 py-2 flex flex-col gap-1">
-      <span className="text-xs font-medium">
-        {t("calendar.bridge.status.title")}: {bridge.domain ?? bridge.bridgeUrl}
-      </span>
-      <span className="text-xs flex items-center gap-1.5">
-        <span className={`h-2 w-2 rounded-full ${bridgeHealthDot}`} />
-        {t("calendar.bridge.status.connection")}: {bridgeHealthLabel}
-      </span>
-      <span className="text-xs opacity-70">
-        {t("calendar.bridge.status.lastSync")}:{" "}
-        {bridge.lastPushAt ? formatPushTime(bridge.lastPushAt) : t("calendar.bridge.status.never")}
-      </span>
-      {bridge.lastError ? (
-        <span className="text-xs text-red-600 dark:text-red-400">
-          {t("calendar.bridge.status.error")}: {bridge.lastError}
-        </span>
-      ) : null}
+    <div className="rounded border border-zinc-200 dark:border-zinc-800 px-2 py-2">
       <div className="flex items-center gap-3 flex-wrap">
         <form action={syncBridgeNowAction}>
           <input type="hidden" name="month" value={monthValue} />
@@ -166,7 +166,25 @@ export async function CalendarSubscriptionMenu({
       </div>
     </div>
   ) : (
-    <BridgeDeployForm steamId={steamId} monthValue={monthValue} view={view} />
+    <BridgeDeployForm
+      monthValue={monthValue}
+      view={view}
+      defaultOpen={Boolean(bridgeFlash && BRIDGE_ERROR_STATUSES.has(bridgeFlash))}
+      labels={{
+        title: t("calendar.bridge.deploy.title"),
+        help: t("calendar.bridge.deploy.help"),
+        domain: t("calendar.bridge.deploy.domain"),
+        domainPlaceholder: t("calendar.bridge.deploy.domainPlaceholder"),
+        sshHost: t("calendar.bridge.deploy.sshHost"),
+        sshUser: t("calendar.bridge.deploy.sshUser"),
+        sshPort: t("calendar.bridge.deploy.sshPort"),
+        sshKey: t("calendar.bridge.deploy.sshKey"),
+        sshKeyPlaceholder: t("calendar.bridge.deploy.sshKeyPlaceholder"),
+        remoteDir: t("calendar.bridge.deploy.remoteDir"),
+        submit: t("calendar.bridge.deploy.submit"),
+        pending: t("calendar.bridge.deploy.pending"),
+      }}
+    />
   );
   const showGoogleHelp = Boolean(openGoogle && feedUrl && googleUrl);
   const googleHelp =
@@ -273,7 +291,11 @@ export async function CalendarSubscriptionMenu({
       closeLabel={t("modal.close")}
       initialOpen={hasFlash}
       clearHref={hasFlash ? calendarBackPath : undefined}
+      status={bridgeButtonStatus}
+      statusTitle={bridgeButtonStatusTitle}
+      statusInfo={bridgeStatusInfo}
     >
+      <BridgeDeployDraftCleanup />
       {subscriptionContent}
     </CalendarSubscriptionModalTrigger>
   );
