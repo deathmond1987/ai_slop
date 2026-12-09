@@ -999,12 +999,8 @@ header.app-shell {
   background: rgba(10, 10, 10, 0.5);
 }
 
-body:has(.calendar-bg-layer) .calendar-grid-shell {
-  background: rgba(244, 244, 245, 0.8);
-}
-
-.dark body:has(.calendar-bg-layer) .calendar-grid-shell {
-  background: rgba(10, 10, 10, 0.8);
+html.light.light-experimental body:has(.calendar-bg-layer) .calendar-grid-shell {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(248, 250, 252, 0.7) 38%, rgba(214, 231, 252, 0.75) 100%);
 }
 
 .calendar-month-swap {
