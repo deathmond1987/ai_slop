@@ -2,6 +2,8 @@ FROM node:24-bookworm
 
 WORKDIR /workspace
 
-COPY package.json package-lock.json ./
+COPY . .
 
 RUN npm ci
+RUN npm run build
+RUN node desktop/scripts/gen-icons.mjs

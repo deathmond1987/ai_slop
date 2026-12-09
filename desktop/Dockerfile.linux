@@ -1,4 +1,4 @@
-ARG BASE_IMAGE=node:24-bookworm
+ARG BASE_IMAGE=steam-calendar-desktop-base:latest
 
 FROM ${BASE_IMAGE}
 
@@ -7,12 +7,6 @@ ENV CARGO_HOME=/usr/local/cargo
 ENV RUSTUP_HOME=/usr/local/rustup
 ENV PATH="/usr/local/cargo/bin:${PATH}"
 ENV APPIMAGE_EXTRACT_AND_RUN=1
-
-WORKDIR /workspace
-
-COPY package.json package-lock.json ./
-
-RUN npm ci
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
   build-essential \
@@ -36,9 +30,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN curl --proto '=https' --tlsv1.2 https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal --default-toolchain stable
 
 COPY . .
-
-RUN node desktop/scripts/gen-icons.mjs
-RUN npm run build
 
 RUN node desktop/scripts/build-sidecar.mjs
 

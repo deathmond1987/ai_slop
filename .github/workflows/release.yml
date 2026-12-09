@@ -10,16 +10,6 @@ on:
         description: Release tag to build manually, for example v1.0.8
         required: true
         type: string
-      dry_run:
-        description: Build without pushing images or publishing a release
-        required: false
-        type: boolean
-        default: false
-      skip_desktop:
-        description: Skip the desktop package builds
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -136,74 +126,14 @@ jobs:
           STEAM_CALENDAR_VERSION: ${{ needs.preflight.outputs.version }}
 
   docker:
-    name: Build container image (${{ matrix.arch }})
+    name: Build and publish container image
     needs: [preflight, checks]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: ubuntu-24.04
-            arch: amd64
-            platform: linux/amd64
-          - runner: ubuntu-24.04-arm
-            arch: arm64
-            platform: linux/arm64
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.preflight.outputs.ref }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Resolve architecture image reference
-        id: image
-        shell: bash
-        env:
-          IMAGE_PATH: ${{ needs.preflight.outputs.image_path }}
-          COMMIT_SHA: ${{ needs.preflight.outputs.sha }}
-          ARCH: ${{ matrix.arch }}
-        run: |
-          set -euo pipefail
-          echo "image=ghcr.io/${IMAGE_PATH}:arch-${COMMIT_SHA:0:7}-${ARCH}" >> "${GITHUB_OUTPUT}"
-
-      - name: Build and push container image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: ./Dockerfile
-          platforms: ${{ matrix.platform }}
-          push: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
-          tags: ${{ steps.image.outputs.image }}
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.title=steam-calendar
-            org.opencontainers.image.description=Steam Calendar production Docker image
-            org.opencontainers.image.revision=${{ needs.preflight.outputs.sha }}
-          build-args: |
-            STEAM_CALENDAR_VERSION=${{ needs.preflight.outputs.version }}
-          cache-from: type=gha,scope=container-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=container-${{ matrix.arch }}
-
-  docker-merge:
-    name: Merge container image manifests
-    needs: [preflight, docker]
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 60
     outputs:
       image_path: ${{ needs.preflight.outputs.image_path }}
       image_tags: ${{ steps.meta.outputs.tags }}
+      image_digest: ${{ steps.push.outputs.digest }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -231,26 +161,26 @@ jobs:
             type=semver,pattern={{major}},enable=${{ needs.preflight.outputs.prerelease == 'false' && !startsWith(needs.preflight.outputs.version, '0.') }}
             type=raw,value=latest,enable=${{ needs.preflight.outputs.prerelease == 'false' }}
             type=sha
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.title=steam-calendar
+            org.opencontainers.image.description=Steam Calendar production Docker image
+            org.opencontainers.image.revision=${{ needs.preflight.outputs.sha }}
 
-      - name: Create the multi-architecture manifest
-        shell: bash
-        env:
-          IMAGE_PATH: ${{ needs.preflight.outputs.image_path }}
-          COMMIT_SHA: ${{ needs.preflight.outputs.sha }}
-          TAGS: ${{ steps.meta.outputs.tags }}
-        run: |
-          set -euo pipefail
-          source_image="ghcr.io/${IMAGE_PATH}:arch-${COMMIT_SHA:0:7}"
-          args=()
-          while IFS= read -r tag; do
-            if [ -n "${tag}" ]; then
-              args+=(-t "${tag}")
-            fi
-          done <<< "${TAGS}"
-
-          docker buildx imagetools create "${args[@]}" \
-            "${source_image}-amd64" \
-            "${source_image}-arm64"
+      - name: Build and push container image
+        id: push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64, linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            STEAM_CALENDAR_VERSION=${{ needs.preflight.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
   docker-bridge:
     name: Build and publish calendar bridge image
@@ -299,7 +229,7 @@ jobs:
           context: ./bridge
           file: ./bridge/Dockerfile
           platforms: linux/amd64, linux/arm64
-          push: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -308,12 +238,8 @@ jobs:
   desktop:
     name: Build ${{ matrix.platform }} desktop packages
     needs: [preflight, checks]
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_desktop) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
-    env:
-      CACHE_FROM: type=gha,scope=desktop
-      CACHE_TO: type=gha,mode=max,scope=desktop,ignore-error=true
     strategy:
       fail-fast: false
       matrix:
@@ -326,9 +252,6 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.preflight.outputs.ref }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
 
       - name: Build desktop packages
         shell: bash
@@ -347,12 +270,7 @@ jobs:
 
   release:
     name: Publish GitHub release
-    needs: [preflight, checks, docker, docker-bridge, docker-merge, desktop]
-    if: >-
-      ${{ !cancelled()
-      && !(github.event_name == 'workflow_dispatch' && (inputs.dry_run || inputs.skip_desktop))
-      && !contains(needs.*.result, 'failure')
-      && !contains(needs.*.result, 'cancelled') }}
+    needs: [preflight, checks, docker, docker-bridge, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -372,8 +290,8 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ needs.preflight.outputs.version }}
-          IMAGE_PATH: ${{ needs.docker-merge.outputs.image_path }}
-          IMAGE_TAGS: ${{ needs.docker-merge.outputs.image_tags }}
+          IMAGE_PATH: ${{ needs.docker.outputs.image_path }}
+          IMAGE_TAGS: ${{ needs.docker.outputs.image_tags }}
           BRIDGE_IMAGE_PATH: ${{ needs.docker-bridge.outputs.image_path }}
           BRIDGE_IMAGE_TAGS: ${{ needs.docker-bridge.outputs.image_tags }}
           COMMIT_SHA: ${{ needs.preflight.outputs.sha }}
@@ -503,7 +421,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.preflight.outputs.tag }}
           VERSION: ${{ needs.preflight.outputs.version }}
-          IMAGE_PATH: ${{ needs.docker-merge.outputs.image_path }}
+          IMAGE_PATH: ${{ needs.docker.outputs.image_path }}
           BRIDGE_IMAGE_PATH: ${{ needs.docker-bridge.outputs.image_path }}
         run: |
           set -euo pipefail

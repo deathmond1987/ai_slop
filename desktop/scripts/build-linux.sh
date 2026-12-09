@@ -5,30 +5,17 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
 IMAGE="${IMAGE:-steam-calendar-linux-build:latest}"
-BASE_IMAGE="${BASE_IMAGE:-node:24-bookworm}"
+BASE_IMAGE="${BASE_IMAGE:-steam-calendar-desktop-base:latest}"
 DOCKERFILE="${DOCKERFILE:-desktop/Dockerfile.linux}"
 
 node scripts/release/version.mjs sync
 
-cache_args=()
-if [ -n "${CACHE_FROM:-}" ]; then
-  cache_args+=(--cache-from "$CACHE_FROM")
-fi
-if [ -n "${CACHE_TO:-}" ]; then
-  cache_args+=(--cache-to "$CACHE_TO" --load)
+if ! docker image inspect "$BASE_IMAGE" >/dev/null 2>&1; then
+  IMAGE="$BASE_IMAGE" bash desktop/scripts/build-base.sh
 fi
 
-if [ "${#cache_args[@]}" -gt 0 ]; then
-  docker buildx build \
-    "${cache_args[@]}" \
-    -f "$DOCKERFILE" \
-    --build-arg "BASE_IMAGE=$BASE_IMAGE" \
-    -t "$IMAGE" \
-    .
-else
-  docker build \
-    -f "$DOCKERFILE" \
-    --build-arg "BASE_IMAGE=$BASE_IMAGE" \
-    -t "$IMAGE" \
-    .
-fi
+docker build \
+  -f "$DOCKERFILE" \
+  --build-arg "BASE_IMAGE=$BASE_IMAGE" \
+  -t "$IMAGE" \
+  .

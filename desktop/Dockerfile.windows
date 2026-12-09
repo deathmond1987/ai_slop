@@ -1,4 +1,4 @@
-ARG BASE_IMAGE=node:24-bookworm
+ARG BASE_IMAGE=steam-calendar-desktop-base:latest
 
 FROM ${BASE_IMAGE}
 
@@ -9,12 +9,6 @@ ENV PATH="/usr/local/cargo/bin:${PATH}"
 ENV STEAM_CALENDAR_TARGET_TRIPLE=x86_64-pc-windows-msvc
 ENV STEAM_CALENDAR_NODE_BINARY=/workspace/desktop/.build/node-windows/node.exe
 ENV XWIN_CACHE_DIR=/usr/local/share/xwin
-
-WORKDIR /workspace
-
-COPY package.json package-lock.json ./
-
-RUN npm ci
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
   build-essential \
@@ -38,9 +32,6 @@ RUN cargo install --locked cargo-xwin
 RUN cargo-xwin --version
 
 COPY . .
-
-RUN node desktop/scripts/gen-icons.mjs
-RUN npm run build
 
 RUN mkdir -p /usr/share/nsis/Include/Win && \
   cp /workspace/desktop/nsis/Win/RestartManager.nsh /usr/share/nsis/Include/Win/RestartManager.nsh
