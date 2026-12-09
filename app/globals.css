@@ -1000,7 +1000,11 @@ header.app-shell {
 }
 
 body:has(.calendar-bg-layer) .calendar-grid-shell {
-  opacity: 0.8;
+  background: rgba(244, 244, 245, 0.8);
+}
+
+.dark body:has(.calendar-bg-layer) .calendar-grid-shell {
+  background: rgba(10, 10, 10, 0.8);
 }
 
 .calendar-month-swap {
