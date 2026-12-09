@@ -168,6 +168,8 @@
   "calendar.fromSteam": "Дата из Steam",
   "calendar.sourceLibrary": "уже куплено",
   "calendar.sourceWishlist": "из вишлиста",
+  "calendar.daysUntilRelease": "{days} {unit} до выхода",
+  "calendar.releasesToday": "Релиз сегодня",
   "calendar.price": "Цена",
   "calendar.discount": "-{percent}%",
   "calendar.openSteam": "Страница в Steam",

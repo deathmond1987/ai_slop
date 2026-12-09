@@ -590,6 +590,7 @@ Client component game card/modal renderer.
 - Перетаскивание: `dragStart` кладёт в `dataTransfer` JSON `{ appid, name, headerImage }` под `DRAG_MIME`; `dragEnd` проверяет `consumeDropHandled()` — если зона сброса не приняла карточку, дата снимается через `DELETE /api/release-date`.
 - Карточки с `removableFromCalendar` и `fromEarlyAccess` получают красную круглую кнопку «×» в правом нижнем углу (`calendar-card-remove`): на сенсорных экранах перетаскивания нет, кнопка дублирует удаление.
 - Бейдж «из раннего доступа» (`game-card-ea-badge`) показывается у игр с `fromEarlyAccess`.
+- Счётчик дней до выхода: prop `showReleaseCountdown` (включается только `ReleaseDateList` на странице календаря) добавляет в `row`-карточку строку «N дней до выхода» / «Релиз сегодня» между датой релиза и ценой; карточки месяца в `.release-month-cards` поэтому стали auto-height с min-height. `GameModal` для любой игры с будущей датой показывает янтарный бейдж обратного отсчёта (`releaseCountdownText` из `lib/release-countdown-core.ts`); «сегодня» берётся через `useSyncExternalStore`, чтобы SSR и клиент не расходились.
 - Variants:
   - `grid`: default calendar cell card with media area, title, price, badges;
   - `row`: release list card with left header image and info block;
@@ -758,6 +759,11 @@ Client component game card/modal renderer.
 - Хранит разделяемое состояние процесса в `globalThis` под `Symbol.for("steam-calendar:<name>")`.
 - Нужен потому, что Next.js включает один и тот же модуль `lib/*` в несколько серверных чанков (страница, route handlers, server actions). Обычные модульные `Map`/счётчики в этом случае дублируются, и дедупликация запросов, ограничитель и пул слотов перестают быть общими.
 - Через него живут: in-flight дедупликация `upcoming`, `wishlist`, `steam`, `early-access`, состояния ограничителя Store, пул запросов деталей и очередь повторов.
+
+### `lib/release-countdown-core.ts`
+- Чистый подсчёт дней до релиза: `releaseCountdownDays`, `releaseCountdownText`, `localTodayISO`.
+- `releaseCountdownText` возвращает `null` для прошедших и невалидных ISO-дат; для сегодняшней — ключ `calendar.releasesToday`; иначе подставляет `{days}`/`{unit}` в шаблон `calendar.daysUntilRelease` с русской плюрализацией (день/дня/дней) и английской (day/days).
+- `localTodayISO` строит локальную (не UTC) дату `YYYY-MM-DD`; даты проверяются round-trip'ом через `Date.UTC`, чтобы `2026-13-01` не нормализовался в январь.
 
 ### `lib/release-dates.ts`
 - Разбор и нормализация Steam-дат в ISO, плюс правила фильтрации прошедших релизов.

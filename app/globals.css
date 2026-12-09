@@ -1500,10 +1500,16 @@ body:has(.calendar-bg-layer) .calendar-grid-shell {
   --release-image-width: calc(192px * var(--ui-scale));
   --release-image-height: calc(64px * var(--ui-scale));
   box-sizing: border-box;
-  height: calc(var(--release-image-height) + 2px);
+  height: auto;
+  min-height: calc(var(--release-image-height) + 2px);
   grid-template-columns: var(--release-image-width) minmax(0, 1fr);
   align-items: stretch;
   overflow: hidden;
+}
+
+.release-month-cards .release-game-card .release-game-image {
+  height: auto;
+  min-height: var(--release-image-height);
 }
 
 @media (max-width: 900px) {

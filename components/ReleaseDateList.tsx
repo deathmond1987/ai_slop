@@ -48,7 +48,7 @@ export function ReleaseDateList({
             <h2 className="text-base font-semibold">{month.label}</h2>
             <div className="release-month-cards">
               {games.map(({ key, game }) => (
-                <GameCard key={key} game={game} lang={lang} variant="row" />
+                <GameCard key={key} game={game} lang={lang} variant="row" showReleaseCountdown />
               ))}
             </div>
           </section>

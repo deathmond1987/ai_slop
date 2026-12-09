@@ -168,6 +168,8 @@
   "calendar.fromSteam": "Date from Steam",
   "calendar.sourceLibrary": "already purchased",
   "calendar.sourceWishlist": "from wishlist",
+  "calendar.daysUntilRelease": "{days} {unit} until release",
+  "calendar.releasesToday": "Releases today",
   "calendar.price": "Price",
   "calendar.discount": "-{percent}%",
   "calendar.openSteam": "Open in Steam",

@@ -9,11 +9,14 @@ import Image from "next/image";
 import { proxyImageUrl } from "@/lib/image-url";
 import { tFor, formatDateWithYear, formatPlaytime, formatTemplate } from "@/lib/i18n-core";
 import { steamAppUrl } from "@/lib/steam-app";
+import { localTodayISO, releaseCountdownText } from "@/lib/release-countdown-core";
 import type { Lang, UpcomingGame } from "@/lib/types";
 
 const subscribeToNothing = () => () => {};
 const desktopSnapshot = () => Boolean(window.__TAURI__);
 const serverSnapshot = () => false;
+const localTodaySnapshot = () => localTodayISO();
+const serverTodaySnapshot = () => null;
 
 function useIsDesktop() {
   return useSyncExternalStore(subscribeToNothing, desktopSnapshot, serverSnapshot);
@@ -64,6 +67,7 @@ export function GameCard({
   lang,
   variant = "grid",
   disableNestedModal = false,
+  showReleaseCountdown = false,
   onBlacklist,
   onSetReleaseDate,
   removableFromCalendar = false,
@@ -72,6 +76,7 @@ export function GameCard({
   lang: Lang;
   variant?: "grid" | "row" | "compact";
   disableNestedModal?: boolean;
+  showReleaseCountdown?: boolean;
   /** When set, the game modal shows a blacklist action (Early Access list). */
   onBlacklist?: (game: UpcomingGame) => Promise<boolean>;
   /** When set, the card is draggable and the modal can set a release date. */
@@ -81,6 +86,7 @@ export function GameCard({
 }) {
   const t = tFor(lang);
   const [open, setOpen] = useState(false);
+  const today = useSyncExternalStore(subscribeToNothing, localTodaySnapshot, serverTodaySnapshot);
   const desktop = useIsDesktop();
   const desktopCard = desktop && !disableNestedModal;
   const cardHref = desktopCard ? undefined : game.steamUrl;
@@ -188,6 +194,10 @@ export function GameCard({
     : typeof game.releaseYear === "number"
       ? String(game.releaseYear)
       : t("modal.dateUnknown");
+  const rowCountdown =
+    showReleaseCountdown && game.releaseDate && today
+      ? releaseCountdownText(game.releaseDate, today, lang, t)
+      : null;
 
   if (variant === "row") {
     return (
@@ -223,6 +233,11 @@ export function GameCard({
           <div className="release-game-info">
             <div className="release-game-title font-medium leading-tight line-clamp-1">{game.name}</div>
             <div className="release-game-date opacity-80">{dateText}</div>
+            {rowCountdown ? (
+              <div className="release-game-countdown text-scale-9 font-medium text-amber-700 dark:text-amber-400">
+                {rowCountdown}
+              </div>
+            ) : null}
             <PriceText game={game} t={t} className="release-game-price justify-end" />
             {sourceBadges.length ? (
               <div className="release-game-badges">
@@ -374,6 +389,9 @@ function GameModal({
     : typeof game.releaseYear === "number"
       ? String(game.releaseYear)
       : t("modal.dateUnknown");
+  const countdown = game.releaseDate
+    ? releaseCountdownText(game.releaseDate, localTodayISO(), lang, t)
+    : null;
   const typeText = game.steamType === "game"
     ? t("modal.typeGame")
     : game.steamType === "dlc"
@@ -427,6 +445,11 @@ function GameModal({
             <span className="rounded bg-zinc-200 dark:bg-zinc-800 px-2 py-0.5">
               {dateText}
             </span>
+            {countdown ? (
+              <span className="rounded bg-amber-200 text-amber-900 dark:bg-amber-950 dark:text-amber-100 px-2 py-0.5 font-medium">
+                {countdown}
+              </span>
+            ) : null}
             {game.dateSource === "steam" || game.dateSource === "steamYear" ? (
               <span className="rounded bg-emerald-200 text-emerald-900 px-2 py-0.5">
                 {t("calendar.fromSteam")}
