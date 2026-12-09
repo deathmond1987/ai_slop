@@ -6,6 +6,42 @@ Next.js 16 приложение для просмотра будущих Steam-�
 
 `/calendar/ics` отдаёт all-day события только для игр с точно известной датой выхода (год, месяц и день). Игры без даты (TBD) и игры с известным только годом (year-only) в `.ics` не добавляются; они остаются только в веб-интерфейсе в секциях TBD и year-only.
 
+## Виджет Steam Calendar для Homepage
+
+`GET /api/home` отдаёт JSON со статистикой для дашбордов (например, [gethomepage.dev](https://gethomepage.dev)):
+
+```json
+{
+  "releasesThisMonth": 7,
+  "nextRelease": { "name": "Example Game", "date": "2026-12-15" },
+  "daysUntilNextRelease": 6,
+  "wishlistUnreleased": 42
+}
+```
+
+- `releasesThisMonth` — релизы с точной датой в текущем месяце;
+- `nextRelease` / `daysUntilNextRelease` — ближайший релиз и дней до него (`null`, если ближайшего нет);
+- `wishlistUnreleased` — не вышедшие игры из вишлиста.
+
+Авторизация — Bearer-токен, один на пользователя. Токен создаётся на странице «Настройки» (блок «Токен Homepage API») и хранится в SQLite зашифрованным; «Перегенерировать» заменяет старый токен, «Удалить» отзывает его.
+
+Пример `services.yaml` для Homepage:
+
+```yaml
+- Steam Calendar:
+    icon: steam-search.png
+    href: http://192.168.1.112:13000
+    description: Релизы Steam
+    widget:
+      type: customapi
+      url: http://192.168.1.112:13000/api/home
+      method: GET
+      headers:
+        Authorization: "Bearer ВАШ_ТОКЕН"
+```
+
+Замените `http://192.168.1.112:13000` на адрес вашего экземпляра приложения и подставьте токен из настроек. Homepage ходит по URL сам (server-to-server), поэтому CORS не нужен.
+
 ## Мост для Google Calendar
 
 Google Calendar не читает фиды с локальных адресов, поэтому в приложении есть «мост» — небольшой сервис-релей, который отдаёт `.ics`-фид по публичному HTTPS.
