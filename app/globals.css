@@ -796,6 +796,12 @@ body:has(.onboarding-page) .settings-remove-btn:hover {
   min-width: var(--calendar-min-width);
 }
 
+.calendar-year-only {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--calendar-shell-width);
+}
+
 .calendar-grid-rows {
   display: grid;
   min-width: 0;
