@@ -15,7 +15,9 @@ import {
 } from "./auth-store";
 
 export const SESSION_COOKIE = "steam_calendar_session";
-const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
+// Browser-persistent cookie cap (Chrome clamps near 400 days); proxy.ts
+// re-sets the cookie on every request so expiry slides with activity.
+const SESSION_MAX_AGE = 60 * 60 * 24 * 400;
 
 async function ironSessionOptions(cookieSecure: boolean) {
   return {

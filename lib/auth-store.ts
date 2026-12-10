@@ -23,7 +23,8 @@ import { normalizeSteamStoreCc } from "./store-cc";
 import type { IdentifiedSession, Lang } from "./types";
 
 const SESSION_SECRET_KEY = "session_secret";
-const SESSION_TTL_MS = 60 * 60 * 24 * 30 * 1000;
+// Effectively never: sessions live until logout or a database reset.
+const SESSION_TTL_MS = 100 * 365 * 24 * 60 * 60 * 1000;
 const LEGACY_SECRET_FILE = path.join(process.cwd(), ".session-secret.local");
 const CIPHER_SALT = "steam-calendar:settings:v1";
 
@@ -63,7 +64,7 @@ const INSERT_SESSION_SQL = `INSERT INTO sessions (token_hash, steam_id, expires_
  VALUES (?, ?, ?, ?, ?)`;
 
 const SELECT_SESSION_SQL = "SELECT steam_id FROM sessions WHERE token_hash = ? AND expires_at > ?";
-const TOUCH_SESSION_SQL = "UPDATE sessions SET last_seen_at = ? WHERE token_hash = ? AND expires_at > ?";
+const TOUCH_SESSION_SQL = "UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE token_hash = ? AND expires_at > ?";
 const DELETE_SESSION_SQL = "DELETE FROM sessions WHERE token_hash = ?";
 const PURGE_SESSIONS_SQL = "DELETE FROM sessions WHERE expires_at <= ?";
 const UPDATE_CALENDAR_VIEW_SQL = "UPDATE user_settings SET calendar_view = ?, updated_at = ? WHERE steam_id = ?";
@@ -677,7 +678,8 @@ export async function getSteamSessionDataFromToken(
   const row = await getStatementRow<SessionTokenRow>(SELECT_SESSION_SQL, tokenHash, Date.now());
   if (!row?.steam_id) return undefined;
 
-  void runStatement(TOUCH_SESSION_SQL, Date.now(), tokenHash);
+  const now = Date.now();
+  void runStatement(TOUCH_SESSION_SQL, now, now + SESSION_TTL_MS, tokenHash, now);
   return getSteamSessionData(row.steam_id);
 }
 

@@ -220,7 +220,7 @@ secret-flow цел, `lib/sqlite.ts` — источник правды. `npm run 
 стаб `Date.now`), кэш одного инстанса, health-роут отражает БД.
 `npm run check` — полностью зелёный.
 
-## 8. Сессия не скользит `[ ]`
+## 8. Сессия не скользит `[x]`
 
 **Проблема.** `lib/auth-store.ts:66` (`TOUCH_SESSION_SQL`) обновляет только
 `last_seen_at`, не `expires_at` — жёсткий выход через 30 дней даже при активном
@@ -228,6 +228,19 @@ secret-flow цел, `lib/sqlite.ts` — источник правды. `npm run 
 
 **Возможное решение.** Если задумано «30 дней от логина» — оставить; иначе продлевать
 `expires_at` при touch (sliding session).
+
+**Реализация (A, по решению — сессия не истекает вообще).** БД: `SESSION_TTL_MS` →
+100 лет (`lib/auth-store.ts:26-27`); touch продлевает и `expires_at` — живые
+старые 30-дневные сессии подтягиваются при следующем запросе, уже мёртвые
+требуют одного релогина. Попутно исправлен скрытый баг: у `TOUCH_SESSION_SQL`
+было 3 плейсхолдера, а аргументов передавалось 2 — node:sqlite бросал ошибку,
+`runStatement` глотал её, и `last_seen_at` не обновлялся никогда. Cookie:
+`SESSION_MAX_AGE` → 400 дней (browser cap, `lib/session.ts:18-21`) + новый
+`proxy.ts` (Next 16: middleware → Proxy) переставляет cookie на каждый запрос —
+истечение скользит с активностью.
+Тест: `tests/session-never-expires.test.ts` — сессия жива через 31 день,
+touch-продление legacy-строки (poll до detached-обновления), имя cookie
+синхронно между `lib/session.ts` и `proxy.ts`. `npm run check` — зелёный.
 
 ## 9. Мелочи `[ ]`
 
