@@ -39,15 +39,14 @@ export function CalendarBridgeStatusPopover({
       className="calendar-bridge-status-popover"
     >
       <div className="flex items-center gap-1.5">
+        <span className="min-w-0 break-words">{info.connectionLabel}:</span>
         <span
-          aria-hidden="true"
+          role="img"
+          aria-label={info.statusLabel}
           className={`h-[calc(0.5rem*var(--ui-scale))] w-[calc(0.5rem*var(--ui-scale))] shrink-0 rounded-full ${
             status === "online" ? "bg-green-500" : "bg-red-500"
           }`}
         />
-        <span className="min-w-0 break-words">
-          {info.connectionLabel}: {info.statusLabel}
-        </span>
       </div>
       {info.domain ? (
         <div className="flex flex-wrap items-baseline gap-1.5">
