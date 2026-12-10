@@ -29,7 +29,7 @@ test("the by-dates list scrolls behind the view toggle bar without breaking the 
   // padding; the scroll content is padded so the first card starts below the bar at rest.
   assert.match(
     globals,
-    /html\.calendar-fit-viewport body:has\(\.calendar-feed-col-list\) main \.calendar-feed-with-tbd > div\.calendar-feed-col-list \{[^}]*margin-top: calc\(-1 \* var\(--calendar-view-bar-height, 0px\)\);[^}]*margin-bottom: calc\(-1 \* var\(--main-bottom-padding, 0px\)\);/
+    /html\.calendar-fit-viewport body:has\(\.calendar-feed-col-list\) main \.calendar-feed-with-tbd > div\.calendar-feed-col-list \{[^}]*margin-top: calc\(-1 \* var\(--calendar-view-bar-height, 0px\)\);[^}]*margin-bottom: calc\(-1 \* var\(--main-bottom-padding, 0px\)\);[^}]*height: calc\(100% \+ var\(--calendar-view-bar-height, 0px\) \+ var\(--main-bottom-padding, 0px\)\);/
   );
   assert.match(
     globals,
