@@ -1,11 +1,10 @@
-import Image from "next/image";
 import Link from "next/link";
 import { getAppVersion } from "@/lib/app-version";
-import { proxyImageUrl } from "@/lib/image-url";
 import { tFor } from "@/lib/i18n";
 import type { ThemePreference } from "@/lib/theme-mode";
 import type { Lang } from "@/lib/types";
 import type { WishlistTotalResponse } from "@/lib/wishlist-total";
+import { HeaderUserMenu } from "./HeaderUserMenu";
 import { WishlistPriceCounter } from "./WishlistPriceCounter";
 import { ThemeToggleButton } from "./ThemeToggleButton";
 
@@ -72,29 +71,12 @@ export function Header({
         />
         <ThemeToggleButton theme={theme} label={t("theme.toggle")} />
         {signedIn ? (
-          <form action="/auth/logout" method="post">
-            {avatar ? (
-              <Image
-                src={proxyImageUrl(avatar)}
-                alt=""
-                width={22}
-                height={22}
-                unoptimized
-                className="mr-2 inline-block rounded-full border border-zinc-300 dark:border-zinc-700 object-cover align-middle"
-              />
-            ) : null}
-            {displayName ? (
-              <span className="text-xs opacity-70 mr-2">{displayName}</span>
-            ) : !avatar ? (
-              <span className="text-xs opacity-70 mr-2">{t("common.steamUser")}</span>
-            ) : null}
-            <button
-              type="submit"
-              className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-1 text-xs hover:bg-zinc-200 dark:hover:bg-zinc-800"
-            >
-              {t("nav.logout")}
-            </button>
-          </form>
+          <HeaderUserMenu
+            avatar={avatar}
+            displayName={displayName}
+            steamUserLabel={t("common.steamUser")}
+            logoutLabel={t("nav.logout")}
+          />
         ) : (
           <a
             href="/auth/login"
