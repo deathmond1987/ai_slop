@@ -21,6 +21,7 @@ export const SETTINGS_SAVED_TARGETS = new Set<string>([
   "lang",
   "theme",
   "calendar-bg",
+  "calendar-bg-blur",
   "card-scale",
   "steam-save",
   "steam-save-failed",

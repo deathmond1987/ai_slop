@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS user_settings (
   lang TEXT,
   experimental_calendar_bg INTEGER,
   calendar_card_scale INTEGER,
+  calendar_bg_blur INTEGER,
   updated_at INTEGER NOT NULL
 );
 
@@ -128,6 +129,9 @@ function migrateUserSettings(db: DatabaseSync): void {
   }
   if (!columns.some((column) => column.name === "calendar_card_scale")) {
     db.exec("ALTER TABLE user_settings ADD COLUMN calendar_card_scale INTEGER");
+  }
+  if (!columns.some((column) => column.name === "calendar_bg_blur")) {
+    db.exec("ALTER TABLE user_settings ADD COLUMN calendar_bg_blur INTEGER");
   }
   if (!columns.some((column) => column.name === "proxy_url_cipher")) {
     db.exec("ALTER TABLE user_settings ADD COLUMN proxy_url_cipher TEXT");

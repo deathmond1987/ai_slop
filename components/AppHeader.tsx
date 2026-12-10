@@ -1,6 +1,10 @@
 import "server-only";
 import { getUserPreferences } from "@/lib/auth-store";
 import {
+  calendarBgBlurScaleFactor,
+  resolveCalendarBgBlurPct,
+} from "@/lib/calendar-bg-blur";
+import {
   calendarCardScaleFactor,
   resolveCalendarCardScalePct,
 } from "@/lib/calendar-card-scale";
@@ -26,10 +30,13 @@ export async function AppHeader({ theme }: { theme: ThemePreference }) {
   const cardScale = calendarCardScaleFactor(
     resolveCalendarCardScalePct(prefs?.calendarCardScalePct)
   );
+  const bgBlurScale = calendarBgBlurScaleFactor(
+    resolveCalendarBgBlurPct(prefs?.calendarBgBlurPct)
+  );
 
   return (
     <>
-      <style>{`:root{--calendar-card-scale:${cardScale}}`}</style>
+      <style>{`:root{--calendar-card-scale:${cardScale};--calendar-bg-blur-scale:${bgBlurScale}}`}</style>
       <Header
         lang={lang}
         theme={theme}

@@ -156,7 +156,11 @@ test("card scale preferences round-trip through the database", async () => {
 test("streamed app header applies the resolved scale via a root style override", () => {
   assert.match(appHeaderSource, /resolveCalendarCardScalePct\(prefs\?\.calendarCardScalePct\)/);
   assert.ok(appHeaderSource.includes("calendarCardScaleFactor("));
-  assert.ok(appHeaderSource.includes(":root{--calendar-card-scale:${cardScale}}"));
+  assert.ok(
+    appHeaderSource.includes(
+      ":root{--calendar-card-scale:${cardScale};--calendar-bg-blur-scale:${bgBlurScale}}"
+    )
+  );
   assert.ok(!/style=\{cardScaleStyle\}/.test(layoutSource));
 });
 

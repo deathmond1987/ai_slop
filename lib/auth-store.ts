@@ -19,6 +19,7 @@ import {
 import { WISHLIST_CACHE_PREFIX } from "./wishlist-cache-core";
 import { EARLY_ACCESS_OWNED_CACHE_PREFIX } from "./early-access-core.ts";
 import { getStatementRow, runStatement } from "./sqlite";
+import { normalizeCalendarBgBlurPct } from "./calendar-bg-blur";
 import { normalizeCalendarCardScalePct } from "./calendar-card-scale";
 import { normalizeSteamStoreCc } from "./store-cc";
 import type { IdentifiedSession, Lang } from "./types";
@@ -56,7 +57,7 @@ const UPDATE_USER_SETTINGS_SQL = `UPDATE user_settings
 const GET_USER_SQL = `SELECT u.steam_id, u.display_name, u.avatar,
   us.steam_api_key_cipher, us.store_cc, us.proxy_url_cipher,
   us.calendar_view, us.lang,
-  us.experimental_calendar_bg, us.calendar_card_scale
+  us.experimental_calendar_bg, us.calendar_card_scale, us.calendar_bg_blur
   FROM users u
   LEFT JOIN user_settings us ON us.steam_id = u.steam_id
   WHERE u.steam_id = ?`;
@@ -71,6 +72,7 @@ const PURGE_SESSIONS_SQL = "DELETE FROM sessions WHERE expires_at <= ?";
 const UPDATE_CALENDAR_VIEW_SQL = "UPDATE user_settings SET calendar_view = ?, updated_at = ? WHERE steam_id = ?";
 const UPDATE_CALENDAR_BG_SQL = "UPDATE user_settings SET experimental_calendar_bg = ?, updated_at = ? WHERE steam_id = ?";
 const UPDATE_CALENDAR_CARD_SCALE_SQL = "UPDATE user_settings SET calendar_card_scale = ?, updated_at = ? WHERE steam_id = ?";
+const UPDATE_CALENDAR_BG_BLUR_SQL = "UPDATE user_settings SET calendar_bg_blur = ?, updated_at = ? WHERE steam_id = ?";
 const UPDATE_LANG_SQL = "UPDATE user_settings SET lang = ?, updated_at = ? WHERE steam_id = ?";
 const SELECT_FEED_CIPHER_SQL = `SELECT token_cipher FROM calendar_feeds
  WHERE steam_id = ?
@@ -107,6 +109,7 @@ export interface UserPreferences {
   lang?: Lang;
   experimentalCalendarBg?: boolean;
   calendarCardScalePct?: number;
+  calendarBgBlurPct?: number;
 }
 
 interface UserRow {
@@ -120,6 +123,7 @@ interface UserRow {
   lang?: string | null;
   experimental_calendar_bg?: number | null;
   calendar_card_scale?: number | null;
+  calendar_bg_blur?: number | null;
 }
 
 interface SessionTokenRow {
@@ -505,6 +509,7 @@ export const getUserPreferences = cache(async (steamId: string): Promise<UserPre
     lang: row.lang === "ru" || row.lang === "en" ? row.lang : undefined,
     experimentalCalendarBg: row.experimental_calendar_bg === 1,
     calendarCardScalePct: normalizeCalendarCardScalePct(row.calendar_card_scale),
+    calendarBgBlurPct: normalizeCalendarBgBlurPct(row.calendar_bg_blur),
   };
 });
 
@@ -535,6 +540,17 @@ export async function saveUserCalendarCardScale(
   const ok = await ensureUserSettingsRow(steamId);
   if (!ok) return false;
   return runStatement(UPDATE_CALENDAR_CARD_SCALE_SQL, normalized, Date.now(), steamId);
+}
+
+export async function saveUserCalendarBgBlur(
+  steamId: string,
+  pct: number
+): Promise<boolean> {
+  const normalized = normalizeCalendarBgBlurPct(pct);
+  if (normalized === undefined) return false;
+  const ok = await ensureUserSettingsRow(steamId);
+  if (!ok) return false;
+  return runStatement(UPDATE_CALENDAR_BG_BLUR_SQL, normalized, Date.now(), steamId);
 }
 
 export async function saveUserLang(steamId: string, lang: Lang): Promise<boolean> {
