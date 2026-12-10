@@ -183,7 +183,7 @@ DLC остаются в календаре (закреплено тестами 
 удаляются только `microtransaction`/`config`/`video`/`hardware`/`music`/`series`.
 `npm run check` — полностью зелёный.
 
-## 6. Дублирование схемы БД `[ ]`
+## 6. Дублирование схемы БД `[x]`
 
 **Проблема.** `docker/entrypoint.mjs` держит урезанную копию SCHEMA и устаревший
 `migrateUserSettings` (только `store_cc`); `lib/sqlite.ts` — полная схема + 3 колонки
@@ -191,6 +191,14 @@ DLC остаются в календаре (закреплено тестами 
 
 **Возможное решение.** Entrypoint только готовит каталог/секреты, схему создаёт
 приложение; либо генерировать SCHEMA из одного источника.
+
+**Реализация (A).** Из entrypoint удалены копия схемы и `migrateUserSettings`;
+остался единственный `CREATE TABLE app_settings` (нужен для session secret и
+`DB_ENCRYPTION_KEY` до старта сервера). Полная схема и миграции — только в
+`lib/sqlite.ts` (`openDb` исполняет их при первом обращении к БД; healthcheck БД
+не касается). Тест: `tests/entrypoint-schema.test.ts` — единственный
+`CREATE TABLE`, ноль индексов/`ALTER TABLE`, ни одного упоминания чужих таблиц,
+secret-flow цел, `lib/sqlite.ts` — источник правды. `npm run check` — полностью зелёный.
 
 ## 7. `dbUnavailable` — навсегда `[ ]`
 

@@ -13,56 +13,14 @@ const DB_FILE =
   process.env.CACHE_SQLITE_PATH ||
   path.join(process.cwd(), "data", "steam-calendar.sqlite");
 
-const SCHEMA = `
+// The application (lib/sqlite.ts) owns the full schema and its migrations;
+// the entrypoint only needs app_settings to store the session secret.
+const APP_SETTINGS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS app_settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
-
-CREATE TABLE IF NOT EXISTS cache_entries (
-  key TEXT PRIMARY KEY,
-  value TEXT NOT NULL,
-  expires_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS cache_entries_expires_at_idx ON cache_entries (expires_at);
-
-CREATE TABLE IF NOT EXISTS users (
-  steam_id TEXT PRIMARY KEY,
-  display_name TEXT,
-  avatar TEXT,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS user_settings (
-  steam_id TEXT PRIMARY KEY REFERENCES users(steam_id) ON DELETE CASCADE,
-  steam_api_key_cipher TEXT,
-  store_cc TEXT,
-  calendar_view TEXT,
-  lang TEXT,
-  updated_at INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS sessions (
-  token_hash TEXT PRIMARY KEY,
-  steam_id TEXT NOT NULL REFERENCES users(steam_id) ON DELETE CASCADE,
-  expires_at INTEGER NOT NULL,
-  created_at INTEGER NOT NULL,
-  last_seen_at INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS sessions_steam_id_idx ON sessions (steam_id);
-CREATE INDEX IF NOT EXISTS sessions_expires_at_idx ON sessions (expires_at);
-
-CREATE TABLE IF NOT EXISTS calendar_feeds (
-  token_hash TEXT PRIMARY KEY,
-  steam_id TEXT NOT NULL REFERENCES users(steam_id) ON DELETE CASCADE,
-  token_cipher TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS calendar_feeds_steam_id_idx ON calendar_feeds (steam_id);
 `;
 
 const GET_APP_SETTING_SQL = "SELECT value FROM app_settings WHERE key = ?";
@@ -95,13 +53,6 @@ function deriveEncryptionKey(secret) {
   return scryptSync(secret, Buffer.from(CIPHER_SALT, "utf8"), 32);
 }
 
-function migrateUserSettings(db) {
-  const columns = db.prepare("PRAGMA table_info(user_settings)").all();
-  if (!columns.some((column) => column.name === "store_cc")) {
-    db.exec("ALTER TABLE user_settings ADD COLUMN store_cc TEXT");
-  }
-}
-
 async function prepareKeys() {
   const dir = path.dirname(DB_FILE);
   if (dir) mkdirSync(dir, { recursive: true });
@@ -116,8 +67,7 @@ async function prepareKeys() {
     db.exec("PRAGMA temp_store = MEMORY");
     db.exec("PRAGMA cache_size = -20000");
     db.exec("PRAGMA foreign_keys = ON");
-    db.exec(SCHEMA);
-    migrateUserSettings(db);
+    db.exec(APP_SETTINGS_SCHEMA);
 
     const row = db.prepare(GET_APP_SETTING_SQL).get(SESSION_SECRET_KEY);
     let secret = typeof row?.value === "string" ? row.value : undefined;
