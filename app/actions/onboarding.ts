@@ -1,10 +1,8 @@
 'use server';
 
-import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { saveUserLang, type UserSettingsUpdate } from "@/lib/auth-store";
 import { logDebug, sanitizeDebugError } from "@/lib/debug";
-import { LANG_COOKIE } from "@/lib/i18n";
 import {
   clearPendingOnboardingSettings,
   pendingSettingsFromFormData,
@@ -12,39 +10,14 @@ import {
   savePendingOnboardingSettingsFromFormData,
   type PendingOnboardingSettings,
 } from "@/lib/onboarding";
-import { shouldUseSecureSessionCookie } from "@/lib/requestOrigin";
+import { setLangPreferenceCookie, setThemePreferenceCookie } from "@/lib/preference-cookies";
 import { runWithProxyContext } from "@/lib/proxy";
+import { ONBOARDING_TARGET_SET, type OnboardingTarget } from "@/lib/saved-targets";
 import { requireSteamSession, saveSteamSession, updateSessionSettings } from "@/lib/session";
 import { getSteamProfile } from "@/lib/steam";
-import { THEME_COOKIE, parseThemePreference } from "@/lib/theme-mode";
 import type { Lang } from "@/lib/types";
 
-type OnboardingTarget =
-  | "sign-in"
-  | "enter"
-  | "lang"
-  | "theme"
-  | "steam-save"
-  | "steam-remove"
-  | "store-save"
-  | "store-remove"
-  | "proxy-save"
-  | "proxy-remove";
-
 type PendingSettingsKey = keyof PendingOnboardingSettings;
-
-const VALID_TARGETS = new Set<string>([
-  "sign-in",
-  "enter",
-  "lang",
-  "theme",
-  "steam-save",
-  "steam-remove",
-  "store-save",
-  "store-remove",
-  "proxy-save",
-  "proxy-remove",
-]);
 
 const SAVE_TARGETS = new Set<string>(["steam-save", "store-save", "proxy-save"]);
 const REMOVE_TARGETS = new Set<string>([
@@ -61,7 +34,7 @@ const REMOVE_TARGET_KEYS: Partial<Record<OnboardingTarget, PendingSettingsKey>> 
 
 function getOnboardingTarget(formData: FormData, authenticated: boolean): OnboardingTarget {
   const raw = String(formData.get("onboardingTarget") ?? "").trim();
-  if (VALID_TARGETS.has(raw)) return raw as OnboardingTarget;
+  if (ONBOARDING_TARGET_SET.has(raw)) return raw as OnboardingTarget;
   return authenticated ? "enter" : "sign-in";
 }
 
@@ -144,11 +117,7 @@ async function loadMissingSteamProfile(
 
 async function applyOnboardingLang(formData: FormData, session: Awaited<ReturnType<typeof requireSteamSession>>): Promise<void> {
   const lang: Lang = String(formData.get("lang") ?? "") === "en" ? "en" : "ru";
-  const cookieStore = await cookies();
-  cookieStore.set(LANG_COOKIE, lang, {
-    path: "/",
-    maxAge: 60 * 60 * 24 * 365,
-  });
+  await setLangPreferenceCookie(lang);
   if (session) {
     await saveUserLang(session.steamId, lang);
   }
@@ -156,20 +125,7 @@ async function applyOnboardingLang(formData: FormData, session: Awaited<ReturnTy
 }
 
 async function applyOnboardingTheme(formData: FormData): Promise<void> {
-  const preference = parseThemePreference(String(formData.get("theme") ?? ""));
-  const cookieStore = await cookies();
-  const secure = shouldUseSecureSessionCookie(await headers());
-  if (preference === "system") {
-    cookieStore.delete(THEME_COOKIE);
-  } else {
-    cookieStore.set(THEME_COOKIE, preference, {
-      path: "/",
-      maxAge: 60 * 60 * 24 * 365,
-      sameSite: "lax",
-      secure,
-      httpOnly: false,
-    });
-  }
+  const preference = await setThemePreferenceCookie(String(formData.get("theme") ?? ""));
   logDebug("onboarding.action.theme_saved", {
     preference,
     cookiePresent: preference !== "system",

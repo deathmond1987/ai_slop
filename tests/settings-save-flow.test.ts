@@ -21,6 +21,7 @@ after(() => {
 
 const authStore = await import("../lib/auth-store.ts");
 const pageSource = readFileSync(new URL("../app/settings/page.tsx", import.meta.url), "utf8");
+const storeCcSource = readFileSync(new URL("../lib/store-cc.ts", import.meta.url), "utf8");
 const globalsSource = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const actionSource = readFileSync(new URL("../app/actions/settings.ts", import.meta.url), "utf8");
 const langRouteSource = readFileSync(new URL("../app/auth/lang/route.ts", import.meta.url), "utf8");
@@ -127,10 +128,11 @@ test("settings store region uses exact selectable region values", () => {
     pageSource,
     /<select[\s\S]*?id="storeCc"[\s\S]*?name="storeCc"[\s\S]*?className="settings-control"/
   );
-  assert.ok(pageSource.includes('value: "us"'));
-  assert.ok(pageSource.includes('value: "ua"'));
-  assert.ok(pageSource.includes('value: "ru"'));
-  assert.ok(pageSource.includes('value: "kz"'));
+  assert.ok(pageSource.includes("buildStoreCcOptions(t, currentStoreCc)"));
+  assert.ok(storeCcSource.includes('value: "us"'));
+  assert.ok(storeCcSource.includes('value: "ua"'));
+  assert.ok(storeCcSource.includes('value: "ru"'));
+  assert.ok(storeCcSource.includes('value: "kz"'));
   assert.ok(!pageSource.includes('pattern="[a-zA-Z]{0,2}"'));
   assert.ok(!pageSource.includes("maxLength={2}"));
 

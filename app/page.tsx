@@ -5,46 +5,16 @@ import { proxyImageUrl } from "@/lib/image-url";
 import { getLang, getT } from "@/lib/i18n";
 import { readPendingOnboardingSettings } from "@/lib/onboarding";
 import { getSteamSession } from "@/lib/session";
-import { formatSteamStoreCc } from "@/lib/store-cc";
+import { buildStoreCcOptions, formatSteamStoreCc } from "@/lib/store-cc";
+import { parseSavedTarget } from "@/lib/saved-targets";
 import { getThemePreference, type ThemePreference } from "@/lib/theme-mode";
 import { FlashParamCleanup } from "@/components/FlashParamCleanup";
 import { OnboardingEnterGuard } from "@/components/OnboardingEnterGuard";
 import { submitOnboardingSettings } from "@/app/actions/onboarding";
 
-const ONBOARDING_SAVED_TARGETS = new Set<string>([
-  "sign-in",
-  "enter",
-  "lang",
-  "theme",
-  "steam-save",
-  "steam-save-failed",
-  "steam-remove",
-  "steam-remove-failed",
-  "store-save",
-  "store-save-failed",
-  "store-remove",
-  "store-remove-failed",
-  "proxy-save",
-  "proxy-save-failed",
-  "proxy-remove",
-  "proxy-remove-failed",
-]);
-
-const STORE_CC_REGION_OPTIONS = [
-  { value: "us", labelKey: "settings.storeCc.option.us" },
-  { value: "ua", labelKey: "settings.storeCc.option.ua" },
-  { value: "ru", labelKey: "settings.storeCc.option.ru" },
-  { value: "kz", labelKey: "settings.storeCc.option.kz" },
-] satisfies { value: string; labelKey: string }[];
-
 function getEntryValue(raw: string | string[] | undefined): boolean {
   const value = Array.isArray(raw) ? raw[0] : raw;
   return value === "1";
-}
-
-function getSavedTarget(raw: string | string[] | undefined): string | null {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return typeof value === "string" && ONBOARDING_SAVED_TARGETS.has(value) ? value : null;
 }
 
 export default async function Home({
@@ -62,7 +32,7 @@ export default async function Home({
   ]);
 
   const entry = getEntryValue(sp.entry);
-  const savedTarget = getSavedTarget(sp.saved);
+  const savedTarget = parseSavedTarget(sp.saved);
   const authenticated = Boolean(session?.steamId);
   logDebug("home.page.render", {
     hasSession: authenticated,
@@ -79,16 +49,7 @@ export default async function Home({
   const storeCc = pending?.storeCc ?? session?.storeCc ?? "";
   const proxyUrl = pending?.proxyUrl ?? "";
   const accountName = session?.displayName ?? (session?.steamId ? "Steam user" : "");
-  const storeCcOptions = [
-    { value: "", label: t("settings.storeCc.option.none") },
-    ...(storeCc && !STORE_CC_REGION_OPTIONS.some((option) => option.value === storeCc)
-      ? [{ value: storeCc, label: formatSteamStoreCc(storeCc) }]
-      : []),
-    ...STORE_CC_REGION_OPTIONS.map((option) => ({
-      value: option.value,
-      label: t(option.labelKey),
-    })),
-  ];
+  const storeCcOptions = buildStoreCcOptions(t, storeCc);
   const langOptions = [
     { value: "ru", label: t("settings.language.ru") },
     { value: "en", label: t("settings.language.en") },

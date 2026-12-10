@@ -9,51 +9,14 @@ import { getUserPreferences, getHomepageApiToken } from "@/lib/auth-store";
 import { logDebug } from "@/lib/debug";
 import { getLang, getT } from "@/lib/i18n";
 import { requireSteamSession } from "@/lib/session";
-import { formatSteamStoreCc } from "@/lib/store-cc";
+import { buildStoreCcOptions, formatSteamStoreCc } from "@/lib/store-cc";
+import { parseSavedTarget } from "@/lib/saved-targets";
 import { saveSettings } from "@/app/actions/settings";
 import { createHomepageToken, revokeHomepageToken } from "@/app/actions/homepage-token";
 import { AccountStatsButton } from "@/components/AccountStatsButton";
 import { EarlyAccessBlacklistButton } from "@/components/EarlyAccessBlacklistButton";
 import { FlashParamCleanup } from "@/components/FlashParamCleanup";
 import { getThemePreference, type ThemePreference } from "@/lib/theme-mode";
-
-const SETTINGS_SAVED_TARGETS = new Set<string>([
-  "lang",
-  "theme",
-  "calendar-bg",
-  "card-scale",
-  "steam-save",
-  "steam-save-failed",
-  "steam-remove",
-  "steam-remove-failed",
-  "store-save",
-  "store-save-failed",
-  "store-remove",
-  "store-remove-failed",
-  "proxy-save",
-  "proxy-save-failed",
-  "proxy-remove",
-  "proxy-remove-failed",
-  "proxy-invalid",
-  "settings-save-failed",
-  "homepage-token-created",
-  "homepage-token-failed",
-  "homepage-token-revoked",
-]);
-
-function getSettingsSavedTarget(
-  raw: string | string[] | undefined
-): string | null {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return typeof value === "string" && SETTINGS_SAVED_TARGETS.has(value) ? value : null;
-}
-
-const STORE_CC_REGION_OPTIONS = [
-  { value: "us", labelKey: "settings.storeCc.option.us" },
-  { value: "ua", labelKey: "settings.storeCc.option.ua" },
-  { value: "ru", labelKey: "settings.storeCc.option.ru" },
-  { value: "kz", labelKey: "settings.storeCc.option.kz" },
-] satisfies { value: string; labelKey: string }[];
 
 export default async function SettingsPage({
   searchParams,
@@ -77,20 +40,11 @@ export default async function SettingsPage({
 
   const experimentalCalendarBg = prefs?.experimentalCalendarBg === true;
   const cardScalePct = resolveCalendarCardScalePct(prefs?.calendarCardScalePct);
-  const savedTarget = getSettingsSavedTarget(sp.saved);
+  const savedTarget = parseSavedTarget(sp.saved);
   logDebug("settings.page.render", { savedTarget });
 
   const currentStoreCc = session.storeCc ?? "";
-  const storeCcOptions = [
-    { value: "", label: t("settings.storeCc.option.none") },
-    ...(currentStoreCc && !STORE_CC_REGION_OPTIONS.some((option) => option.value === currentStoreCc)
-      ? [{ value: currentStoreCc, label: formatSteamStoreCc(currentStoreCc) }]
-      : []),
-    ...STORE_CC_REGION_OPTIONS.map((option) => ({
-      value: option.value,
-      label: t(option.labelKey),
-    })),
-  ];
+  const storeCcOptions = buildStoreCcOptions(t, currentStoreCc);
 
   return (
     <section className="settings-page app-shell mt-3">

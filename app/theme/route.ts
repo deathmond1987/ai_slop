@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { cookies } from "next/headers";
 import { logDebug } from "@/lib/debug";
-import { getExternalOrigin, shouldUseSecureSessionCookie } from "@/lib/requestOrigin";
-import { THEME_COOKIE, parseThemePreference } from "@/lib/theme-mode";
+import { setThemePreferenceCookie } from "@/lib/preference-cookies";
+import { getExternalOrigin } from "@/lib/requestOrigin";
 
 function withSettingsSavedTarget(target: string): string {
   try {
@@ -35,21 +34,7 @@ function safeBackUrl(req: NextRequest, referer: string | null): string | null {
 
 export async function POST(req: NextRequest) {
   const form = await req.formData();
-  const preference = parseThemePreference(String(form.get("theme") ?? ""));
-  const cookieStore = await cookies();
-  const secure = shouldUseSecureSessionCookie(req.headers);
-
-  if (preference === "system") {
-    cookieStore.delete(THEME_COOKIE);
-  } else {
-    cookieStore.set(THEME_COOKIE, preference, {
-      path: "/",
-      maxAge: 60 * 60 * 24 * 365,
-      sameSite: "lax",
-      secure,
-      httpOnly: false,
-    });
-  }
+  const preference = await setThemePreferenceCookie(String(form.get("theme") ?? ""));
 
   logDebug("theme.saved", {
     preference,

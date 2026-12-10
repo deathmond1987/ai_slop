@@ -98,15 +98,15 @@ test("target-aware onboarding actions preserve and apply optional fields", () =>
   assert.ok(actionSource.includes("if (settings.proxyUrl) updates.proxyUrl = settings.proxyUrl;"));
   assert.ok(actionSource.includes('"lang"'));
   assert.ok(actionSource.includes('"theme"'));
-  assert.ok(actionSource.includes('import { cookies, headers } from "next/headers";'));
+  assert.ok(actionSource.includes('import { setLangPreferenceCookie, setThemePreferenceCookie } from "@/lib/preference-cookies";'));
   assert.ok(actionSource.includes('saveUserLang,'));
-  assert.ok(actionSource.includes('LANG_COOKIE'));
-  assert.ok(actionSource.includes('shouldUseSecureSessionCookie'));
-  assert.ok(actionSource.includes('import { THEME_COOKIE, parseThemePreference } from "@/lib/theme-mode";'));
+  assert.ok(actionSource.includes('setLangPreferenceCookie(lang)'));
+  assert.ok(!actionSource.includes('LANG_COOKIE'));
+  assert.ok(!actionSource.includes('THEME_COOKIE'));
   assert.ok(actionSource.includes('function applyOnboardingLang'));
   assert.ok(actionSource.includes('saveUserLang(session.steamId, lang)'));
   assert.ok(actionSource.includes('function applyOnboardingTheme'));
-  assert.ok(actionSource.includes("cookieStore.delete(THEME_COOKIE)"));
+  assert.ok(actionSource.includes('setThemePreferenceCookie(String(formData.get("theme") ?? ""))'));
 });
 
 test("onboarding styles center the account row, settings cards, and green enter button", () => {
