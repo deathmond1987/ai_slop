@@ -1,12 +1,15 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { getCalendarFeedToken, getSteamSessionData } from "./auth-store";
+import {
+  getCalendarFeedToken,
+  getSteamSessionData,
+  identifiedSessionFromProfile,
+} from "./auth-store";
 import { getBridgeDeployment, updateBridgePushState } from "./bridge-store";
 import { logDebug, sanitizeDebugError } from "./debug";
 import { buildIcsCalendar } from "./ical";
 import { proxiedFetch, runWithProxyContext } from "./proxy";
 import { collectUpcoming } from "./upcoming";
-import type { IdentifiedSession } from "./types";
 
 const INGEST_TIMEOUT_MS = 30_000;
 const HEALTH_TIMEOUT_MS = 2_500;
@@ -116,20 +119,6 @@ export interface BridgePushResult {
   detail?: string;
 }
 
-function sessionFromProfile(data: {
-  steamId: string;
-  displayName?: string;
-  avatar?: string;
-  apiKey?: string;
-}): IdentifiedSession {
-  return {
-    steamId: data.steamId,
-    displayName: data.displayName,
-    avatar: data.avatar,
-    apiKey: data.apiKey,
-  };
-}
-
 export async function pushCalendarSnapshot(
   steamId: string,
   options: { force?: boolean; now?: () => number } = {}
@@ -143,7 +132,7 @@ export async function pushCalendarSnapshot(
   const profile = await getSteamSessionData(steamId);
   if (!profile?.steamId) return { pushed: false, reason: "no_session" };
 
-  const session = sessionFromProfile(profile);
+  const session = identifiedSessionFromProfile(profile);
 
   let ics: string;
   try {

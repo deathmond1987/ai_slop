@@ -102,7 +102,7 @@ Suspense; оставить layout статичным.
   на ассерты по `components/AppHeader.tsx` (+ негативный ассерт, что layout больше
   не ставит `cardScaleStyle`). `npm run check` — полностью зелёный.
 
-## 3. ICS-фид по токену теряет proxy и storeCc `[ ]`
+## 3. ICS-фид по токену теряет proxy и storeCc `[x]`
 
 **Проблема.** `app/calendar/ics/route.ts` (`sessionFromFeedToken`) строит сессию без
 `proxyUrl` и `storeCc`: фид делает отдельный полный сбор (другой ключ кэша `...:none`),
@@ -110,8 +110,29 @@ Suspense; оставить layout статичным.
 `lib/calendar-bridge.ts:119-131` (`sessionFromProfile`) тоже дропает `storeCc`, но
 сохраняет прокси через `runWithProxyContext` — несогласованно.
 
-**Возможное решение.** Пробрасывать `storeCc`/`proxyUrl` в обе сесси; проверить, что
+**Возможное решение.** Пробрасывать `storeCc`/`proxyUrl` в обе сессии; проверить, что
 кэш-ключи совпадают с UI.
+
+**Реализация (B-lite).**
+- Новый общий хелпер `identifiedSessionFromProfile(data)` в `lib/auth-store.ts`
+  (рядом с `getSteamSessionData`, который уже возвращает расшифрованные `storeCc`/
+  `proxyUrl`): копирует все шесть полей в `IdentifiedSession`.
+- `app/calendar/ics/route.ts`: `sessionFromFeedToken` строит сессию через хелпер —
+  `runWithProxyContext(session.proxyUrl, ...)` получает реальный прокси (wishlist в
+  блокатируемых регионах больше не деградирует), а `upcomingCacheKey` считает тот же
+  `storeCcHash`, что и UI-путь (`requireSteamSession`) → фид переиспользует тёплый
+  кэш вместо отдельного полного сбора.
+- `lib/calendar-bridge.ts`: локальная `sessionFromProfile` удалена, используется тот
+  же хелпер — несогласованность устранена, `storeCc` больше не дропается ни в одном
+  пути сборки сессии из БД.
+- Инвалидация не сломана: `invalidateUserSteamCaches` чистит по префиксу
+  `${UPCOMING_CACHE_PREFIX}${steamId}` — все варианты ключей с любым `storeCc`.
+  Устаревшие записи со «старых» ключей отживут TTL (26ч) сами.
+- Cookie-путь (`requireSteamSession`) не менялся — он уже пробрасывает `storeCc`/
+  `proxyUrl`.
+- Тесты: новый `tests/ics-session-profile.test.ts` — юнит-тесты хелпера (полный
+  набор полей, терпимость к отсутствующим настройкам) + исходник-ассерты, что оба
+  пути сборки используют общий хелпер. `npm run check` — полностью зелёный.
 
 ## 4. Любая ошибка wishlist помечается «приватным» `[ ]`
 

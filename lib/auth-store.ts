@@ -20,7 +20,7 @@ import { EARLY_ACCESS_OWNED_CACHE_PREFIX } from "./early-access-core.ts";
 import { getStatementRow, runStatement } from "./sqlite";
 import { normalizeCalendarCardScalePct } from "./calendar-card-scale";
 import { normalizeSteamStoreCc } from "./store-cc";
-import type { Lang } from "./types";
+import type { IdentifiedSession, Lang } from "./types";
 
 const SESSION_SECRET_KEY = "session_secret";
 const SESSION_TTL_MS = 60 * 60 * 24 * 30 * 1000;
@@ -621,6 +621,23 @@ export async function getSteamSessionData(
     apiKey: settings.apiKey,
     storeCc: settings.storeCc,
     proxyUrl: settings.proxyUrl,
+  };
+}
+
+export function identifiedSessionFromProfile(
+  data: ProfileInput & {
+    apiKey?: string;
+    storeCc?: string;
+    proxyUrl?: string;
+  }
+): IdentifiedSession {
+  return {
+    steamId: data.steamId,
+    displayName: data.displayName,
+    avatar: data.avatar,
+    apiKey: data.apiKey,
+    storeCc: data.storeCc,
+    proxyUrl: data.proxyUrl,
   };
 }
 

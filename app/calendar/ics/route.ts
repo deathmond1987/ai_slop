@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import {
   getSteamIdFromCalendarFeedToken,
   getSteamSessionData,
+  identifiedSessionFromProfile,
 } from "@/lib/auth-store";
 import { logDebug, sanitizeDebugError } from "@/lib/debug";
 import { buildIcsCalendar } from "@/lib/ical";
@@ -26,12 +27,7 @@ async function sessionFromFeedToken(token: string): Promise<IdentifiedSession | 
     return null;
   }
 
-  return {
-    steamId: data.steamId,
-    displayName: data.displayName,
-    avatar: data.avatar,
-    apiKey: data.apiKey,
-  };
+  return identifiedSessionFromProfile(data);
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
