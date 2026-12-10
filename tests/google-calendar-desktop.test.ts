@@ -14,6 +14,14 @@ const subscriptionMenuSource = readFileSync(
   new URL("../components/CalendarSubscriptionMenu.tsx", import.meta.url),
   "utf8",
 );
+const subscriptionLinksSource = readFileSync(
+  new URL("../components/SubscriptionLinks.tsx", import.meta.url),
+  "utf8",
+);
+const bridgeStatusSectionSource = readFileSync(
+  new URL("../components/bridge-status-section.ts", import.meta.url),
+  "utf8",
+);
 const subscriptionTriggerSource = readFileSync(
   new URL("../components/CalendarSubscriptionModalTrigger.tsx", import.meta.url),
   "utf8",
@@ -127,14 +135,14 @@ test("sidecar remote Tauri capability allows local WebView external links", () =
 test("calendar page uses a unified subscription menu", () => {
   assert.ok(pageSource.includes("<CalendarSubscriptionMenu"));
   assert.ok(subscriptionMenuSource.includes('t("calendar.subscribe.menu")'));
-  assert.ok(subscriptionMenuSource.includes('t("calendar.subscribe.google")'));
-  assert.ok(subscriptionMenuSource.includes('t("calendar.subscribe.webcal")'));
-  assert.ok(subscriptionMenuSource.includes('t("calendar.subscribe.ics")'));
-  assert.ok(subscriptionMenuSource.includes('t("calendar.export.ics")'));
-  assert.ok(subscriptionMenuSource.includes('t("calendar.subscribe.create")'));
+  assert.ok(subscriptionLinksSource.includes('t("calendar.subscribe.google")'));
+  assert.ok(subscriptionLinksSource.includes('t("calendar.subscribe.webcal")'));
+  assert.ok(subscriptionLinksSource.includes('t("calendar.subscribe.ics")'));
+  assert.ok(subscriptionLinksSource.includes('t("calendar.export.ics")'));
+  assert.ok(subscriptionLinksSource.includes('t("calendar.subscribe.create")'));
   assert.ok(subscriptionMenuSource.includes('t("calendar.feed.noToken")'));
-  assert.ok(subscriptionMenuSource.includes('action={createCalendarFeedLink}'));
-  assert.ok(subscriptionMenuSource.includes('action={revokeCalendarFeedLink}'));
+  assert.ok(subscriptionLinksSource.includes('action={createCalendarFeedLink}'));
+  assert.ok(subscriptionLinksSource.includes('action={revokeCalendarFeedLink}'));
   assert.ok(subscriptionMenuSource.includes('data-external="true"'));
 });
 
@@ -192,7 +200,14 @@ test("configured-bridge action logs render inside the server menu popover", () =
   assert.ok(subscriptionTriggerSource.includes("useState(Boolean(statusInitialOpen))"));
   assert.ok(statusPopoverSource.includes("notices"));
   assert.ok(
-    subscriptionMenuSource.includes("const modalBridgeNotices = bridgeNoticesInPopover ? null : ("),
+    subscriptionMenuSource.includes(
+      "const popoverBridgeNotices = bridgeNoticesInPopover ? bridgeNotices : null",
+    ),
+  );
+  assert.ok(
+    subscriptionMenuSource.includes(
+      "const modalBridgeNotices = bridgeNoticesInPopover ? null : bridgeNotices",
+    ),
   );
 });
 
@@ -204,9 +219,9 @@ test("bridge connection health streams inside the subscription menu", () => {
       "checkBridgeHealth(bridge?.configured ? bridge.bridgeUrl : undefined, proxyUrl)"
     )
   );
-  assert.ok(subscriptionMenuSource.includes('t("calendar.bridge.status.connection")'));
-  assert.ok(subscriptionMenuSource.includes('t("calendar.bridge.status.online")'));
-  assert.ok(subscriptionMenuSource.includes('t("calendar.bridge.status.offline")'));
+  assert.ok(bridgeStatusSectionSource.includes('t("calendar.bridge.status.connection")'));
+  assert.ok(bridgeStatusSectionSource.includes('t("calendar.bridge.status.online")'));
+  assert.ok(bridgeStatusSectionSource.includes('t("calendar.bridge.status.offline")'));
   for (const dict of [en, ru]) {
     assert.ok(dict["calendar.bridge.status.connection"]);
     assert.ok(dict["calendar.bridge.status.online"]);
@@ -219,7 +234,7 @@ test("google calendar button uses a webcal cid deep link from the verified bridg
   assert.ok(pageSource.includes("googleCalendarImportUrl(bridgeFeedUrl)"));
   assert.ok(!pageSource.includes("googleCalendarImportUrl(publicFeedUrl)"));
   assert.ok(pageSource.includes("bridgeStatus.lastPushAt"));
-  assert.ok(subscriptionMenuSource.includes('t("calendar.subscribe.google")'));
+  assert.ok(subscriptionLinksSource.includes('t("calendar.subscribe.google")'));
   assert.ok(subscriptionMenuSource.includes("webcalFeedUrl"));
 });
 

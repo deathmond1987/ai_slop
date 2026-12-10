@@ -1,18 +1,10 @@
-import {
-  disconnectBridgeAction,
-  redeployBridgeAction,
-  syncBridgeNowAction,
-} from "@/app/actions/bridge";
-import {
-  createCalendarFeedLink,
-  revokeCalendarFeedLink,
-} from "@/app/actions/calendar-feed";
 import { BridgeDeployForm } from "@/components/BridgeDeployForm";
 import { BridgeDeployDraftCleanup } from "@/components/BridgeDeployDraftCleanup";
-import { PendingSubmitButton } from "@/components/PendingSubmitButton";
 import { borderedButtonClass } from "@/components/ui-classes";
-import { CalendarExportButton } from "@/components/CalendarExportButton";
 import { CalendarSubscriptionModalTrigger } from "@/components/CalendarSubscriptionModalTrigger";
+import { BridgeActionsForms } from "@/components/BridgeActionsForms";
+import { FeedCreateActions, SubscriptionLinks } from "@/components/SubscriptionLinks";
+import { buildBridgeStatusSection } from "@/components/bridge-status-section";
 import { getBridgeEvents, type BridgeEvent, type BridgeStatus } from "@/lib/bridge-store";
 import { checkBridgeHealth, fetchBridgeFeedStats } from "@/lib/calendar-bridge";
 import { webcalFeedUrl } from "@/lib/calendar-feed-link";
@@ -33,10 +25,6 @@ const BRIDGE_ERROR_STATUSES = new Set([
   "remote",
   "deploy_in_progress",
 ]);
-
-function formatPushTime(ms: number): string {
-  return `${new Date(ms).toISOString().slice(0, 16).replace("T", " ")} UTC`;
-}
 
 function BridgeLogBox({ events, title }: { events: BridgeEvent[]; title: string }) {
   if (!events.length) return null;
@@ -87,7 +75,6 @@ export async function CalendarSubscriptionMenu({
   ]);
   const borderedLink = borderedButtonClass;
   const stackedButton = `${borderedLink} flex w-full items-center justify-center`;
-  const smallFormButton = borderedLink;
   const calendarBackPath = `/calendar?month=${encodeURIComponent(monthValue)}&view=${encodeURIComponent(view)}`;
   const subscriptionOpenPath = feedPath ? `${feedPath}&open=1` : undefined;
   const feedFlash =
@@ -119,80 +106,21 @@ export async function CalendarSubscriptionMenu({
     <BridgeLogBox events={bridgeEvents ?? []} title={t("calendar.bridge.logs.title")} />
   ) : null;
   const bridgeNoticesInPopover = Boolean(bridgeFlash && bridge?.configured);
-  const popoverBridgeNotices = bridgeNoticesInPopover ? (
-    <>
-      {bridgeFlashBox}
-      {bridgeLogBox}
-    </>
-  ) : null;
-  const modalBridgeNotices = bridgeNoticesInPopover ? null : (
+  const bridgeNotices = (
     <>
       {bridgeFlashBox}
       {bridgeLogBox}
     </>
   );
-  const bridgeButtonStatus =
-    bridge?.configured && (bridgeHealth === "online" || bridgeHealth === "offline")
-      ? bridgeHealth
-      : undefined;
-  const bridgeButtonStatusTitle = bridgeButtonStatus
-    ? `${t("calendar.bridge.status.connection")}: ${
-        bridgeButtonStatus === "online"
-          ? t("calendar.bridge.status.online")
-          : t("calendar.bridge.status.offline")
-      }`
-    : undefined;
-  const bridgeStatusInfo =
-    bridge?.configured && bridgeButtonStatus
-      ? {
-          domain: bridge.domain ?? bridge.bridgeUrl,
-          domainLabel: t("calendar.bridge.deploy.domain"),
-          connectionLabel: t("calendar.bridge.status.connection"),
-          statusLabel:
-            bridgeButtonStatus === "online"
-              ? t("calendar.bridge.status.online")
-              : t("calendar.bridge.status.offline"),
-          lastSyncLabel: t("calendar.bridge.status.lastSync"),
-          lastSyncValue: bridge.lastPushAt
-            ? formatPushTime(bridge.lastPushAt)
-            : t("calendar.bridge.status.never"),
-          googleSyncLabel: t("calendar.bridge.status.googleSync"),
-          googleSyncValue: bridgeFeedStats
-            ? bridgeFeedStats.lastGoogleFetchedAt
-              ? formatPushTime(bridgeFeedStats.lastGoogleFetchedAt)
-              : t("calendar.bridge.status.never")
-            : t("calendar.bridge.status.unknown"),
-        }
-      : undefined;
+  const popoverBridgeNotices = bridgeNoticesInPopover ? bridgeNotices : null;
+  const modalBridgeNotices = bridgeNoticesInPopover ? null : bridgeNotices;
+  const {
+    status: bridgeButtonStatus,
+    statusTitle: bridgeButtonStatusTitle,
+    statusInfo: bridgeStatusInfo,
+  } = buildBridgeStatusSection({ bridge, bridgeHealth, bridgeFeedStats, t });
   const bridgeActionsNode = bridge?.configured ? (
-    <div className="flex flex-col gap-1.5">
-      <form action={syncBridgeNowAction} className="w-full">
-        <input type="hidden" name="month" value={monthValue} />
-        <input type="hidden" name="view" value={view} />
-        <PendingSubmitButton
-          label={t("calendar.bridge.status.syncNow")}
-          className={`${smallFormButton} w-full inline-flex items-center justify-center gap-1 disabled:opacity-60`}
-        />
-      </form>
-      <form action={redeployBridgeAction} className="w-full">
-        <input type="hidden" name="month" value={monthValue} />
-        <input type="hidden" name="view" value={view} />
-        <PendingSubmitButton
-          label={t("calendar.bridge.status.redeploy")}
-          className={`${smallFormButton} w-full inline-flex items-center justify-center gap-1 disabled:opacity-60`}
-        />
-      </form>
-      <form action={disconnectBridgeAction} className="w-full">
-        <input type="hidden" name="month" value={monthValue} />
-        <input type="hidden" name="view" value={view} />
-        <button
-          type="submit"
-          className={`${smallFormButton} w-full inline-flex items-center justify-center text-red-600`}
-        >
-          {t("calendar.bridge.status.disconnect")}
-        </button>
-      </form>
-    </div>
+    <BridgeActionsForms t={t} monthValue={monthValue} view={view} />
   ) : null;
   const bridgeSection = bridge?.configured ? null : (
     <BridgeDeployForm
@@ -243,48 +171,16 @@ export async function CalendarSubscriptionMenu({
       {modalBridgeNotices}
       {bridgeSection}
       {googleHelp}
-      <div className="flex flex-col gap-1.5">
-        {googleUrl && !showGoogleHelp ? (
-          <a
-            href={googleUrl}
-            target="_blank"
-            rel="noreferrer"
-            data-external="true"
-            className={stackedButton}
-          >
-            {t("calendar.subscribe.google")}
-          </a>
-        ) : null}
-        {webcalUrl ? (
-          <a
-            href={webcalUrl}
-            data-external="true"
-            className={stackedButton}
-          >
-            {t("calendar.subscribe.webcal")}
-          </a>
-        ) : null}
-        <a
-          href={subscriptionOpenPath}
-          target="_blank"
-          rel="noreferrer"
-          data-external="true"
-          className={stackedButton}
-        >
-          {t("calendar.subscribe.ics")}
-        </a>
-        <CalendarExportButton
-          label={t("calendar.export.ics")}
-          className={stackedButton}
-        />
-        <form action={revokeCalendarFeedLink} className="w-full">
-          <input type="hidden" name="month" value={monthValue} />
-          <input type="hidden" name="view" value={view} />
-          <button type="submit" className={`${stackedButton} text-red-600`}>
-            {t("calendar.feed.revoke")}
-          </button>
-        </form>
-      </div>
+      <SubscriptionLinks
+        t={t}
+        stackedButton={stackedButton}
+        googleUrl={googleUrl}
+        showGoogleHelp={showGoogleHelp}
+        webcalUrl={webcalUrl}
+        subscriptionOpenPath={subscriptionOpenPath}
+        monthValue={monthValue}
+        view={view}
+      />
     </>
   ) : (
     <>
@@ -292,19 +188,12 @@ export async function CalendarSubscriptionMenu({
       {modalBridgeNotices}
       {bridgeSection}
       <p className="text-xs opacity-70">{t("calendar.feed.noToken")}</p>
-      <div className="flex flex-col gap-1.5">
-        <form action={createCalendarFeedLink} className="w-full">
-          <input type="hidden" name="month" value={monthValue} />
-          <input type="hidden" name="view" value={view} />
-          <button type="submit" className={stackedButton}>
-            {t("calendar.subscribe.create")}
-          </button>
-        </form>
-        <CalendarExportButton
-          label={t("calendar.export.ics")}
-          className={stackedButton}
-        />
-      </div>
+      <FeedCreateActions
+        t={t}
+        stackedButton={stackedButton}
+        monthValue={monthValue}
+        view={view}
+      />
     </>
   );
 

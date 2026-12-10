@@ -14,6 +14,10 @@ const subscriptionMenuSource = readFileSync(
   new URL("../components/CalendarSubscriptionMenu.tsx", import.meta.url),
   "utf8",
 );
+const subscriptionLinksSource = readFileSync(
+  new URL("../components/SubscriptionLinks.tsx", import.meta.url),
+  "utf8",
+);
 const sidecarCapabilities = JSON.parse(
   readFileSync(
     new URL("../desktop/src-tauri/capabilities/sidecar.json", import.meta.url),
@@ -46,15 +50,15 @@ test("calendar export button saves ICS through Tauri when available", () => {
   assert.ok(exportButtonSource.includes("download"));
 });
 
-test("calendar subscription menu uses the Tauri-aware export button", () => {
-  assert.ok(subscriptionMenuSource.includes('import { CalendarExportButton } from "@/components/CalendarExportButton"'));
-  assert.ok(subscriptionMenuSource.includes("<CalendarExportButton"));
-  assert.ok(subscriptionMenuSource.includes('label={t("calendar.export.ics")}'));
+test("calendar subscription links use the Tauri-aware export button", () => {
+  assert.ok(subscriptionLinksSource.includes('import { CalendarExportButton } from "@/components/CalendarExportButton"'));
+  assert.ok(subscriptionLinksSource.includes("<CalendarExportButton"));
+  assert.ok(subscriptionLinksSource.includes('label={t("calendar.export.ics")}'));
 });
 
 test("calendar subscription menu opens subscription ICS inline", () => {
   assert.ok(subscriptionMenuSource.includes("const subscriptionOpenPath = feedPath ? `${feedPath}&open=1` : undefined;"));
-  assert.ok(subscriptionMenuSource.includes("href={subscriptionOpenPath}"));
+  assert.ok(subscriptionLinksSource.includes("href={subscriptionOpenPath}"));
   assert.ok(!subscriptionMenuSource.includes("download"));
 });
 

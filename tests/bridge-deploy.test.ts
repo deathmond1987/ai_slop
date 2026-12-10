@@ -527,7 +527,15 @@ test("bridge i18n keys are present in both languages", () => {
 test("bridge UI and actions are wired together", () => {
   const menuSource = readFileSync(
     new URL("../components/CalendarSubscriptionMenu.tsx", import.meta.url),
-    "utf8"
+    "utf8",
+  );
+  const actionsFormsSource = readFileSync(
+    new URL("../components/BridgeActionsForms.tsx", import.meta.url),
+    "utf8",
+  );
+  const bridgeStatusSectionSource = readFileSync(
+    new URL("../components/bridge-status-section.ts", import.meta.url),
+    "utf8",
   );
   const deployFormSource = readFileSync(
     new URL("../components/BridgeDeployForm.tsx", import.meta.url),
@@ -571,9 +579,10 @@ test("bridge UI and actions are wired together", () => {
     "utf8"
   );
 
-  assert.ok(menuSource.includes("syncBridgeNowAction"));
-  assert.ok(menuSource.includes("redeployBridgeAction"));
-  assert.ok(menuSource.includes("disconnectBridgeAction"));
+  assert.ok(actionsFormsSource.includes("syncBridgeNowAction"));
+  assert.ok(actionsFormsSource.includes("redeployBridgeAction"));
+  assert.ok(actionsFormsSource.includes("disconnectBridgeAction"));
+  assert.ok(!menuSource.includes("syncBridgeNowAction"));
   assert.ok(menuSource.includes("BridgeDeployForm"));
   assert.ok(menuSource.includes("calendar.bridge.flash."));
 
@@ -592,7 +601,7 @@ test("bridge UI and actions are wired together", () => {
   assert.ok(!calendarPageSource.includes("fetchBridgeFeedStats"));
 
   assert.ok(menuSource.includes("bridgeFeedStats"));
-  assert.ok(menuSource.includes("calendar.bridge.status.googleSync"));
+  assert.ok(bridgeStatusSectionSource.includes("calendar.bridge.status.googleSync"));
   assert.ok(popoverSource.includes("googleSyncValue"));
   assert.ok(bridgeLibSource.includes("/ingest/stats"));
   assert.ok(bridgeHandlerSource.includes("/ingest/stats"));
