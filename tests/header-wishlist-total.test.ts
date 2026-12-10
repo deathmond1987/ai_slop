@@ -27,7 +27,7 @@ test("counter status is built once without english label defaults", () => {
   assert.ok(counterStatusSource.includes("export function buildWishlistCounterStatus"));
   assert.ok(counterStatusSource.includes('kind: "money"'));
   assert.ok(counterStatusSource.includes('kind: "placeholder"'));
-  assert.ok(counterSource.includes("buildWishlistCounterStatus(total, pending, refreshing, lang, labels)"));
+  assert.ok(counterSource.includes("buildWishlistCounterStatus(total, pending, refreshing, labels)"));
   assert.ok(!counterSource.includes('= "Refresh"'));
   assert.ok(!counterSource.includes('= "Refreshing…"'));
   assert.ok(!counterSource.includes('= "Calculating…"'));

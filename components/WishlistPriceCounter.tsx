@@ -137,7 +137,7 @@ export function WishlistPriceCounter({
 
   if (!signedIn) return null;
 
-  const status = buildWishlistCounterStatus(total, pending, refreshing, lang, labels);
+  const status = buildWishlistCounterStatus(total, pending, refreshing, labels);
   const { discountTotalCents, hasDiscount, items } = status;
 
   const refreshButton = (

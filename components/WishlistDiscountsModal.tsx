@@ -22,7 +22,7 @@ export function WishlistDiscountsModal({
   const t = tFor(lang);
   const fallbackCurrency = currency ?? items.find((item) => item.currency)?.currency ?? null;
   const savings = totalSavingsCents > 0
-    ? formatMoney(totalSavingsCents, fallbackCurrency, lang)
+    ? formatMoney(totalSavingsCents, fallbackCurrency)
     : null;
 
   return (
@@ -45,11 +45,11 @@ export function WishlistDiscountsModal({
                 initial: item.initialCents,
                 discount_percent: item.discountPercent,
                 final_formatted:
-                  item.finalFormatted ?? formatMoney(item.finalCents, itemCurrency, lang),
+                  item.finalFormatted ?? formatMoney(item.finalCents, itemCurrency),
                 initial_formatted:
                   item.initialFormatted ??
                   (typeof item.initialCents === "number"
-                    ? formatMoney(item.initialCents, itemCurrency, lang)
+                    ? formatMoney(item.initialCents, itemCurrency)
                     : undefined),
               }
             : undefined;

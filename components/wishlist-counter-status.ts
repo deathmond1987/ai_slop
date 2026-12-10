@@ -1,5 +1,4 @@
 import { formatMoney } from "@/lib/i18n-core";
-import type { Lang } from "@/lib/types";
 import type { WishlistItemEntry, WishlistTotalResponse } from "@/lib/wishlist-total";
 
 export type WishlistCounterLabels = {
@@ -33,7 +32,6 @@ export function buildWishlistCounterStatus(
   total: WishlistTotalResponse | null,
   pending: boolean,
   refreshing: boolean,
-  lang: Lang,
   labels: WishlistCounterLabels
 ): WishlistCounterStatus {
   const totalCents = typeof total?.totalCents === "number" ? total.totalCents : undefined;
@@ -58,7 +56,7 @@ export function buildWishlistCounterStatus(
   const derived = { isWorking, totalCents, discountTotalCents, items, hasDiscount };
 
   if (total?.ready && totalCents !== undefined) {
-    return { ...derived, kind: "money", value: formatMoney(totalCents, total.currency, lang) };
+    return { ...derived, kind: "money", value: formatMoney(totalCents, total.currency) };
   }
   if (isWorking) {
     return {

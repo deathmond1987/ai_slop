@@ -1,5 +1,14 @@
 import { formatTemplate } from "@/lib/i18n-core";
-import type { UpcomingGame } from "@/lib/types";
+import { formatMoney } from "@/lib/money";
+import type { SteamPriceOverview, UpcomingGame } from "@/lib/types";
+
+function priceNumberText(
+  price: SteamPriceOverview | undefined,
+  cents: number | undefined
+): string | undefined {
+  if (!price || typeof cents !== "number" || cents <= 0) return undefined;
+  return formatMoney(cents, price.currency);
+}
 
 function priceParts(game: UpcomingGame): {
   priceText?: string;
@@ -8,10 +17,14 @@ function priceParts(game: UpcomingGame): {
 } {
   const price = game.price;
   const discount = typeof price?.discount_percent === "number" ? price.discount_percent : 0;
-  const priceText = price?.final_formatted || price?.initial_formatted;
+  const priceText =
+    priceNumberText(price, price?.final) || price?.final_formatted || price?.initial_formatted;
   return {
     priceText: priceText || undefined,
-    initialPriceText: discount > 0 ? price?.initial_formatted : undefined,
+    initialPriceText:
+      discount > 0
+        ? priceNumberText(price, price?.initial) || price?.initial_formatted
+        : undefined,
     discount,
   };
 }
