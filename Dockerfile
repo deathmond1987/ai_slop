@@ -1,11 +1,11 @@
-FROM node:24-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
 COPY package.json package-lock.json ./
 RUN npm ci
 
-FROM node:24-alpine AS builder
+FROM node:26-alpine AS builder
 WORKDIR /app
 ARG STEAM_CALENDAR_VERSION=
 ENV STEAM_CALENDAR_VERSION=${STEAM_CALENDAR_VERSION}
@@ -17,7 +17,7 @@ COPY . .
 RUN mkdir -p public data
 RUN npm run build
 
-FROM node:24-alpine AS runner
+FROM node:26-alpine AS runner
 WORKDIR /app
 ARG STEAM_CALENDAR_VERSION=
 ENV STEAM_CALENDAR_VERSION=${STEAM_CALENDAR_VERSION}
