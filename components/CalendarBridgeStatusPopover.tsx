@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useDismiss } from "./use-dismiss";
 
 export interface BridgeStatusPopoverInfo {
   domain?: string;
@@ -28,24 +29,7 @@ export function CalendarBridgeStatusPopover({
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    const onMouseDown = (event: MouseEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (panelRef.current?.contains(target)) return;
-      if (target.closest("[data-bridge-status-toggle]")) return;
-      onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("mousedown", onMouseDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("mousedown", onMouseDown);
-    };
-  }, [onClose]);
+  useDismiss(panelRef, onClose, "[data-bridge-status-toggle]");
 
   return (
     <div

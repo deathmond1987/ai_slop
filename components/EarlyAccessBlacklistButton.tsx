@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { EarlyAccessBlacklistEntry } from "@/lib/early-access-core";
 import { proxyImageUrl } from "@/lib/image-url";
 import { formatTemplate, tFor } from "@/lib/i18n-core";
@@ -49,6 +49,13 @@ function EarlyAccessBlacklistModal({ lang, onClose }: { lang: Lang; onClose: () 
   const toggleAll = () => {
     setSelected(allSelected ? new Set() : new Set(entries.map((e) => e.appid)));
   };
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  const someSelected = selected.size > 0 && !allSelected;
+
+  useEffect(() => {
+    const el = selectAllRef.current;
+    if (el) el.indeterminate = someSelected;
+  }, [someSelected]);
 
   const unblock = async () => {
     if (selected.size === 0 || saving) return;
@@ -86,7 +93,7 @@ function EarlyAccessBlacklistModal({ lang, onClose }: { lang: Lang; onClose: () 
       ) : (
         <>
           <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" checked={allSelected} onChange={toggleAll} />
+            <input ref={selectAllRef} type="checkbox" checked={allSelected} onChange={toggleAll} />
             {t("settings.blacklist.selectAll")}
           </label>
           <ul className="flex flex-col gap-1">

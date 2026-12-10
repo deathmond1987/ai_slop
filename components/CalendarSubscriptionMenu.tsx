@@ -10,6 +10,7 @@ import {
 import { BridgeDeployForm } from "@/components/BridgeDeployForm";
 import { BridgeDeployDraftCleanup } from "@/components/BridgeDeployDraftCleanup";
 import { PendingSubmitButton } from "@/components/PendingSubmitButton";
+import { borderedButtonClass } from "@/components/ui-classes";
 import { CalendarExportButton } from "@/components/CalendarExportButton";
 import { CalendarSubscriptionModalTrigger } from "@/components/CalendarSubscriptionModalTrigger";
 import { getBridgeEvents, type BridgeEvent, type BridgeStatus } from "@/lib/bridge-store";
@@ -84,8 +85,7 @@ export async function CalendarSubscriptionMenu({
     checkBridgeHealth(bridge?.configured ? bridge.bridgeUrl : undefined, proxyUrl),
     fetchBridgeFeedStats(steamId),
   ]);
-  const borderedLink =
-    "rounded border border-[var(--surface-border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--foreground)] hover:bg-[var(--surface-muted)]";
+  const borderedLink = borderedButtonClass;
   const stackedButton = `${borderedLink} flex w-full items-center justify-center`;
   const smallFormButton = borderedLink;
   const calendarBackPath = `/calendar?month=${encodeURIComponent(monthValue)}&view=${encodeURIComponent(view)}`;

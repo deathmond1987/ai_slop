@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { tFor, monthName } from "@/lib/i18n";
+import { tFor, formatMonthYear } from "@/lib/i18n";
 import { shiftMonth } from "@/lib/calendar";
 import { buildQuery } from "@/lib/pagination";
 import type { Lang } from "@/lib/types";
@@ -7,10 +7,6 @@ import type { Lang } from "@/lib/types";
 function monthHref(year: number, month1: number, query?: Record<string, unknown>) {
   const monthValue = `${year}-${String(month1).padStart(2, "0")}`;
   return `/calendar?${buildQuery({ ...query, month: monthValue, view: "grid" })}`;
-}
-
-function monthLabel(lang: Lang, year: number, month1: number) {
-  return `${monthName(lang, month1 - 1)} ${year}`;
 }
 
 export function MonthSideNav({
@@ -30,8 +26,8 @@ export function MonthSideNav({
   return (
     <Link
       href={monthHref(target.year, target.month1, query)}
-      aria-label={monthLabel(lang, target.year, target.month1)}
-      title={monthLabel(lang, target.year, target.month1)}
+      aria-label={formatMonthYear(lang, target.month1, target.year)}
+      title={formatMonthYear(lang, target.month1, target.year)}
       className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 bg-white hover:bg-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-800"
     >
       <svg

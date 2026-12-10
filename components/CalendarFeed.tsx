@@ -10,7 +10,7 @@ import {
 } from "@/lib/calendar";
 import { logDebug } from "@/lib/debug";
 import { calendarSideQueryValue, type CalendarSide } from "@/lib/display-mode";
-import { formatTemplate, monthName, tFor, weekdayNames } from "@/lib/i18n";
+import { formatMonthYear, formatTemplate, tFor, weekdayNames } from "@/lib/i18n";
 import { loadCalendarFeedData } from "@/lib/calendar-feed-data";
 import type { CalendarView } from "@/lib/display-mode";
 import type { IdentifiedSession, Lang, UpcomingGame } from "@/lib/types";
@@ -105,7 +105,7 @@ export async function CalendarFeed({
           group.kind === "month"
             ? {
                 key: group.key,
-                label: `${monthName(lang, group.month1 - 1)} ${group.year}`,
+                label: formatMonthYear(lang, group.month1, group.year),
                 dates: group.dates,
               }
             : {
@@ -167,7 +167,7 @@ export async function CalendarFeed({
                 month1={month1}
                 grid={grid}
                 byDate={byDate}
-                monthLabel={`${monthName(lang, month1 - 1)} ${year}`}
+                monthLabel={formatMonthYear(lang, month1, year)}
                 weekdays={weekdayNames(lang)}
                 nav={{
                   prev: <MonthSideNav lang={lang} year={year} month1={month1} direction="prev" query={query} />,

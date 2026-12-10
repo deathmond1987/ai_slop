@@ -10,6 +10,7 @@ export {
   LANG_COOKIE,
   tFor,
   monthName,
+  formatMonthYear,
   weekdayNames,
   formatPlaytime,
   formatDate,

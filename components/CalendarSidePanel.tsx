@@ -14,7 +14,9 @@ import {
 } from "@/lib/display-mode-core";
 import type { Lang, UpcomingGame } from "@/lib/types";
 import { EarlyAccessSection } from "./EarlyAccessSection";
+import { Spinner } from "./Spinner";
 import { TBDSection } from "./TBDSection";
+import { borderedButtonActiveClass, borderedButtonClass } from "./ui-classes";
 
 const EARLY_ACCESS_POLL_MS = 1500;
 
@@ -48,10 +50,6 @@ export function CalendarSidePanel({
     });
     return `/calendar?${params.toString()}`;
   };
-  const inactive =
-    "rounded border border-[var(--surface-border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--foreground)] hover:bg-[var(--surface-muted)]";
-  const active =
-    "rounded border border-blue-500 bg-blue-600 px-2 py-1 text-xs text-white hover:bg-blue-700";
 
   const [earlyAccessGames, setEarlyAccessGames] = useState<UpcomingGame[]>([]);
   const [earlyAccessLoading, setEarlyAccessLoading] = useState(true);
@@ -147,7 +145,7 @@ export function CalendarSidePanel({
           href={hrefFor("tbd")}
           title={t("calendar.tbd.title")}
           aria-current={side === "tbd" ? "page" : undefined}
-          className={side === "tbd" ? active : inactive}
+          className={side === "tbd" ? borderedButtonActiveClass : borderedButtonClass}
         >
           <span className="calendar-side-tab-label">{t("calendar.sideTab.tbd")}</span>
           <span className="calendar-side-tab-count">{tbdGames.length}</span>
@@ -156,15 +154,12 @@ export function CalendarSidePanel({
           href={hrefFor("earlyAccess")}
           title={t("calendar.earlyAccess.title")}
           aria-current={side === "earlyAccess" ? "page" : undefined}
-          className={side === "earlyAccess" ? active : inactive}
+          className={side === "earlyAccess" ? borderedButtonActiveClass : borderedButtonClass}
         >
           <span className="calendar-side-tab-label">{t("calendar.sideTab.earlyAccess")}</span>
           <span className="calendar-side-tab-count" aria-live="polite">
             {earlyAccessLoading ? (
-              <span
-                aria-hidden="true"
-                className="calendar-side-tab-spinner inline-block h-2.5 w-2.5 animate-spin rounded-full border-2 border-current border-t-transparent"
-              />
+              <Spinner className="calendar-side-tab-spinner" />
             ) : (
               earlyAccessGames.length
             )}

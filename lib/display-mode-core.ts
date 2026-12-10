@@ -19,6 +19,18 @@ export function calendarSideQueryValue(side: CalendarSide): "tbd" | "early-acces
   return side === "earlyAccess" ? "early-access" : "tbd";
 }
 
+export function monthFromFormData(formData: FormData): string | undefined {
+  const raw = formData.get("month");
+  if (typeof raw !== "string" || !/^\d{4}-\d{2}$/.test(raw)) return undefined;
+  const month = Number(raw.slice(5, 7));
+  return month >= 1 && month <= 12 ? raw : undefined;
+}
+
+export function viewFromFormData(formData: FormData): CalendarView {
+  const raw = formData.get("view");
+  return parseView(typeof raw === "string" ? raw : undefined) ?? "grid";
+}
+
 const MONTH_MIN_YEAR = 1970;
 const MONTH_MAX_YEARS_AHEAD = 50;
 

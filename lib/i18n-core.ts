@@ -54,6 +54,10 @@ export function monthName(lang: Lang, monthIndex: number) {
   return MONTHS[lang][monthIndex];
 }
 
+export function formatMonthYear(lang: Lang, month1: number, year: number) {
+  return `${monthName(lang, month1 - 1)} ${year}`;
+}
+
 export function weekdayNames(lang: Lang) {
   return WEEKDAYS[lang];
 }

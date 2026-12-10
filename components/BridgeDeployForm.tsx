@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { deployBridgeAction } from "@/app/actions/bridge";
-import { BridgeDeploySubmitButton } from "@/components/BridgeDeploySubmitButton";
+import { PendingSubmitButton } from "@/components/PendingSubmitButton";
 import {
   EMPTY_BRIDGE_DEPLOY_DRAFT,
   getBridgeDeployDraftSnapshot,
@@ -147,9 +147,10 @@ export function BridgeDeployForm({
               className={inputClass}
             />
           </label>
-          <BridgeDeploySubmitButton
-            idleLabel={labels.submit}
+          <PendingSubmitButton
+            label={labels.submit}
             pendingLabel={labels.pending}
+            className="inline-flex items-center gap-1 rounded border border-[var(--surface-border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--foreground)] hover:bg-[var(--surface-muted)] disabled:opacity-60"
           />
         </form>
       </div>

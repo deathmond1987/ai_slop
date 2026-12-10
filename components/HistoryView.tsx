@@ -8,7 +8,7 @@ import {
   type HistoryGame,
   type HistoryResult,
 } from "@/lib/history-core";
-import { formatTemplate, monthName, tFor } from "@/lib/i18n-core";
+import { formatMonthYear, formatTemplate, tFor } from "@/lib/i18n-core";
 import type { Lang, UpcomingGame } from "@/lib/types";
 import { GameCard } from "./GameCard";
 
@@ -137,7 +137,7 @@ export function HistoryView({ lang }: { lang: Lang }) {
     body = months.map((monthGames, index) => (
       <section key={index} className="history-month">
         <h2 className="history-month-title">
-          {monthName(lang, index)} {active.year}
+          {formatMonthYear(lang, index + 1, active.year)}
           <span className="history-month-count">{monthGames.length || ""}</span>
         </h2>
         {monthGames.length ? (

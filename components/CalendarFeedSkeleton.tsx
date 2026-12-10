@@ -1,8 +1,5 @@
 import type { CalendarView } from "@/lib/display-mode";
-
-function SkeletonBlock({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded bg-zinc-200 dark:bg-zinc-800 ${className}`} />;
-}
+import { SkeletonBlock } from "./SkeletonBlock";
 
 export function CalendarFeedSkeleton({ view }: { view: CalendarView }) {
   return (

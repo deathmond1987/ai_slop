@@ -22,20 +22,9 @@ import {
   saveBridgeDeployment,
 } from "@/lib/bridge-store";
 import { logDebug } from "@/lib/debug";
-import { parseView } from "@/lib/display-mode";
+import { monthFromFormData, viewFromFormData } from "@/lib/display-mode";
 import { runWithProxyContext } from "@/lib/proxy";
 import { requireSteamSession } from "@/lib/session";
-
-function monthFromFormData(formData: FormData): string | undefined {
-  const raw = formData.get("month");
-  if (typeof raw !== "string" || !/^\d{4}-\d{2}$/.test(raw)) return undefined;
-  const month = Number(raw.slice(5, 7));
-  return month >= 1 && month <= 12 ? raw : undefined;
-}
-
-function viewFromFormData(formData: FormData): string {
-  return parseView(stringField(formData, "view")) ?? "grid";
-}
 
 function redirectBridge(status: string, formData?: FormData): never {
   const params = new URLSearchParams({ bridge: status });

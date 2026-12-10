@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { tFor } from "@/lib/i18n";
 import { calendarSideQueryValue, type CalendarSide, type CalendarView } from "@/lib/display-mode";
 import type { Lang } from "@/lib/types";
+import { borderedButtonActiveClass, borderedButtonClass } from "./ui-classes";
 
 export function CalendarViewToggle({
   lang,
@@ -21,23 +22,19 @@ export function CalendarViewToggle({
 }) {
   const t = tFor(lang);
   const monthValue = `${year}-${String(month1).padStart(2, "0")}`;
-  const inactive =
-    "rounded border border-[var(--surface-border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--foreground)] hover:bg-[var(--surface-muted)]";
-  const active =
-    "rounded border border-blue-500 bg-blue-600 px-2 py-1 text-xs text-white hover:bg-blue-700";
 
   return (
     <form action={setCalendarView} className="flex flex-wrap gap-1">
       <input type="hidden" name="month" value={monthValue} />
       <input type="hidden" name="side" value={calendarSideQueryValue(side)} />
-      <button type="submit" name="view" value="grid" className={view === "grid" ? active : inactive}>
+      <button type="submit" name="view" value="grid" className={view === "grid" ? borderedButtonActiveClass : borderedButtonClass}>
         {t("calendar.title")}
       </button>
-      <button type="submit" name="view" value="list" className={view === "list" ? active : inactive}>
+      <button type="submit" name="view" value="list" className={view === "list" ? borderedButtonActiveClass : borderedButtonClass}>
         {t("calendar.view.list")}
         {countSlot}
       </button>
-      <button type="submit" name="view" value="history" className={view === "history" ? active : inactive}>
+      <button type="submit" name="view" value="history" className={view === "history" ? borderedButtonActiveClass : borderedButtonClass}>
         {t("calendar.view.history")}
       </button>
     </form>

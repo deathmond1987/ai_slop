@@ -578,7 +578,7 @@ test("bridge UI and actions are wired together", () => {
   assert.ok(menuSource.includes("calendar.bridge.flash."));
 
   assert.ok(deployFormSource.includes("deployBridgeAction"));
-  assert.ok(deployFormSource.includes("BridgeDeploySubmitButton"));
+  assert.ok(deployFormSource.includes("PendingSubmitButton"));
   assert.ok(deployFormSource.includes('name="domain"'));
   assert.ok(deployFormSource.includes('name="sshHost"'));
   assert.ok(deployFormSource.includes('name="sshUser"'));

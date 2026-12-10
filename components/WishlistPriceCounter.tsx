@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/i18n-core";
 import type { Lang } from "@/lib/types";
 import type { WishlistTotalResponse } from "@/lib/wishlist-total";
+import { Spinner } from "./Spinner";
 import { WishlistDiscountsModal } from "./WishlistDiscountsModal";
 
 function mergeTotalResponse(
@@ -185,22 +186,12 @@ export function WishlistPriceCounter({
       aria-label={refreshing ? refreshingLabel : refreshLabel}
       className="inline-flex items-center gap-1 rounded border border-zinc-300 dark:border-zinc-700 px-2 py-0.5 text-xs hover:bg-zinc-200 dark:hover:bg-zinc-800 disabled:opacity-60"
     >
-      {refreshing ? (
-        <span
-          aria-hidden="true"
-          className="inline-block h-2.5 w-2.5 animate-spin rounded-full border-2 border-current border-t-transparent"
-        />
-      ) : null}
+      {refreshing ? <Spinner /> : null}
       <span>{refreshing ? refreshingLabel : refreshLabel}</span>
     </button>
   );
 
-  const statusSpinner = isWorking ? (
-    <span
-      aria-hidden="true"
-      className="inline-block h-2.5 w-2.5 animate-spin rounded-full border-2 border-current border-t-transparent"
-    />
-  ) : null;
+  const statusSpinner = isWorking ? <Spinner /> : null;
 
   const statusContent = (
     <span className="inline-flex items-center gap-1" aria-live="polite">

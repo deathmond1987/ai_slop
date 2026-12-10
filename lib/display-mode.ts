@@ -13,6 +13,8 @@ export {
   parseCalendarSide,
   parseMonth,
   calendarSideQueryValue,
+  monthFromFormData,
+  viewFromFormData,
   type CalendarView,
   type CalendarSide,
 } from "./display-mode-core";

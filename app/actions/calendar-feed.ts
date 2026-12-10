@@ -8,20 +8,8 @@ import {
 } from "@/lib/auth-store";
 import { notifyBridgeRevocation, pushCalendarSnapshot } from "@/lib/calendar-bridge";
 import { logDebug } from "@/lib/debug";
-import { parseView } from "@/lib/display-mode";
+import { monthFromFormData, viewFromFormData } from "@/lib/display-mode";
 import { requireSteamSession } from "@/lib/session";
-
-function monthFromFormData(formData: FormData): string | undefined {
-  const raw = formData.get("month");
-  if (typeof raw !== "string" || !/^\d{4}-\d{2}$/.test(raw)) return undefined;
-  const month = Number(raw.slice(5, 7));
-  return month >= 1 && month <= 12 ? raw : undefined;
-}
-
-function viewFromFormData(formData: FormData): "grid" | "list" | "history" {
-  const raw = formData.get("view");
-  return parseView(typeof raw === "string" ? raw : undefined) ?? "grid";
-}
 
 function redirectFeedLink(
   status: "created" | "revoked" | "create_failed",

@@ -28,6 +28,14 @@ export function ModalShell({
   const close = useCallback(() => onClose(), [onClose]);
 
   useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const dialog = dialogRef.current;
     dialog?.focus();
@@ -80,9 +88,6 @@ export function ModalShell({
       className="fixed inset-0 z-50 bg-black/60 outline-none"
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
-      }}
-      onKeyUp={(e) => {
-        if (e.key === "Escape") close();
       }}
     >
       <div
