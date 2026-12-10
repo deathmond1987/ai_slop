@@ -2,7 +2,7 @@ import type { GetItemsEarlyAccessItem } from "./early-access-getitems-core.ts";
 import { steamAppUrl } from "./steam-app.ts";
 
 /** GetItems type 0 = game. Tools, soundtracks, standalone MP clients etc. are hidden. */
-export const HISTORY_GAME_ITEM_TYPE = 0;
+const HISTORY_GAME_ITEM_TYPE = 0;
 
 export interface HistoryGame {
   appid: number;

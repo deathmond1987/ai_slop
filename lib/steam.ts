@@ -156,7 +156,7 @@ async function jsonFetch(url: string, timeoutMs = steamFetchTimeoutMs()): Promis
   }
 }
 
-export async function getPlayerSummaries(steamIds: string[], key?: string): Promise<PlayerSummary[]> {
+async function getPlayerSummaries(steamIds: string[], key?: string): Promise<PlayerSummary[]> {
   const params = new URLSearchParams({ steamids: steamIds.join(",") });
   if (key) params.set("key", key);
   const data = (await jsonFetch(`${API}/ISteamUser/GetPlayerSummaries/v2/?${params}`)) as {

@@ -70,7 +70,7 @@ export function isValidReleaseDate(value: unknown): value is string {
 }
 
 /** Release-day games the user placed on the calendar from the Early Access panel. */
-export function manualEntryToUpcoming(entry: ManualReleaseDateEntry): UpcomingGame {
+function manualEntryToUpcoming(entry: ManualReleaseDateEntry): UpcomingGame {
   return {
     appid: entry.appid,
     name: entry.name,

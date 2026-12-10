@@ -89,7 +89,6 @@ next-env.d.ts
 
 # browser/playwright caches
 /browser-root/
-/browser-root/
 /.browser-root/
 /.fontconfig-cache/
 /.pkgs/

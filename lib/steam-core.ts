@@ -15,30 +15,30 @@ export const APP_DETAILS_VOLATILE_TTL_MS = 15 * 60 * 1000;
 export const APP_DETAILS_CACHE_PREFIX = "appdetails:v2:";
 export const OWNED_CACHE_PREFIX = "owned:";
 export const OWNED_TTL_MS = 10 * 60 * 1000;
-export const STEAM_PROFILE_TTL_MS = 24 * 60 * 60 * 1000;
-export const STEAM_PROFILE_NEGATIVE_TTL_MS = 30 * 60 * 1000;
+const STEAM_PROFILE_TTL_MS = 24 * 60 * 60 * 1000;
+const STEAM_PROFILE_NEGATIVE_TTL_MS = 30 * 60 * 1000;
 export const STEAM_PROFILE_CACHE_PREFIX = "steamprofile:";
 export const STEAM_FETCH_TIMEOUT_MS = 15000;
-export const STEAM_PROFILE_TIMEOUT_MS = 8000;
+const STEAM_PROFILE_TIMEOUT_MS = 8000;
 export const STEAM_APPDETAILS_TIMEOUT_MS = 10000;
 export const STEAM_APPDETAILS_FALLBACK_TIMEOUT_MS = 6000;
 export const STEAM_APPDETAILS_CONCURRENCY = 8;
-export const STEAM_APPDETAILS_RETRY_DEFAULT_ENABLED = true;
+const STEAM_APPDETAILS_RETRY_DEFAULT_ENABLED = true;
 export const STEAM_APPDETAILS_RETRY_DELAY_MS = 30_000;
 export const STEAM_APPDETAILS_RETRY_MAX_ATTEMPTS = 2;
 export const STEAM_APPDETAILS_RETRY_QUEUE_MAX = 500;
 export const STEAM_APPDETAILS_RETRY_STEAM_IDS_MAX = 20;
 
 export const STEAM_STORE_RATE_LIMIT_MAX_REQUESTS = 300;
-export const STEAM_STORE_RATE_LIMIT_MAX_REQUESTS_MAX = 1000;
+const STEAM_STORE_RATE_LIMIT_MAX_REQUESTS_MAX = 1000;
 export const STEAM_STORE_RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000;
-export const STEAM_STORE_RATE_LIMIT_WINDOW_MAX_MS = 30 * 60 * 1000;
+const STEAM_STORE_RATE_LIMIT_WINDOW_MAX_MS = 30 * 60 * 1000;
 export const STEAM_STORE_RATE_LIMIT_MIN_INTERVAL_MS = 200;
-export const STEAM_STORE_RATE_LIMIT_MIN_INTERVAL_MAX_MS = 30000;
+const STEAM_STORE_RATE_LIMIT_MIN_INTERVAL_MAX_MS = 30000;
 export const STEAM_STORE_RATE_LIMIT_COOLDOWN_MS = 5 * 60 * 1000;
 export const STEAM_STORE_RATE_LIMIT_COOLDOWN_MAX_MS = 30 * 60 * 1000;
 export const STEAM_STORE_RATE_LIMIT_MAX_WAIT_MS = 15000;
-export const STEAM_STORE_RATE_LIMIT_MAX_WAIT_MAX_MS = 30000;
+const STEAM_STORE_RATE_LIMIT_MAX_WAIT_MAX_MS = 30000;
 
 function parsePositiveInt(value: string | undefined, fallback: number): number {
   const parsed = Number(value);
@@ -216,7 +216,7 @@ function isVolatileSteamReleaseDate(date: string): boolean {
   return YEAR_ONLY_RE.test(value) || YEAR_MONTH_RE.test(value) || PLACEHOLDER_YEAR_END_RE.test(value);
 }
 
-export function steamApiKeyHash(key: string, cached?: string): string {
+function steamApiKeyHash(key: string, cached?: string): string {
   return keyHash(key, cached);
 }
 

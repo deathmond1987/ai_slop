@@ -43,7 +43,7 @@ export interface WishlistResultStatusLike {
 
 const STEAM_ASSET_BASE = "https://shared.fastly.steamstatic.com/store_item_assets/";
 export const WISHLIST_PAGE_FALLBACK_DEFAULT_ENABLED = false;
-export const WISHLIST_FETCH_TIMEOUT_DEFAULT_MS = 10000;
+const WISHLIST_FETCH_TIMEOUT_DEFAULT_MS = 10000;
 
 function parseWishlistBooleanEnv(value: string | undefined, fallback: boolean): boolean {
   if (value === undefined) return fallback;
@@ -243,7 +243,7 @@ function asNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-export function parseQueries(html: string): Record<string, unknown>[] {
+function parseQueries(html: string): Record<string, unknown>[] {
   const $ = cheerio.load(html);
   const element = $("#valve-ssr-data");
   const raw = element.text().trim() || element.html() || element.attr("data-valve-ssr-data");
@@ -274,19 +274,19 @@ export function parseQueries(html: string): Record<string, unknown>[] {
   return queryData.queries.filter(isRecord);
 }
 
-export function queryName(query: Record<string, unknown>): string {
+function queryName(query: Record<string, unknown>): string {
   return Array.isArray(query.queryKey) && typeof query.queryKey[0] === "string"
     ? query.queryKey[0]
     : "";
 }
 
-export function querySlot(query: Record<string, unknown>, index: number): string | undefined {
+function querySlot(query: Record<string, unknown>, index: number): string | undefined {
   if (!Array.isArray(query.queryKey)) return undefined;
   const value = query.queryKey[index];
   return typeof value === "string" || typeof value === "number" ? String(value) : undefined;
 }
 
-export function getQueryState(query: Record<string, unknown>): Record<string, unknown> | null {
+function getQueryState(query: Record<string, unknown>): Record<string, unknown> | null {
   return isRecord(query.state) ? query.state : null;
 }
 
@@ -296,16 +296,16 @@ interface WishlistPageQueryIndex {
   storeItemQueries: Map<string, Record<string, unknown>>;
 }
 
-export function storeItemCacheKey(appid: number, part: string): string {
+function storeItemCacheKey(appid: number, part: string): string {
   return `${appid}:${part}`;
 }
 
-export function appidFromAppSlot(value: unknown): number | null {
+function appidFromAppSlot(value: unknown): number | null {
   if (typeof value !== "string" || !value.startsWith("app_")) return null;
   return parseAppid(value.slice(4)) ?? null;
 }
 
-export function buildWishlistPageQueryIndex(
+function buildWishlistPageQueryIndex(
   queries: Record<string, unknown>[],
   steamId: string
 ): WishlistPageQueryIndex {
@@ -340,14 +340,14 @@ export function buildWishlistPageQueryIndex(
   return index;
 }
 
-export function getQueryData(query: Record<string, unknown> | undefined): Record<string, unknown> | null {
+function getQueryData(query: Record<string, unknown> | undefined): Record<string, unknown> | null {
   if (!query) return null;
   const state = getQueryState(query);
   if (!state || state.status === "error") return null;
   return isRecord(state.data) ? state.data : null;
 }
 
-export function getWishlistItems(
+function getWishlistItems(
   query: Record<string, unknown> | undefined
 ): Record<string, unknown>[] {
   if (!query) return [];
@@ -367,7 +367,7 @@ function getQueryCount(query: Record<string, unknown> | undefined): number | nul
   return null;
 }
 
-export function getCoverImage(data: Record<string, unknown> | null): string | undefined {
+function getCoverImage(data: Record<string, unknown> | null): string | undefined {
   if (!data) return undefined;
   const assetFormat = asString(data.asset_url_format);
   const filename =
@@ -379,7 +379,7 @@ export function getCoverImage(data: Record<string, unknown> | null): string | un
   return `${STEAM_ASSET_BASE}${assetFormat.replace(/\$\{FILENAME\}/g, filename)}`;
 }
 
-export function getReleaseText(data: Record<string, unknown> | null): string | undefined {
+function getReleaseText(data: Record<string, unknown> | null): string | undefined {
   if (!data) return undefined;
   const customReleaseDateMessage = asString(data.custom_release_date_message);
   const steamReleaseDate = asNumber(data.steam_release_date);

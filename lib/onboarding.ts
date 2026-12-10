@@ -60,7 +60,7 @@ export function pendingSettingsFromFormData(formData: FormData): PendingOnboardi
   };
 }
 
-export async function encryptPendingOnboardingSettings(
+async function encryptPendingOnboardingSettings(
   settings: PendingOnboardingSettings
 ): Promise<string> {
   const key = pendingEncryptionKey(await getOrCreateSessionSecret());
@@ -76,7 +76,7 @@ export async function encryptPendingOnboardingSettings(
   return [iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), ciphertext.toString("base64url")].join(".");
 }
 
-export async function decryptPendingOnboardingSettings(
+async function decryptPendingOnboardingSettings(
   raw: string
 ): Promise<PendingOnboardingSettings | null> {
   try {

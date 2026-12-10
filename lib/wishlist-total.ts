@@ -227,7 +227,7 @@ function applySteamDateFields(
   if (knownDateSource(scratch.dateSource)) fields.dateSource = scratch.dateSource;
 }
 
-export function wishlistCardFieldsFromCacheItem(
+function wishlistCardFieldsFromCacheItem(
   item: WishlistCacheItemLike
 ): WishlistCardFields {
   const fields: WishlistCardFields = {};
@@ -242,7 +242,7 @@ export function wishlistCardFieldsFromCacheItem(
   return fields;
 }
 
-export function wishlistCardFieldsFromAppDetails(
+function wishlistCardFieldsFromAppDetails(
   details: WishlistCacheDetailsLike | null | undefined
 ): WishlistCardFields {
   const fields: WishlistCardFields = {};
@@ -310,7 +310,7 @@ export function wishlistCardFieldsFromUpcomingGame(
   });
 }
 
-export function mergeWishlistCardFields(
+function mergeWishlistCardFields(
   currentRaw: WishlistCardFields,
   secondaryRaw: WishlistCardFields
 ): WishlistCardFields {
@@ -570,7 +570,7 @@ export function mergeWishlistPriceCandidates(
   return merged;
 }
 
-export function discountPercentOf(price: SteamPriceOverview, initial: number, final: number): number {
+function discountPercentOf(price: SteamPriceOverview, initial: number, final: number): number {
   if (typeof price.discount_percent === "number" && price.discount_percent > 0) {
     return price.discount_percent;
   }

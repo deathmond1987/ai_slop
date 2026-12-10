@@ -5,9 +5,8 @@ import { proxiedFetch } from "./proxy";
 
 export const DEFAULT_BRIDGE_IMAGE_REPO = "ghcr.io/deathmond1987/steam-calendar-bridge";
 export const DEFAULT_REMOTE_DIR = "/opt/steam-calendar-bridge";
-export const DEFAULT_IMAGE_TAG = "latest";
-export const DEFAULT_SSH_PORT = 22;
-export const DEFAULT_BRIDGE_PORT = 3001;
+const DEFAULT_IMAGE_TAG = "latest";
+const DEFAULT_BRIDGE_PORT = 3001;
 
 const DOMAIN_RE = /^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/;
 const SSH_USER_RE = /^[A-Za-z0-9_-]{1,64}$/;

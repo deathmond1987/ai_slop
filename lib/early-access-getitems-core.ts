@@ -1,15 +1,15 @@
 import type { EarlyAccessGame } from "./early-access-core.ts";
 import { isValidAppid, parseAppid } from "./steam-app.ts";
 
-export const STEAM_GET_ITEMS_URL = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/";
+const STEAM_GET_ITEMS_URL = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/";
 /**
  * Steam rejects 500 ids with HTTP 400, and ~250 seven-digit appids can already
  * hit 414 URI Too Long because input_json travels in the query string.
  */
 export const STEAM_GET_ITEMS_BATCH_MAX = 200;
 /** EResult 15 (AccessDenied): item is delisted or hidden in this store region. */
-export const STEAM_GET_ITEMS_NOT_IN_STORE = 15;
-export const STEAM_GET_ITEMS_ASSET_BASE = "https://shared.akamai.steamstatic.com/store_item_assets/";
+const STEAM_GET_ITEMS_NOT_IN_STORE = 15;
+const STEAM_GET_ITEMS_ASSET_BASE = "https://shared.akamai.steamstatic.com/store_item_assets/";
 
 export interface GetItemsEarlyAccessItem {
   appid: number;

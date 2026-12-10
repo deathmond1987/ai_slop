@@ -24,11 +24,11 @@ const REMOVED_STEAM_TYPES = new Set([
   "series",
 ]);
 
-export const SMALL_LIBRARY_LIMIT = 150;
+const SMALL_LIBRARY_LIMIT = 150;
 export const SMALL_LIBRARY_BASE_SCORE = 1000;
 export const MAX_DETAIL_CANDIDATES = 250;
-export const OWNED_RECENT_WINDOW_MS = 365 * 24 * 60 * 60 * 1000;
-export const HIGH_APPID_UNRELEASED_THRESHOLD = 2_000_000;
+const OWNED_RECENT_WINDOW_MS = 365 * 24 * 60 * 60 * 1000;
+const HIGH_APPID_UNRELEASED_THRESHOLD = 2_000_000;
 
 export interface AppDetailsLike {
   name?: string;
@@ -99,7 +99,7 @@ function setScore(candidateScores: Map<number, number>, appid: number, score: nu
   candidateScores.set(appid, Math.max(candidateScores.get(appid) ?? 0, score));
 }
 
-export function isFallbackTitle(name: string | undefined, appid: number): boolean {
+function isFallbackTitle(name: string | undefined, appid: number): boolean {
   if (!name) return true;
   const trimmed = name.trim();
   if (!trimmed) return true;

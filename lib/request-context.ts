@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 
-export const REQUEST_ID_HEADER = "x-request-id";
+const REQUEST_ID_HEADER = "x-request-id";
 const ALTERNATE_REQUEST_ID_HEADER = "request-id";
 const MAX_REQUEST_ID_LENGTH = 256;
 
@@ -19,7 +19,7 @@ function normalizeRequestId(value: string | null | undefined): string | undefine
   return trimmed;
 }
 
-export function createRequestId(): string {
+function createRequestId(): string {
   return randomUUID();
 }
 
@@ -45,7 +45,7 @@ export function runWithRequestId<T>(requestId: string, fn: () => T): T {
 
 
 
-export function withRequestIdHeader(
+function withRequestIdHeader(
   headers?: HeadersInit | null,
   requestId?: string | null
 ): Headers {
