@@ -39,7 +39,11 @@ const MAX_EARLY_OWNED_DETAIL_PREFETCH = 30;
 const TRANSIENT_UPCOMING_TTL_MS = 30_000;
 
 function upcomingResultCacheTtl(value: UpcomingResult): number {
-  if (value.warnings.includes("steamApi") || value.warnings.includes("noApiKey")) {
+  if (
+    value.warnings.includes("steamApi") ||
+    value.warnings.includes("noApiKey") ||
+    value.warnings.includes("wishlistFailed")
+  ) {
     return TRANSIENT_UPCOMING_TTL_MS;
   }
   return upcomingCacheTtlMs();
@@ -102,9 +106,8 @@ async function collectUpcomingUncached(
         hasWishlistKey: Boolean(session.steamId),
         error: sanitizeDebugError(error),
       });
-      candidates.wishlistPrivate = true;
-      candidates.wishlistStatus = "private";
-      candidates.warnings.push("wishlistHidden");
+      candidates.wishlistStatus = "unknown";
+      candidates.warnings.push("wishlistFailed");
     });
 
   let ownedPromise: Promise<Awaited<ReturnType<typeof getOwnedGames>> | null>;

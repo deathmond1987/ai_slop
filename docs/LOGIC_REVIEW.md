@@ -134,7 +134,7 @@ Suspense; оставить layout статичным.
   набор полей, терпимость к отсутствующим настройкам) + исходник-ассерты, что оба
   пути сборки используют общий хелпер. `npm run check` — полностью зелёный.
 
-## 4. Любая ошибка wishlist помечается «приватным» `[ ]`
+## 4. Любая ошибка wishlist помечается «приватным» `[x]`
 
 **Проблема.** `lib/upcoming.ts:95-103`: catch ставит `wishlistPrivate=true`,
 `wishlistStatus="private"`, warning `wishlistHidden` при любом таймауте/сетевой ошибке.
@@ -143,6 +143,30 @@ private/failed есть в `initializeCandidatesFromWishlist`, но catch-пут
 
 **Возможное решение.** В catch — status `"failed"`/warning `wishlistFailed` (как при
 `status === "unknown"`), private только при явном приватном ответе.
+
+**Реализация (A+B).**
+- **A (честная маркировка).** Catch вокруг `fetchWishlist` в `lib/upcoming.ts` больше не
+  помечает вишлист приватным: ставит `wishlistStatus="unknown"` и warning
+  `wishlistFailed` (`wishlistPrivate` остаётся `false`). Обоснование: private
+  определяется внутри самого `fetchWishlist` (`isPrivateApiResult`, `status:"private"`
+  в результате), поэтому кидающееся исключение — временная/неожиданная ошибка, а не
+  приватность. UI теперь показывает «не удалось загрузить» вместо «вишлист приватный».
+- Побочный эффект: `aggregateWishlistGuardReason` (lib/wishlist-core.ts) для временной
+  ошибки возвращает `wishlist_failed` вместо `wishlist_hidden` — тотал вишлиста в шапке
+  больше не блокируется ложным «private» (маппинг закреплён тестами
+  tests/wishlist-status.test.ts); счётчик показывает `unavailableLabel`.
+- **B (короткий негативный кэш).** `wishlistFailed` добавлен в условие transient-TTL
+  (`upcomingResultCacheTtl`, рядом с `steamApi`/`noApiKey`): мягкий TTL 30 c внутри
+  SWR-конверта (жёсткий TTL в БД — по-прежнему 26ч). Ретрай-цикл замыкается сам:
+  следующий заход отдаёт stale мгновенно и пробует пересборку в фоне, не блокируя
+  запрос и не бомбя Steam ретраями в цикле.
+- Добавлен ключ i18n `error.wishlistFailed` в `i18n/en.json`/`i18n/ru.json` — раньше
+  его не было, и `t()` откатывался к сырой строке ключа (сопутствующий предсуществующий
+  баг: обычный unknown-путь тоже пушил warning `wishlistFailed`).
+- Тесты: новый `tests/upcoming-wishlist-failure.test.ts` (исходник-ассерты catch/TTL и
+  наличие ключа в обоих словарях; поведенческий catch-путь недетерминирован — все
+  внутренние сетевые ошибки `fetchWishlist` ловит сама, catch — safety-net).
+  `npm run check` — полностью зелёный.
 
 ## 5. `DLC_TYPES` содержит `"dlc"`, но он исключён `[ ]`
 

@@ -210,6 +210,7 @@
   "error.privateProfile": "Профиль закрыт для внешних запросов. Сделайте его публичным на steamcommunity.com.",
   "error.noApiKey": "Steam API Key не задан. Показан только публичный вишлист.",
   "error.wishlistHidden": "Вишлист недоступен (приватный).",
+  "error.wishlistFailed": "Не удалось загрузить вишлист (ошибка запроса к Steam).",
   "error.steamApi": "Ошибка Steam Web API.",
   "error.wishlistPartial": "Steam отдаёт только первые 30 игр публичного вишлиста без авторизации (показано {shown} из {total}); Steam API key не устраняет это ограничение.",
   "modal.blacklist": "Блеклист",
