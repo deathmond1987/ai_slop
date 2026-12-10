@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { deployBridgeAction } from "@/app/actions/bridge";
 import { BridgeDeploySubmitButton } from "@/components/BridgeDeploySubmitButton";
 import {
@@ -44,6 +44,8 @@ export function BridgeDeployForm({
       getBridgeDeployDraftSnapshot,
       getServerBridgeDeployDraftSnapshot
     ) ?? EMPTY_BRIDGE_DEPLOY_DRAFT;
+
+  const [sshKey, setSshKey] = useState("");
 
   const updateField = (field: keyof BridgeDeployDraft, value: string) => {
     writeBridgeDeployDraft({ ...draft, [field]: value });
@@ -128,8 +130,8 @@ export function BridgeDeployForm({
               spellCheck={false}
               autoComplete="off"
               placeholder={labels.sshKeyPlaceholder}
-              value={draft.sshKey}
-              onChange={(event) => updateField("sshKey", event.target.value)}
+              value={sshKey}
+              onChange={(event) => setSshKey(event.target.value)}
               className={`${inputClass} font-mono`}
             />
           </label>

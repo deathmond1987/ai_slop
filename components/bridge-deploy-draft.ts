@@ -3,7 +3,6 @@ export interface BridgeDeployDraft {
   sshHost: string;
   sshUser: string;
   sshPort: string;
-  sshKey: string;
   remoteDir: string;
 }
 
@@ -12,18 +11,17 @@ export const EMPTY_BRIDGE_DEPLOY_DRAFT: BridgeDeployDraft = {
   sshHost: "",
   sshUser: "",
   sshPort: "22",
-  sshKey: "",
   remoteDir: "",
 };
 
-const DRAFT_KEY = "bridge-deploy-draft-v1";
+const DRAFT_KEY = "bridge-deploy-draft-v2";
+const LEGACY_DRAFT_KEY = "bridge-deploy-draft-v1";
 
 const DRAFT_FIELDS: Array<keyof BridgeDeployDraft> = [
   "domain",
   "sshHost",
   "sshUser",
   "sshPort",
-  "sshKey",
   "remoteDir",
 ];
 
@@ -31,6 +29,7 @@ const listeners = new Set<() => void>();
 
 let cachedRaw: string | null = null;
 let cachedDraft: BridgeDeployDraft | null = null;
+let legacyPurged = false;
 
 function parseDraft(raw: string | null): BridgeDeployDraft | null {
   if (!raw) return null;
@@ -68,6 +67,10 @@ export function subscribeBridgeDeployDraft(listener: () => void): () => void {
 export function getBridgeDeployDraftSnapshot(): BridgeDeployDraft | null {
   if (typeof window === "undefined") return null;
   try {
+    if (!legacyPurged) {
+      legacyPurged = true;
+      window.sessionStorage.removeItem(LEGACY_DRAFT_KEY);
+    }
     const raw = window.sessionStorage.getItem(DRAFT_KEY);
     if (raw !== cachedRaw) {
       cachedRaw = raw;
