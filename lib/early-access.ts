@@ -44,7 +44,6 @@ function createInProgressSessionResult(storeCc: string): EarlyAccessSessionResul
     indexedCount: 0,
     checkedAt: 0,
     partial: true,
-    warnings: [],
   };
 }
 
@@ -66,7 +65,6 @@ function sessionAuthResult(session: SteamSession | null): EarlyAccessSessionAuth
         indexedCount: 0,
         checkedAt: 0,
         partial: false,
-        warnings: ["signed_out"],
       },
     };
   }
@@ -83,7 +81,6 @@ function sessionAuthResult(session: SteamSession | null): EarlyAccessSessionAuth
         indexedCount: 0,
         checkedAt: 0,
         partial: false,
-        warnings: ["missing_steam_api_key"],
       },
     };
   }
@@ -116,7 +113,6 @@ async function buildEarlyAccessGetItemsResult(
       indexedCount: 0,
       checkedAt: 0,
       partial: false,
-      warnings: ["steam_api"],
     };
   }
 
@@ -147,7 +143,6 @@ async function buildEarlyAccessGetItemsResult(
     indexedCount: games.length,
     checkedAt: Date.now(),
     partial,
-    warnings: partial ? ["early_access_getitems_partial"] : [],
   };
 }
 
@@ -173,7 +168,6 @@ function startEarlyAccessSessionBuild(
         indexedCount: 0,
         checkedAt: 0,
         partial: true,
-        warnings: ["early_access_session_failed"],
       };
       await cacheSet(cacheKey, failed, EARLY_ACCESS_NEGATIVE_TTL_MS);
       logDebug("earlyAccess.session.failed", {

@@ -86,7 +86,7 @@ export function Header({
             {displayName ? (
               <span className="text-xs opacity-70 mr-2">{displayName}</span>
             ) : !avatar ? (
-              <span className="text-xs opacity-70 mr-2">Steam user</span>
+              <span className="text-xs opacity-70 mr-2">{t("common.steamUser")}</span>
             ) : null}
             <button
               type="submit"

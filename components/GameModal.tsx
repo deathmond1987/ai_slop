@@ -61,7 +61,7 @@ export function GameModal({
     : game.steamType === "game"
       ? "rounded bg-emerald-200 text-emerald-900 px-2 py-0.5 font-medium"
       : "rounded bg-zinc-200 dark:bg-zinc-800 px-2 py-0.5";
-  const fullgameName = game.fullgame?.name || `Steam App ${game.fullgame?.appid ?? ""}`;
+  const fullgameName = game.fullgame?.name || formatTemplate(t("common.steamApp"), { appid: game.fullgame?.appid ?? "" });
 
   return (
     <ModalOverlay

@@ -80,7 +80,6 @@ export interface EarlyAccessSessionResult {
   indexedCount: number;
   checkedAt: number;
   partial: boolean;
-  warnings: string[];
 }
 
 function readPositiveInt(raw: string | undefined, fallback: number, max?: number): number {

@@ -25,7 +25,7 @@ test("calendar side state is encoded in the query and preserved through view swi
   assert.match(action, /new URLSearchParams\(\{ view, side: calendarSideQueryValue\(side\) \}\)/);
 
   assert.match(toggle, /<input type="hidden" name="side" value=\{calendarSideQueryValue\(side\)\} \/>/);
-  assert.match(toggle, /name="view" value="grid"[\s\S]*\{t\("calendar\.title"\)\}/);
+  assert.match(toggle, /name="view" value="grid"[\s\S]*\{t\("calendar\.view\.grid"\)\}/);
   assert.match(toggle, /\{t\("calendar\.view\.list"\)\}/);
 
   assert.match(page, /const side = parseCalendarSide\(sp\.side\);/);

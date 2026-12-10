@@ -1,5 +1,5 @@
 import { logDebug } from "@/lib/debug";
-import { getT } from "@/lib/i18n";
+import { formatTemplate, getT } from "@/lib/i18n";
 import Link from "next/link";
 
 export default async function AuthError({
@@ -20,9 +20,9 @@ export default async function AuthError({
   const reasonLabel = reasonLabels[reason] ?? t("auth.reason.unknown");
   return (
     <section className="app-shell mt-10 text-center flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Auth error</h1>
+      <h1 className="text-2xl font-semibold">{t("auth.errorTitle")}</h1>
       <p className="opacity-80">{reasonLabel}</p>
-      <p className="opacity-50 text-xs">reason: {reason}</p>
+      <p className="opacity-50 text-xs">{formatTemplate(t("auth.reasonLabel"), { reason })}</p>
       <div className="flex items-center justify-center gap-4">
         <a href="/auth/login" className="underline">
           {t("auth.retry")}

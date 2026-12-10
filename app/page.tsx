@@ -48,7 +48,7 @@ export default async function Home({
   const steamApiKey = pending?.steamApiKey ?? "";
   const storeCc = pending?.storeCc ?? session?.storeCc ?? "";
   const proxyUrl = pending?.proxyUrl ?? "";
-  const accountName = session?.displayName ?? (session?.steamId ? "Steam user" : "");
+  const accountName = session?.displayName ?? (session?.steamId ? t("common.steamUser") : "");
   const storeCcOptions = buildStoreCcOptions(t, storeCc);
   const langOptions = [
     { value: "ru", label: t("settings.language.ru") },

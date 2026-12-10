@@ -28,7 +28,7 @@ export function CalendarViewToggle({
       <input type="hidden" name="month" value={monthValue} />
       <input type="hidden" name="side" value={calendarSideQueryValue(side)} />
       <button type="submit" name="view" value="grid" className={view === "grid" ? borderedButtonActiveClass : borderedButtonClass}>
-        {t("calendar.title")}
+        {t("calendar.view.grid")}
       </button>
       <button type="submit" name="view" value="list" className={view === "list" ? borderedButtonActiveClass : borderedButtonClass}>
         {t("calendar.view.list")}
