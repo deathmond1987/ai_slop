@@ -68,7 +68,7 @@
 - Ограничение: первый вход нового UTC-дня по-прежнему холодный (ключ содержит дату);
   для этого нужен вариант B (фоновый прогрев).
 
-## 2. Root layout блокирует навигацию `[ ]`
+## 2. Root layout блокирует навигацию `[x]`
 
 **Проблема.** `app/layout.tsx:33-47` делает dynamic-чтения на каждый переход
 (cookies/БД/`getWishlistTotalForSession`). По докам Next
@@ -79,6 +79,28 @@ layout с uncached-данными блокирует навигацию без f
 
 **Возможное решение.** Вынести тяжёлые/dynamic части layout в components с собственным
 Suspense; оставить layout статичным.
+
+**Реализация (вариант A).**
+- Новый `components/AppHeader.tsx` (server component): все dynamic-чтения
+  (`getSteamSession`, полный `getLang(session?.steamId)`, `getUserPreferences`,
+  `getWishlistTotalForSession` через `runWithProxyContext`) и рендер `<Header>`.
+- Новый `components/HeaderSkeleton.tsx`: fallback — реальные title/nav/версия/
+  `ThemeToggleButton` + pulse-плейсхолдеры для счётчика и аватара (минимальный CLS).
+- `app/layout.tsx`: в critical path остались только дешёвые cookie-чтения
+  (`getLang()` без steamId для `<html lang>`, `getThemePreference()` для класса);
+  `<Suspense fallback={<HeaderSkeleton/>}><AppHeader theme={theme}/></Suspense>`;
+  инлайн-стиль `--calendar-card-scale` на `<html>` убран — переменная теперь
+  стримится из AppHeader через `<style>:root{...}</style>` (дефолт 0% → factor 1.2
+  совпадает с CSS-дефолтом, у дефолтных пользователей визуальной разницы нет;
+  у пользователей с кастомным масштабом коррекция приходит со стримом шапки).
+- `<html lang>` теперь cookie-only: edge-кейс «prefs.lang задан, но cookies нет»
+  даёт дефолтный lang документа (текст шапки при этом полный — AppHeader считает
+  `getLang(session?.steamId)` с prefs-фолбэком).
+- `generateMetadata` не тронут (тоже зовёт `getSteamSession`, но metadata не входит
+  в navigation-critical path; дедуп через React `cache()` сознательно не делали).
+- Тесты: `header-wishlist-total.test.ts` и `calendar-card-scale.test.ts` переведены
+  на ассерты по `components/AppHeader.tsx` (+ негативный ассерт, что layout больше
+  не ставит `cardScaleStyle`). `npm run check` — полностью зелёный.
 
 ## 3. ICS-фид по токену теряет proxy и storeCc `[ ]`
 

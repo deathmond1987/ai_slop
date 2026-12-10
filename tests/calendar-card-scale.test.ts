@@ -60,6 +60,10 @@ const authStore = await import("../lib/auth-store.ts");
 
 const globalsSource = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const layoutSource = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+const appHeaderSource = readFileSync(
+  new URL("../components/AppHeader.tsx", import.meta.url),
+  "utf8"
+);
 const settingsPageSource = readFileSync(
   new URL("../app/settings/page.tsx", import.meta.url),
   "utf8"
@@ -149,12 +153,11 @@ test("card scale preferences round-trip through the database", async () => {
   assert.equal(prefs?.calendarCardScalePct, undefined);
 });
 
-test("root layout applies the resolved scale on the html element", () => {
-  assert.match(layoutSource, /resolveCalendarCardScalePct\(prefs\?\.calendarCardScalePct\)/);
-  assert.ok(
-    layoutSource.includes('"--calendar-card-scale": calendarCardScaleFactor(')
-  );
-  assert.match(layoutSource, /<html[\s\S]*?style=\{cardScaleStyle\}/);
+test("streamed app header applies the resolved scale via a root style override", () => {
+  assert.match(appHeaderSource, /resolveCalendarCardScalePct\(prefs\?\.calendarCardScalePct\)/);
+  assert.ok(appHeaderSource.includes("calendarCardScaleFactor("));
+  assert.ok(appHeaderSource.includes(":root{--calendar-card-scale:${cardScale}}"));
+  assert.ok(!/style=\{cardScaleStyle\}/.test(layoutSource));
 });
 
 test("globals drive card sizing from the overridable scale variable", () => {
