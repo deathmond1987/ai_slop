@@ -41,10 +41,17 @@ test("session, preferences, and bridge deployment reads dedup per request", () =
   assert.match(bridgeStore, /export const getBridgeDeployment = cache\(async \(steamId: string\)/);
 });
 
-test("early access polling only runs while its tab is visible", () => {
+test("early access badge loads while hidden and polls fast only while its tab is visible", () => {
   const panel = read("../components/CalendarSidePanel.tsx");
 
-  assert.match(panel, /if \(!earlyAccessLoading \|\| side !== "earlyAccess"\) return;/);
+  assert.match(panel, /const EARLY_ACCESS_POLL_MS = 1500;/);
+  assert.match(panel, /const EARLY_ACCESS_BADGE_RETRY_MS = 5000;/);
+  assert.doesNotMatch(panel, /if \(!earlyAccessLoading \|\| side !== "earlyAccess"\) return;/);
+  assert.match(panel, /if \(!earlyAccessLoading\) return;/);
+  assert.match(
+    panel,
+    /side === "earlyAccess" \? EARLY_ACCESS_POLL_MS : EARLY_ACCESS_BADGE_RETRY_MS/
+  );
   assert.match(panel, /\[earlyAccessLoading, side, loadEarlyAccess\]/);
 });
 

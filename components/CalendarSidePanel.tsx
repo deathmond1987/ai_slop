@@ -19,6 +19,7 @@ import { TBDSection } from "./TBDSection";
 import { borderedButtonActiveClass, borderedButtonClass } from "./ui-classes";
 
 const EARLY_ACCESS_POLL_MS = 1500;
+const EARLY_ACCESS_BADGE_RETRY_MS = 5000;
 
 function isTerminalEarlyAccessResult(result: EarlyAccessSessionResult): boolean {
   if (result.ready) return true;
@@ -123,14 +124,17 @@ export function CalendarSidePanel({
   );
 
   useEffect(() => {
-    if (!earlyAccessLoading || side !== "earlyAccess") return;
+    if (!earlyAccessLoading) return;
 
     const timeout = setTimeout(() => {
       void loadEarlyAccess();
     }, 0);
-    const interval = setInterval(() => {
-      void loadEarlyAccess();
-    }, EARLY_ACCESS_POLL_MS);
+    const interval = setInterval(
+      () => {
+        void loadEarlyAccess();
+      },
+      side === "earlyAccess" ? EARLY_ACCESS_POLL_MS : EARLY_ACCESS_BADGE_RETRY_MS
+    );
 
     return () => {
       clearTimeout(timeout);
