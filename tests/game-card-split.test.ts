@@ -11,7 +11,7 @@ const priceSource = read("components/GamePriceText.tsx");
 const shellSource = read("components/GameCardShell.tsx");
 
 test("GameCard delegates modal, price and shell markup to dedicated modules", () => {
-  assert.ok(gameCardSource.includes('export function GameCard({'));
+  assert.ok(gameCardSource.includes("export const GameCard = memo(GameCardBase);"));
   for (const prop of [
     "game",
     "lang",

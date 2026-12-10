@@ -30,8 +30,7 @@ export function ViewportMetrics() {
     };
 
     update();
-    window.setTimeout(update, 100);
-    window.setTimeout(update, 500);
+    const timeouts = [window.setTimeout(update, 100), window.setTimeout(update, 500)];
 
     const resizeObserver = new ResizeObserver(update);
     resizeObserver.observe(document.documentElement);
@@ -42,14 +41,20 @@ export function ViewportMetrics() {
     }
 
     const mutationObserver = new MutationObserver(update);
-    mutationObserver.observe(document.body, { childList: true, subtree: true });
-
-    window.addEventListener("resize", update);
+    const header = document.querySelector("header");
+    if (header) {
+      mutationObserver.observe(header, { childList: true, subtree: true });
+    }
+    if (main) {
+      mutationObserver.observe(main, { childList: true });
+    }
 
     return () => {
+      for (const timeout of timeouts) {
+        window.clearTimeout(timeout);
+      }
       resizeObserver.disconnect();
       mutationObserver.disconnect();
-      window.removeEventListener("resize", update);
     };
   }, []);
 

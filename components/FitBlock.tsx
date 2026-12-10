@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 function resolveCssPx(cssValue: string): number | null {
   if (!cssValue) return null;
@@ -30,7 +30,6 @@ export function FitBlock({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState<number | null>(null);
 
   useEffect(() => {
     const node = ref.current;
@@ -38,7 +37,6 @@ export function FitBlock({
       const el = node ?? ref.current;
       if (!el || rows <= 0 || window.innerWidth < 1024) {
         el?.style.removeProperty("height");
-        setHeight(null);
         return;
       }
 
@@ -69,27 +67,37 @@ export function FitBlock({
           candidate = next;
         }
 
-        setHeight(candidate);
+        el.style.height = `${candidate}px`;
       } else {
         top = el.getBoundingClientRect().top;
         const available = Math.max(0, Math.floor(window.innerHeight - top - bottomOffset));
-        setHeight(Math.floor(Math.min(available, max)));
+        el.style.height = `${Math.floor(Math.min(available, max))}px`;
       }
     };
 
+    let frame = 0;
+    const scheduleMeasure = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        measure();
+      });
+    };
+
     measure();
-    const timeout = window.setTimeout(measure, 100);
-    const resizeObserver = new ResizeObserver(measure);
+    const timeout = window.setTimeout(scheduleMeasure, 100);
+    const resizeObserver = new ResizeObserver(scheduleMeasure);
     resizeObserver.observe(document.body);
     resizeObserver.observe(document.documentElement);
     const main = document.querySelector("main");
     if (main) resizeObserver.observe(main);
-    window.addEventListener("resize", measure);
+    window.addEventListener("resize", scheduleMeasure);
 
     return () => {
       window.clearTimeout(timeout);
+      if (frame) window.cancelAnimationFrame(frame);
       resizeObserver.disconnect();
-      window.removeEventListener("resize", measure);
+      window.removeEventListener("resize", scheduleMeasure);
       node?.style.removeProperty("height");
     };
   }, [rows, bottomGap, maxHeightVar]);
@@ -101,7 +109,6 @@ export function FitBlock({
       data-fit-rows={rows}
       data-fit-max-height-var={maxHeightVar ?? ""}
       className={className}
-      style={height !== null ? { height } : undefined}
     >
       {children}
     </div>

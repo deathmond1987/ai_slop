@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   groupHistoryYearByMonth,
   matchesHistorySearch,
@@ -14,8 +14,12 @@ import { GameCard } from "./GameCard";
 
 type Selection = { kind: "year"; year: number } | { kind: "undated" };
 
+const upcomingCache = new WeakMap<HistoryGame, UpcomingGame>();
+
 function toUpcoming(game: HistoryGame): UpcomingGame {
-  return {
+  const cached = upcomingCache.get(game);
+  if (cached) return cached;
+  const upcoming: UpcomingGame = {
     appid: game.appid,
     name: game.name,
     headerImage: game.headerImage,
@@ -26,14 +30,26 @@ function toUpcoming(game: HistoryGame): UpcomingGame {
     steamType: "game",
     playtimeForever: game.playtimeForever,
   };
+  upcomingCache.set(game, upcoming);
+  return upcoming;
 }
 
-function HistoryGameGrid({ games, lang }: { games: HistoryGame[]; lang: Lang }) {
+const HistoryGameGrid = memo(function HistoryGameGrid({
+  games,
+  lang,
+}: {
+  games: HistoryGame[];
+  lang: Lang;
+}) {
+  const cards = useMemo(
+    () => games.map((game) => ({ game, upcoming: toUpcoming(game) })),
+    [games]
+  );
   return (
     <div className="history-game-grid">
-      {games.map((game) => (
+      {cards.map(({ game, upcoming }) => (
         <div key={game.appid} className="history-game-cell" data-history-appid={game.appid}>
-          <GameCard game={toUpcoming(game)} lang={lang} variant="compact" />
+          <GameCard game={upcoming} lang={lang} variant="compact" />
           {game.releaseDate ? (
             <span className="history-game-day">{Number(game.releaseDate.slice(8, 10))}</span>
           ) : null}
@@ -41,7 +57,7 @@ function HistoryGameGrid({ games, lang }: { games: HistoryGame[]; lang: Lang }) 
       ))}
     </div>
   );
-}
+});
 
 export function HistoryView({ lang }: { lang: Lang }) {
   const t = tFor(lang);
@@ -78,8 +94,10 @@ export function HistoryView({ lang }: { lang: Lang }) {
 
   const games = useMemo(() => result?.games ?? [], [result]);
   const summary = useMemo(() => summarizeHistoryYears(games), [games]);
-  const active: Selection | null =
-    selection ?? (summary.years[0] ? { kind: "year", year: summary.years[0].year } : null);
+  const active = useMemo(
+    () => selection ?? (summary.years[0] ? { kind: "year", year: summary.years[0].year } : null),
+    [selection, summary]
+  );
 
   const scrollToTop = () => scrollRef.current?.scrollTo({ top: 0 });
 
@@ -91,6 +109,15 @@ export function HistoryView({ lang }: { lang: Lang }) {
             .sort((a, b) => (b.releaseDate ?? "").localeCompare(a.releaseDate ?? "") || a.name.localeCompare(b.name))
         : [],
     [games, query]
+  );
+
+  const undatedGames = useMemo(
+    () => games.filter((game) => !game.releaseDate).sort((a, b) => a.name.localeCompare(b.name)),
+    [games]
+  );
+  const yearMonths = useMemo(
+    () => (active?.kind === "year" ? groupHistoryYearByMonth(games, active.year) : []),
+    [games, active]
   );
 
   if (failed || (result && !result.ready)) {
@@ -123,15 +150,11 @@ export function HistoryView({ lang }: { lang: Lang }) {
     body = (
       <section className="history-month">
         <h2 className="history-month-title">{t("history.undated")}</h2>
-        <HistoryGameGrid
-          games={games.filter((game) => !game.releaseDate).sort((a, b) => a.name.localeCompare(b.name))}
-          lang={lang}
-        />
+        <HistoryGameGrid games={undatedGames} lang={lang} />
       </section>
     );
   } else if (active?.kind === "year") {
-    const months = groupHistoryYearByMonth(games, active.year);
-    body = months.map(({ month1, games: monthGames }) => (
+    body = yearMonths.map(({ month1, games: monthGames }) => (
       <section key={`${active.year}-${month1}`} className="history-month">
         <h2 className="history-month-title">
           {formatMonthYear(lang, month1, active.year)}

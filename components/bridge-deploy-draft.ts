@@ -30,6 +30,7 @@ const listeners = new Set<() => void>();
 let cachedRaw: string | null = null;
 let cachedDraft: BridgeDeployDraft | null = null;
 let legacyPurged = false;
+let initialized = false;
 
 function parseDraft(raw: string | null): BridgeDeployDraft | null {
   if (!raw) return null;
@@ -67,14 +68,14 @@ export function subscribeBridgeDeployDraft(listener: () => void): () => void {
 export function getBridgeDeployDraftSnapshot(): BridgeDeployDraft | null {
   if (typeof window === "undefined") return null;
   try {
-    if (!legacyPurged) {
-      legacyPurged = true;
-      window.sessionStorage.removeItem(LEGACY_DRAFT_KEY);
-    }
-    const raw = window.sessionStorage.getItem(DRAFT_KEY);
-    if (raw !== cachedRaw) {
-      cachedRaw = raw;
-      cachedDraft = parseDraft(raw);
+    if (!initialized) {
+      initialized = true;
+      if (!legacyPurged) {
+        legacyPurged = true;
+        window.sessionStorage.removeItem(LEGACY_DRAFT_KEY);
+      }
+      cachedRaw = window.sessionStorage.getItem(DRAFT_KEY);
+      cachedDraft = parseDraft(cachedRaw);
     }
     return cachedDraft;
   } catch {
@@ -88,7 +89,11 @@ export function getServerBridgeDeployDraftSnapshot(): BridgeDeployDraft | null {
 
 export function writeBridgeDeployDraft(draft: BridgeDeployDraft): void {
   try {
-    window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    const raw = JSON.stringify(draft);
+    window.sessionStorage.setItem(DRAFT_KEY, raw);
+    initialized = true;
+    cachedRaw = raw;
+    cachedDraft = parseDraft(raw);
     notifyDraftListeners();
   } catch {
     return;
@@ -98,6 +103,9 @@ export function writeBridgeDeployDraft(draft: BridgeDeployDraft): void {
 export function clearBridgeDeployDraft(): void {
   try {
     window.sessionStorage.removeItem(DRAFT_KEY);
+    initialized = true;
+    cachedRaw = null;
+    cachedDraft = null;
     notifyDraftListeners();
   } catch {
     return;

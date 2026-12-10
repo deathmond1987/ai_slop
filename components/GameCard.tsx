@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useState, useSyncExternalStore } from "react";
 import { DRAG_MIME } from "./DayDropZone";
 import { consumeDropHandled, resetDropHandled } from "./drag-drop-state";
 import { tFor, formatDateWithYear } from "@/lib/i18n-core";
@@ -26,7 +26,7 @@ function useIsDesktop() {
   return useSyncExternalStore(subscribeToNothing, desktopSnapshot, serverSnapshot);
 }
 
-export function GameCard({
+function GameCardBase({
   game,
   lang,
   variant = "grid",
@@ -263,3 +263,5 @@ export function GameCard({
     </>
   );
 }
+
+export const GameCard = memo(GameCardBase);
