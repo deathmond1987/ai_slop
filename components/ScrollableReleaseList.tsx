@@ -46,7 +46,18 @@ export function ScrollableReleaseList({ children }: { children: ReactNode }) {
       </div>
       {canScrollDown ? (
         <div className="release-scroll-indicator" aria-hidden="true">
-          <span>↓</span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 5v14" />
+            <path d="m19 12-7 7-7-7" />
+          </svg>
         </div>
       ) : null}
     </div>
