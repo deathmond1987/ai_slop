@@ -25,28 +25,22 @@ test("the by-dates list scrolls behind the view toggle bar without breaking the 
     /body:has\(\.calendar-feed-col-list\) main \{[^}]*padding-bottom: 0;/
   );
 
-  // The list column extends up behind the view toggle bar and the scroll content is
-  // padded so the first card starts below the bar at rest.
+  // The list column extends up behind the view toggle bar and down over main's bottom
+  // padding; the scroll content is padded so the first card starts below the bar at rest.
   assert.match(
     globals,
-    /html\.calendar-fit-viewport body:has\(\.calendar-feed-col-list\) main \.calendar-feed-with-tbd > div\.calendar-feed-col-list \{[^}]*margin-top: calc\(-1 \* var\(--calendar-view-bar-height, 0px\)\);/
+    /html\.calendar-fit-viewport body:has\(\.calendar-feed-col-list\) main \.calendar-feed-with-tbd > div\.calendar-feed-col-list \{[^}]*margin-top: calc\(-1 \* var\(--calendar-view-bar-height, 0px\)\);[^}]*margin-bottom: calc\(-1 \* var\(--main-bottom-padding, 0px\)\);/
   );
   assert.match(
     globals,
     /html\.calendar-fit-viewport body:has\(\.calendar-feed-col-list\) main \.release-date-scroll \{[^}]*padding-top: var\(--calendar-view-bar-height, 0px\);/
   );
 
-  // The bar masks the cards passing behind it with the page background per theme.
-  assert.match(
+  // The bar stays transparent: the toggle buttons keep their own opaque surfaces while
+  // the cards scrolling behind them remain visible in the gaps (no painted band over
+  // the experimental calendar background).
+  assert.doesNotMatch(
     globals,
-    /html\.calendar-fit-viewport body:has\(\.calendar-feed-col-list\) main \.calendar-view-bar \{[^}]*background: #f4f4f5;/
-  );
-  assert.match(
-    globals,
-    /html\.calendar-fit-viewport\.dark body:has\(\.calendar-feed-col-list\) main \.calendar-view-bar \{[^}]*background: #0a0a0a;/
-  );
-  assert.match(
-    globals,
-    /html\.calendar-fit-viewport\.light\.light-experimental body:has\(\.calendar-feed-col-list\) main \.calendar-view-bar \{[^}]*background: var\(--background\);/
+    /\.calendar-view-bar \{[^}]*background/
   );
 });
