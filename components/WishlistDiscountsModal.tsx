@@ -6,8 +6,6 @@ import { formatMoney, formatTemplate, tFor } from "@/lib/i18n-core";
 import type { Lang, SteamPriceOverview, UpcomingGame } from "@/lib/types";
 import type { WishlistItemEntry } from "@/lib/wishlist-total";
 
-export type WishlistItemEntryClient = WishlistItemEntry;
-
 export function WishlistDiscountsModal({
   lang,
   items,
@@ -16,7 +14,7 @@ export function WishlistDiscountsModal({
   onClose,
 }: {
   lang: Lang;
-  items: WishlistItemEntryClient[];
+  items: WishlistItemEntry[];
   totalSavingsCents: number;
   currency: string | null | undefined;
   onClose: () => void;

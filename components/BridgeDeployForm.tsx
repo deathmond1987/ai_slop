@@ -12,7 +12,7 @@ import {
   type BridgeDeployDraft,
 } from "@/components/bridge-deploy-draft";
 
-export interface BridgeDeployFormLabels {
+interface BridgeDeployFormLabels {
   title: string;
   help: string;
   domain: string;

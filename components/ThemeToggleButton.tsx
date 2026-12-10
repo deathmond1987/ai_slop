@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type FormEvent } from "react";
+import { useRef } from "react";
 import type { ThemePreference } from "@/lib/theme-mode";
 
 export function ThemeToggleButton({
@@ -13,13 +13,12 @@ export function ThemeToggleButton({
   const inputRef = useRef<HTMLInputElement>(null);
   const fallbackTheme = theme === "dark" ? "light" : "dark";
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = () => {
     const isDark = theme === "dark" || document.documentElement.classList.contains("dark");
     const nextTheme = isDark ? "light" : "dark";
     if (inputRef.current) {
       inputRef.current.value = nextTheme;
     }
-    void event.currentTarget;
   };
 
   return (

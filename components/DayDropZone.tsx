@@ -6,7 +6,7 @@ import { markDropHandled } from "./drag-drop-state";
 
 export const DRAG_MIME = "application/x-steam-calendar-game";
 
-export interface DragGamePayload {
+interface DragGamePayload {
   appid: number;
   name: string;
   headerImage?: string;

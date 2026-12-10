@@ -39,10 +39,6 @@ function stringField(formData: FormData, name: string): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-function firstInvalidCode(values: Array<string | undefined>): string | undefined {
-  return values.find((value) => value === undefined) ? "invalid_input" : undefined;
-}
-
 function createBridgeLogger(steamId: string): {
   onLog: (message: string) => void;
   drain: () => Promise<void>;
@@ -95,14 +91,10 @@ async function runDeployBridgeAction(
   const remoteDir = normalizeRemoteDir(stringField(formData, "remoteDir"));
   const logger = createBridgeLogger(steamId);
 
-  const invalid = firstInvalidCode([domain, sshHost, sshUser, sshKey || undefined, remoteDir]);
-  if (invalid || !sshKey) {
+  if (!domain || !sshHost || !sshUser || !remoteDir || !sshKey) {
     logDebug("bridge.deploy.invalid_input");
     logger.onLog("deploy stopped: invalid input");
     await logger.drain();
-    redirectBridge(invalid ?? "invalid_input", formData);
-  }
-  if (!domain || !sshHost || !sshUser || !remoteDir) {
     redirectBridge("invalid_input", formData);
   }
 

@@ -21,8 +21,6 @@ import { requireSteamSession } from "@/lib/session";
 import type { IdentifiedSession } from "@/lib/types";
 import { loadCalendarFeedData } from "@/lib/calendar-feed-data";
 
-export const dynamic = "force-dynamic";
-
 /** Streamed counter for the "by dates" tab; reuses the cached calendar collection. */
 async function CalendarUpcomingCount({ session }: { session: IdentifiedSession }) {
   const { result } = await loadCalendarFeedData(session);

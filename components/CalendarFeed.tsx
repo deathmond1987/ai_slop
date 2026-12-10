@@ -163,8 +163,6 @@ export async function CalendarFeed({
             <div key={monthValue} className="calendar-month-swap">
               <CalendarGrid
                 lang={lang}
-                year={year}
-                month1={month1}
                 grid={grid}
                 byDate={byDate}
                 monthLabel={formatMonthYear(lang, month1, year)}

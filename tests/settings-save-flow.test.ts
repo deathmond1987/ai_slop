@@ -101,7 +101,7 @@ test("settings page uses compact calendar-like typography without page scroll", 
   );
   assert.match(
     globalsSource,
-    /body:has\(\.settings-page\) \{[\s\S]*?overflow: hidden;/
+    /body:has\(\.settings-page\),\nbody:has\(\.onboarding-page\) \{[\s\S]*?overflow: hidden;/
   );
   assert.match(
     globalsSource,

@@ -134,7 +134,7 @@ export async function submitOnboardingSettings(formData: FormData): Promise<void
       return redirect(entryRedirect(target));
     }
 
-    return redirect(entryRedirect(target));
+    throw new Error(`unhandled onboarding target: ${target}`);
   }
 
   if (target === "sign-in") {

@@ -22,8 +22,6 @@ export function CalendarGrid({
   nav,
 }: {
   lang: Lang;
-  year: number;
-  month1: number;
   grid: CalendarDay[];
   byDate: Map<string, UpcomingGame[]>;
   monthLabel: string;

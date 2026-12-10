@@ -189,18 +189,10 @@ test("failure feedback keys exist in both dictionaries and failed flashes are st
 
   assert.match(
     globalsSource,
-    /body:has\(\.settings-page\) \.settings-applied-failed \{\s*color: #dc2626;/
+    /body:has\(\.settings-page\) \.settings-applied-failed,\nbody:has\(\.onboarding-page\) \.settings-applied-failed \{\s*color: #dc2626;/
   );
   assert.match(
     globalsSource,
-    /html\.dark body:has\(\.settings-page\) \.settings-applied-failed \{\s*color: #f87171;/
-  );
-  assert.match(
-    globalsSource,
-    /body:has\(\.onboarding-page\) \.settings-applied-failed \{\s*color: #dc2626;/
-  );
-  assert.match(
-    globalsSource,
-    /html\.dark body:has\(\.onboarding-page\) \.settings-applied-failed \{\s*color: #f87171;/
+    /html\.dark body:has\(\.settings-page\) \.settings-applied-failed,\nhtml\.dark body:has\(\.onboarding-page\) \.settings-applied-failed \{\s*color: #f87171;/
   );
 });
