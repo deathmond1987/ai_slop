@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { decryptString, encryptString } from "./auth-store";
 import { getStatementRow, prepare, runStatement, withTransaction } from "./sqlite";
 
@@ -135,7 +136,7 @@ export async function getBridgeEvents(steamId: string, limit = 25): Promise<Brid
   }
 }
 
-export async function getBridgeDeployment(steamId: string): Promise<BridgeDeployment | undefined> {
+export const getBridgeDeployment = cache(async (steamId: string): Promise<BridgeDeployment | undefined> => {
   const row = await getStatementRow<BridgeDeploymentRow>(GET_DEPLOYMENT_SQL, steamId);
   if (!row?.bridge_url || !row.key_cipher || !row.ssh_key_cipher) return undefined;
 
@@ -161,7 +162,7 @@ export async function getBridgeDeployment(steamId: string): Promise<BridgeDeploy
     lastPushAt: row.last_push_at ?? undefined,
     lastError: row.last_error ?? undefined,
   };
-}
+});
 
 export async function getBridgeStatus(steamId: string): Promise<BridgeStatus> {
   const deployment = await getBridgeDeployment(steamId);

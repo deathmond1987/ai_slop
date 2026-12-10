@@ -8,6 +8,7 @@ import {
 } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { cache } from "react";
 import { deleteCacheByExactOrPrefix } from "./cache-store";
 import { logDebug, sanitizeDebugError } from "./debug";
 import { UPCOMING_CACHE_PREFIX } from "./aggregate-cache";
@@ -477,7 +478,7 @@ export async function saveUserSettings(
   return saved;
 }
 
-export async function getUserPreferences(steamId: string): Promise<UserPreferences | undefined> {
+export const getUserPreferences = cache(async (steamId: string): Promise<UserPreferences | undefined> => {
   const row = await getUserRow(steamId);
   if (!row) return undefined;
 
@@ -490,7 +491,7 @@ export async function getUserPreferences(steamId: string): Promise<UserPreferenc
     experimentalCalendarBg: row.experimental_calendar_bg === 1,
     calendarCardScalePct: normalizeCalendarCardScalePct(row.calendar_card_scale),
   };
-}
+});
 
 export async function saveUserCalendarView(
   steamId: string,

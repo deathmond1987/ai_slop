@@ -12,8 +12,7 @@ import {
   calendarFeedUrl,
   googleCalendarImportUrl,
 } from "@/lib/calendar-feed-link";
-import { getBridgeEvents, getBridgeStatus } from "@/lib/bridge-store";
-import { checkBridgeHealth, fetchBridgeFeedStats } from "@/lib/calendar-bridge";
+import { getBridgeStatus } from "@/lib/bridge-store";
 import { getCalendarView, parseCalendarSide, parseMonth, parseView } from "@/lib/display-mode";
 import { logDebug } from "@/lib/debug";
 import { getLang, getT } from "@/lib/i18n";
@@ -56,17 +55,9 @@ export default async function CalendarPage({
   const side = parseCalendarSide(sp.side);
   const requestHeaders = await headers();
   const origin = getExternalOriginFromHeaders(requestHeaders);
-  const [feedToken, bridgeStatus, bridgeEvents] = await Promise.all([
+  const [feedToken, bridgeStatus] = await Promise.all([
     getCalendarFeedToken(session.steamId),
     getBridgeStatus(session.steamId),
-    getBridgeEvents(session.steamId, 25),
-  ]);
-  const [bridgeHealth, bridgeFeedStats] = await Promise.all([
-    checkBridgeHealth(
-      bridgeStatus.configured ? bridgeStatus.bridgeUrl : undefined,
-      session.proxyUrl
-    ),
-    fetchBridgeFeedStats(session.steamId),
   ]);
   const feedPath = feedToken ? calendarFeedPath(feedToken) : undefined;
   const localFeedUrl = feedToken && origin ? calendarFeedUrl(origin, feedToken) : undefined;
@@ -113,21 +104,30 @@ export default async function CalendarPage({
             }
           />
         </div>
-        <CalendarSubscriptionMenu
-          steamId={session.steamId}
-          feedPath={feedPath}
-          feedUrl={publicFeedUrl}
-          googleUrl={googleUrl}
-          monthValue={monthValue}
-          view={view}
-          feedStatus={feedStatus}
-          bridge={bridgeStatus}
-          bridgeFlash={bridgeFlash}
-          bridgeEvents={bridgeEvents}
-          bridgeHealth={bridgeHealth}
-          bridgeFeedStats={bridgeFeedStats}
-          openGoogle={openGoogle}
-        />
+        <Suspense
+          fallback={
+            <span
+              aria-hidden="true"
+              className="rounded border border-[var(--surface-border)] bg-[var(--surface)] px-2 py-1 text-xs opacity-50"
+            >
+              …
+            </span>
+          }
+        >
+          <CalendarSubscriptionMenu
+            steamId={session.steamId}
+            proxyUrl={session.proxyUrl}
+            feedPath={feedPath}
+            feedUrl={publicFeedUrl}
+            googleUrl={googleUrl}
+            monthValue={monthValue}
+            view={view}
+            feedStatus={feedStatus}
+            bridge={bridgeStatus}
+            bridgeFlash={bridgeFlash}
+            openGoogle={openGoogle}
+          />
+        </Suspense>
       </div>
 
       {view === "history" ? (

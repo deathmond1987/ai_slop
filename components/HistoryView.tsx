@@ -54,6 +54,9 @@ export function HistoryView({ lang }: { lang: Lang }) {
   const searchRef = useRef<HTMLInputElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
+  // Intentionally client-fetched: interactive search and year selection live
+  // here, and server-rendering would require URL-driven query state. History is
+  // not the default view, so one extra request per open is acceptable.
   useEffect(() => {
     let cancelled = false;
     fetch("/api/history", { cache: "no-store" })

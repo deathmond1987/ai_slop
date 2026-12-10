@@ -589,7 +589,7 @@ test("bridge UI and actions are wired together", () => {
   assert.ok(calendarPageSource.includes("getBridgeStatus"));
   assert.ok(calendarPageSource.includes("bridgeFlash"));
   assert.ok(calendarPageSource.includes("/f/"));
-  assert.ok(calendarPageSource.includes("fetchBridgeFeedStats"));
+  assert.ok(!calendarPageSource.includes("fetchBridgeFeedStats"));
 
   assert.ok(menuSource.includes("bridgeFeedStats"));
   assert.ok(menuSource.includes("calendar.bridge.status.googleSync"));

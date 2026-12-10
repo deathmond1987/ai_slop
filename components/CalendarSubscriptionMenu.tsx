@@ -12,8 +12,8 @@ import { BridgeDeployDraftCleanup } from "@/components/BridgeDeployDraftCleanup"
 import { PendingSubmitButton } from "@/components/PendingSubmitButton";
 import { CalendarExportButton } from "@/components/CalendarExportButton";
 import { CalendarSubscriptionModalTrigger } from "@/components/CalendarSubscriptionModalTrigger";
-import type { BridgeEvent, BridgeStatus } from "@/lib/bridge-store";
-import type { BridgeFeedStats, BridgeHealth } from "@/lib/calendar-bridge";
+import { getBridgeEvents, type BridgeEvent, type BridgeStatus } from "@/lib/bridge-store";
+import { checkBridgeHealth, fetchBridgeFeedStats } from "@/lib/calendar-bridge";
 import { webcalFeedUrl } from "@/lib/calendar-feed-link";
 import { getT } from "@/lib/i18n";
 
@@ -55,6 +55,7 @@ function BridgeLogBox({ events, title }: { events: BridgeEvent[]; title: string 
 
 export async function CalendarSubscriptionMenu({
   steamId,
+  proxyUrl,
   feedPath,
   feedUrl,
   googleUrl,
@@ -63,12 +64,10 @@ export async function CalendarSubscriptionMenu({
   feedStatus,
   bridge,
   bridgeFlash,
-  bridgeEvents,
-  bridgeHealth,
-  bridgeFeedStats,
   openGoogle = false,
 }: {
   steamId: string;
+  proxyUrl?: string;
   feedPath?: string;
   feedUrl?: string;
   googleUrl?: string;
@@ -77,12 +76,14 @@ export async function CalendarSubscriptionMenu({
   feedStatus?: string;
   bridge?: BridgeStatus;
   bridgeFlash?: string;
-  bridgeEvents?: BridgeEvent[];
-  bridgeHealth?: BridgeHealth;
-  bridgeFeedStats?: BridgeFeedStats;
   openGoogle?: boolean;
 }) {
   const t = await getT(steamId);
+  const [bridgeEvents, bridgeHealth, bridgeFeedStats] = await Promise.all([
+    bridgeFlash ? getBridgeEvents(steamId, 25) : Promise.resolve(undefined),
+    checkBridgeHealth(bridge?.configured ? bridge.bridgeUrl : undefined, proxyUrl),
+    fetchBridgeFeedStats(steamId),
+  ]);
   const borderedLink =
     "rounded border border-[var(--surface-border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--foreground)] hover:bg-[var(--surface-muted)]";
   const stackedButton = `${borderedLink} flex w-full items-center justify-center`;

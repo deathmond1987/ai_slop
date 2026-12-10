@@ -125,7 +125,7 @@ export function CalendarSidePanel({
   );
 
   useEffect(() => {
-    if (!earlyAccessLoading) return;
+    if (!earlyAccessLoading || side !== "earlyAccess") return;
 
     const timeout = setTimeout(() => {
       void loadEarlyAccess();
@@ -138,7 +138,7 @@ export function CalendarSidePanel({
       clearTimeout(timeout);
       clearInterval(interval);
     };
-  }, [earlyAccessLoading, loadEarlyAccess]);
+  }, [earlyAccessLoading, side, loadEarlyAccess]);
 
   return (
     <div className="calendar-side-panel min-w-0">

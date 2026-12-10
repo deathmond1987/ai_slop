@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { getIronSession } from "iron-session";
+import { cache } from "react";
 import { logDebug, sanitizeDebugError } from "./debug";
 import { shouldUseSecureSessionCookie } from "./requestOrigin";
 import { normalizeSteamStoreCc } from "./store-cc";
@@ -57,7 +58,7 @@ async function getLegacySteamSession(
   }
 }
 
-export async function getSteamSession(): Promise<SteamSession | null> {
+export const getSteamSession = cache(async (): Promise<SteamSession | null> => {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
 
@@ -71,7 +72,7 @@ export async function getSteamSession(): Promise<SteamSession | null> {
   }
 
   return getLegacySteamSession(cookieStore);
-}
+});
 
 export async function requireSteamSession(): Promise<IdentifiedSession | null> {
   const session = await getSteamSession();

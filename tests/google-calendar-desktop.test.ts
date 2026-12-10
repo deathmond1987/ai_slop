@@ -160,8 +160,8 @@ test("subscription popover stacks buttons in a column and widens for logs", () =
 });
 
 test("calendar subscription menu shows the bridge deploy log", () => {
-  assert.ok(pageSource.includes("getBridgeEvents(session.steamId, 25)"));
-  assert.ok(pageSource.includes("bridgeEvents={bridgeEvents}"));
+  assert.ok(!pageSource.includes("getBridgeEvents"));
+  assert.ok(subscriptionMenuSource.includes("bridgeFlash ? getBridgeEvents(steamId, 25)"));
   assert.ok(subscriptionMenuSource.includes("<BridgeLogBox"));
   assert.ok(subscriptionMenuSource.includes('t("calendar.bridge.logs.title")'));
   assert.ok(subscriptionMenuSource.includes("max-h-36 overflow-y-auto font-mono"));
@@ -191,9 +191,14 @@ test("configured-bridge action logs render inside the server menu popover", () =
   );
 });
 
-test("calendar page reports live bridge connection health", () => {
-  assert.ok(pageSource.includes("checkBridgeHealth"));
-  assert.ok(pageSource.includes("bridgeHealth={bridgeHealth}"));
+test("bridge connection health streams inside the subscription menu", () => {
+  assert.ok(!pageSource.includes("checkBridgeHealth"));
+  assert.ok(pageSource.includes("proxyUrl={session.proxyUrl}"));
+  assert.ok(
+    subscriptionMenuSource.includes(
+      "checkBridgeHealth(bridge?.configured ? bridge.bridgeUrl : undefined, proxyUrl)"
+    )
+  );
   assert.ok(subscriptionMenuSource.includes('t("calendar.bridge.status.connection")'));
   assert.ok(subscriptionMenuSource.includes('t("calendar.bridge.status.online")'));
   assert.ok(subscriptionMenuSource.includes('t("calendar.bridge.status.offline")'));
