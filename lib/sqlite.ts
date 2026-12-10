@@ -105,8 +105,13 @@ ${EARLY_ACCESS_BLACKLIST_TABLE_SQL}
 ${MANUAL_RELEASE_DATES_TABLE_SQL}
 `;
 
+const DB_RETRY_BASE_MS = 5_000;
+const DB_RETRY_MAX_MS = 300_000;
+
 let dbPromise: Promise<DatabaseSync | undefined> | undefined;
-let dbUnavailable = false;
+let nextDbRetryAt = 0;
+let dbFailureCount = 0;
+let dbDownLogged = false;
 const statementCache = new Map<string, StatementSync>();
 
 interface ColumnInfoRow {
@@ -165,15 +170,35 @@ async function openDb(): Promise<DatabaseSync | undefined> {
       path: DB_FILE,
       error: sanitizeDebugError(error),
     });
-    dbUnavailable = true;
     return undefined;
   }
 }
 
+export function dbRetryDelayMs(failures: number): number {
+  return Math.min(DB_RETRY_BASE_MS * 2 ** Math.max(0, failures - 1), DB_RETRY_MAX_MS);
+}
+
 export async function getDb(): Promise<DatabaseSync | undefined> {
-  if (dbUnavailable) return undefined;
-  if (!dbPromise) dbPromise = openDb();
-  return dbPromise;
+  if (dbPromise) return dbPromise;
+  if (Date.now() < nextDbRetryAt) return undefined;
+
+  dbPromise = openDb();
+  const db = await dbPromise;
+  if (db) {
+    dbFailureCount = 0;
+    nextDbRetryAt = 0;
+    if (dbDownLogged) {
+      dbDownLogged = false;
+      logDebug("sqlite.open.recovered", { path: DB_FILE });
+    }
+    return db;
+  }
+
+  dbFailureCount += 1;
+  nextDbRetryAt = Date.now() + dbRetryDelayMs(dbFailureCount);
+  dbPromise = undefined;
+  dbDownLogged = true;
+  return undefined;
 }
 
 /** Runs fn inside a single write transaction; no-op wrapper if the DB is unavailable. */
