@@ -43,3 +43,21 @@ test("ICS export contains only games with an exact day-and-month release date", 
   assert.ok(!ics.includes("exact release date unknown"));
   assert.ok(ics.endsWith("END:VCALENDAR\r\n"));
 });
+
+test("ICS events carry a display alarm 10 hours after the all-day release start", () => {
+  const ics = buildIcsCalendar(
+    [game(101, "2026-12-03"), game(201, null, 2027)],
+    new Date("2026-11-03T00:00:00.000Z")
+  );
+
+  assert.equal((ics.match(/BEGIN:VALARM/g) ?? []).length, 1);
+  assert.ok(ics.includes("ACTION:DISPLAY"));
+  assert.ok(ics.includes("TRIGGER:PT10H"));
+  assert.ok(ics.includes("DESCRIPTION:Release day: Game 101"));
+  assert.ok(ics.includes("END:VALARM"));
+
+  const eventStart = ics.indexOf("BEGIN:VEVENT");
+  const alarmStart = ics.indexOf("BEGIN:VALARM");
+  const eventEnd = ics.indexOf("END:VEVENT");
+  assert.ok(eventStart >= 0 && alarmStart > eventStart && alarmStart < eventEnd);
+});

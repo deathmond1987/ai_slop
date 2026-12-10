@@ -94,6 +94,11 @@ export function buildIcsCalendar(games: UpcomingGame[], generatedAt = new Date()
         `SUMMARY:${escapeIcs(game.name)}`,
         `DESCRIPTION:${escapeIcs(descriptionParts.join("\n"))}`,
         `URL:${escapeIcs(encodeURI(game.steamUrl))}`,
+        "BEGIN:VALARM",
+        "ACTION:DISPLAY",
+        `DESCRIPTION:${escapeIcs(`Release day: ${game.name}`)}`,
+        "TRIGGER:PT10H",
+        "END:VALARM",
         "END:VEVENT"
       );
     }
