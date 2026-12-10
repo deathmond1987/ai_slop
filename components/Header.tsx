@@ -59,14 +59,16 @@ export function Header({
           key={counterKey}
           lang={lang}
           signedIn={signedIn}
-          label={t("header.wishlistTotal")}
           refreshKey={storeCc}
           initialTotal={initialTotal}
-          refreshLabel={t("wishlist.refresh")}
-          refreshingLabel={t("wishlist.refreshing")}
-          calculatingLabel={t("wishlist.calculating")}
-          privateLabel={t("error.wishlistHidden")}
-          unavailableLabel={t("wishlist.unavailable")}
+          labels={{
+            label: t("header.wishlistTotal"),
+            refresh: t("wishlist.refresh"),
+            refreshing: t("wishlist.refreshing"),
+            calculating: t("wishlist.calculating"),
+            private: t("error.wishlistHidden"),
+            unavailable: t("wishlist.unavailable"),
+          }}
         />
         <ThemeToggleButton theme={theme} label={t("theme.toggle")} />
         {signedIn ? (

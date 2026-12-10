@@ -2,11 +2,14 @@
 
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatMoney } from "@/lib/i18n-core";
 import type { Lang } from "@/lib/types";
 import type { WishlistTotalResponse } from "@/lib/wishlist-total";
 import { Spinner } from "./Spinner";
 import { WishlistDiscountsModal } from "./WishlistDiscountsModal";
+import {
+  buildWishlistCounterStatus,
+  type WishlistCounterLabels,
+} from "./wishlist-counter-status";
 
 function mergeTotalResponse(
   current: WishlistTotalResponse | null,
@@ -21,25 +24,15 @@ function mergeTotalResponse(
 export function WishlistPriceCounter({
   lang,
   signedIn,
-  label,
+  labels,
   refreshKey,
   initialTotal,
-  refreshLabel = "Refresh",
-  refreshingLabel = "Refreshing…",
-  calculatingLabel = "Calculating…",
-  privateLabel = "Private",
-  unavailableLabel = "Unavailable",
 }: {
   lang: Lang;
   signedIn: boolean;
-  label: string;
+  labels: WishlistCounterLabels;
   refreshKey?: string;
   initialTotal?: WishlistTotalResponse;
-  refreshLabel?: string;
-  refreshingLabel?: string;
-  calculatingLabel?: string;
-  privateLabel?: string;
-  unavailableLabel?: string;
 }) {
   const pathname = usePathname();
   const initialTotalReady = initialTotal?.ready === true;
@@ -145,61 +138,32 @@ export function WishlistPriceCounter({
 
   if (!signedIn) return null;
 
-  const totalCents = typeof total?.totalCents === "number" ? total.totalCents : undefined;
-  const discountTotalCents =
-    typeof total?.discountTotalCents === "number" ? total.discountTotalCents : undefined;
-  const items = total?.items ?? total?.discounts ?? [];
-  const hasDiscount = items.some(
-    (item) => typeof item.discountPercent === "number" && item.discountPercent > 0
-  );
-  const reason = total?.reason;
-  const isPrivate = reason === "wishlist_private";
-  const isTerminalFailure =
-    reason === "wishlist_failed" ||
-    reason === "wishlist_unknown" ||
-    reason === "error" ||
-    (!total && !pending && !refreshing);
-  const isWorking =
-    !total?.ready &&
-    !isPrivate &&
-    !isTerminalFailure &&
-    (pending || refreshing || reason === "wishlist_fetch_in_progress" || reason === "not_cached");
-  const value =
-    total?.ready && totalCents !== undefined
-      ? formatMoney(totalCents, total.currency, lang)
-      : isWorking
-        ? refreshing
-          ? refreshingLabel
-          : calculatingLabel
-        : isPrivate
-          ? privateLabel
-          : isTerminalFailure
-            ? unavailableLabel
-            : "…";
+  const status = buildWishlistCounterStatus(total, pending, refreshing, lang, labels);
+  const { discountTotalCents, hasDiscount, items } = status;
 
   const refreshButton = (
     <button
       type="button"
       onClick={() => void loadTotal({ force: true })}
       disabled={refreshing}
-      title={refreshing ? refreshingLabel : refreshLabel}
-      aria-label={refreshing ? refreshingLabel : refreshLabel}
+      title={refreshing ? labels.refreshing : labels.refresh}
+      aria-label={refreshing ? labels.refreshing : labels.refresh}
       className="inline-flex items-center gap-1 rounded border border-zinc-300 dark:border-zinc-700 px-2 py-0.5 text-xs hover:bg-zinc-200 dark:hover:bg-zinc-800 disabled:opacity-60"
     >
       {refreshing ? <Spinner /> : null}
-      <span>{refreshing ? refreshingLabel : refreshLabel}</span>
+      <span>{refreshing ? labels.refreshing : labels.refresh}</span>
     </button>
   );
 
-  const statusSpinner = isWorking ? <Spinner /> : null;
+  const statusSpinner = status.isWorking ? <Spinner /> : null;
 
   const statusContent = (
     <span className="inline-flex items-center gap-1" aria-live="polite">
       <span className={hasDiscount ? "text-emerald-700 dark:text-emerald-400" : "opacity-70"}>
-        {label}:
+        {labels.label}:
       </span>
       {statusSpinner}
-      <span className="font-semibold">{value}</span>
+      <span className="font-semibold">{status.value}</span>
     </span>
   );
 
@@ -210,8 +174,8 @@ export function WishlistPriceCounter({
           <button
             type="button"
             onClick={() => setDiscountsOpen(true)}
-            title={`${label}: ${value}`}
-            aria-label={`${label}: ${value}`}
+            title={`${labels.label}: ${status.value}`}
+            aria-label={`${labels.label}: ${status.value}`}
             aria-haspopup="dialog"
             className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs whitespace-nowrap hover:bg-zinc-200 dark:hover:bg-zinc-800"
           >
@@ -234,7 +198,7 @@ export function WishlistPriceCounter({
 
   return (
     <span className="inline-flex items-center gap-1 text-xs whitespace-nowrap">
-      <span title={`${label}: ${value}`}>{statusContent}</span>
+      <span title={`${labels.label}: ${status.value}`}>{statusContent}</span>
       {refreshButton}
     </span>
   );

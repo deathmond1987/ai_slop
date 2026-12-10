@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 
 const layoutSource = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
 const appHeaderSource = readFileSync(new URL("../components/AppHeader.tsx", import.meta.url), "utf8");
+const headerSource = readFileSync(new URL("../components/Header.tsx", import.meta.url), "utf8");
 const counterSource = readFileSync(new URL("../components/WishlistPriceCounter.tsx", import.meta.url), "utf8");
+const counterStatusSource = readFileSync(new URL("../components/wishlist-counter-status.ts", import.meta.url), "utf8");
 
 test("root layout streams the full wishlist total to the header counter", () => {
   assert.ok(layoutSource.includes("<AppHeader"));
@@ -16,7 +18,21 @@ test("root layout streams the full wishlist total to the header counter", () => 
 });
 
 test("header counter can open the wishlist modal from initial items", () => {
-  assert.ok(counterSource.includes("const items = total?.items ?? total?.discounts ?? [];"));
+  assert.ok(counterStatusSource.includes("const items = total?.items ?? total?.discounts ?? [];"));
   assert.ok(counterSource.includes("if (items.length > 0) {"));
   assert.ok(counterSource.includes("<WishlistDiscountsModal"));
+});
+
+test("counter status is built once without english label defaults", () => {
+  assert.ok(counterStatusSource.includes("export function buildWishlistCounterStatus"));
+  assert.ok(counterStatusSource.includes('kind: "money"'));
+  assert.ok(counterStatusSource.includes('kind: "placeholder"'));
+  assert.ok(counterSource.includes("buildWishlistCounterStatus(total, pending, refreshing, lang, labels)"));
+  assert.ok(!counterSource.includes('= "Refresh"'));
+  assert.ok(!counterSource.includes('= "Refreshing…"'));
+  assert.ok(!counterSource.includes('= "Calculating…"'));
+  assert.ok(!counterSource.includes('= "Private"'));
+  assert.ok(!counterSource.includes('= "Unavailable"'));
+  assert.ok(headerSource.includes("labels={{"));
+  assert.ok(headerSource.includes('label: t("header.wishlistTotal")'));
 });
