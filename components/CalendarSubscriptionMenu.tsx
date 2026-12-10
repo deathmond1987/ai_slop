@@ -94,6 +94,10 @@ export async function CalendarSubscriptionMenu({
       <div className="text-xs rounded border border-green-300 dark:border-green-700 bg-green-100 dark:bg-green-900/30 px-3 py-2">
         {t("calendar.feed.flash.created")}
       </div>
+    ) : feedStatus === "create_failed" ? (
+      <div className="text-xs rounded border border-red-300 dark:border-red-700 bg-red-100 dark:bg-red-900/30 px-3 py-2">
+        {t("calendar.feed.flash.create_failed")}
+      </div>
     ) : feedStatus === "revoked" ? (
       <div className="text-xs rounded border border-yellow-300 dark:border-yellow-700 bg-yellow-100 dark:bg-yellow-900/30 px-3 py-2">
         {t("calendar.feed.flash.revoked")}

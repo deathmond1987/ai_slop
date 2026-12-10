@@ -182,8 +182,25 @@ export async function redeployBridgeAction(formData: FormData): Promise<void> {
     redirect("/auth/login");
   }
 
-  const logger = createBridgeLogger(session.steamId);
-  const deployment = await getBridgeDeployment(session.steamId);
+  if (activeDeploys.has(session.steamId)) {
+    logDebug("bridge.redeploy.in_progress");
+    redirectBridge("deploy_in_progress", formData);
+  }
+  activeDeploys.add(session.steamId);
+  try {
+    await runRedeployBridgeAction(session.steamId, session.proxyUrl, formData);
+  } finally {
+    activeDeploys.delete(session.steamId);
+  }
+}
+
+async function runRedeployBridgeAction(
+  steamId: string,
+  proxyUrl: string | undefined,
+  formData: FormData
+): Promise<void> {
+  const logger = createBridgeLogger(steamId);
+  const deployment = await getBridgeDeployment(steamId);
   if (!deployment) {
     redirectBridge("not_configured", formData);
   }
@@ -201,7 +218,7 @@ export async function redeployBridgeAction(formData: FormData): Promise<void> {
     redirectBridge("not_configured", formData);
   }
 
-  const outcome = await runWithProxyContext(session.proxyUrl, () =>
+  const outcome = await runWithProxyContext(proxyUrl, () =>
     deployBridge(
       {
         domain,
@@ -225,8 +242,8 @@ export async function redeployBridgeAction(formData: FormData): Promise<void> {
     redirectBridge(outcome.code, formData);
   }
 
-  await saveBridgeDeployment({
-    steamId: session.steamId,
+  const saved = await saveBridgeDeployment({
+    steamId,
     bridgeUrl: deployment.bridgeUrl,
     ingestKey: deployment.ingestKey,
     sshHost: deployment.sshHost,
@@ -234,11 +251,17 @@ export async function redeployBridgeAction(formData: FormData): Promise<void> {
     sshUser: deployment.sshUser,
     sshKey: deployment.sshKey,
     hostKeyFingerprint: outcome.hostKeyFingerprint,
-    remoteDir: deployment.remoteDir,
+    remoteDir: outcome.remoteDir,
     imageTag: outcome.imageTag,
   });
+  if (!saved) {
+    logDebug("bridge.redeploy.save_failed");
+    logger.onLog("redeploy failed (save_failed): could not store bridge settings");
+    await logger.drain();
+    redirectBridge("save_failed", formData);
+  }
 
-  const push = await pushCalendarSnapshot(session.steamId, { force: true });
+  const push = await pushCalendarSnapshot(steamId, { force: true });
   logDebug("bridge.redeploy.done", { pushed: push.pushed, reason: push.reason });
   logger.onLog(`redeploy ok: ${outcome.bridgeUrl}`);
   logger.onLog(`feed push: ${push.pushed ? "ok" : push.reason}`);

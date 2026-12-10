@@ -16,11 +16,17 @@ const ONBOARDING_SAVED_TARGETS = new Set<string>([
   "lang",
   "theme",
   "steam-save",
+  "steam-save-failed",
   "steam-remove",
+  "steam-remove-failed",
   "store-save",
+  "store-save-failed",
   "store-remove",
+  "store-remove-failed",
   "proxy-save",
+  "proxy-save-failed",
   "proxy-remove",
+  "proxy-remove-failed",
 ]);
 
 const STORE_CC_REGION_OPTIONS = [
@@ -221,6 +227,11 @@ export default async function Home({
                 {t("settings.applied")}
               </span>
             )}
+            {savedTarget === "steam-save-failed" && (
+              <span className="settings-applied settings-applied-save settings-applied-failed">
+                {t("settings.save.failed")}
+              </span>
+            )}
             <button
               type="submit"
               name="onboardingTarget"
@@ -234,6 +245,11 @@ export default async function Home({
                 {savedTarget === "steam-remove" && (
                   <span className="settings-applied settings-applied-remove">
                     {t("settings.applied")}
+                  </span>
+                )}
+                {savedTarget === "steam-remove-failed" && (
+                  <span className="settings-applied settings-applied-remove settings-applied-failed">
+                    {t("settings.save.failed")}
                   </span>
                 )}
                 <button
@@ -268,6 +284,11 @@ export default async function Home({
                 {t("settings.applied")}
               </span>
             )}
+            {savedTarget === "store-save-failed" && (
+              <span className="settings-applied settings-applied-save settings-applied-failed">
+                {t("settings.save.failed")}
+              </span>
+            )}
             <button
               type="submit"
               name="onboardingTarget"
@@ -281,6 +302,11 @@ export default async function Home({
                 {savedTarget === "store-remove" && (
                   <span className="settings-applied settings-applied-remove">
                     {t("settings.applied")}
+                  </span>
+                )}
+                {savedTarget === "store-remove-failed" && (
+                  <span className="settings-applied settings-applied-remove settings-applied-failed">
+                    {t("settings.save.failed")}
                   </span>
                 )}
                 <button
@@ -335,6 +361,11 @@ export default async function Home({
                 {t("settings.applied")}
               </span>
             )}
+            {savedTarget === "proxy-save-failed" && (
+              <span className="settings-applied settings-applied-save settings-applied-failed">
+                {t("settings.save.failed")}
+              </span>
+            )}
             <button
               type="submit"
               name="onboardingTarget"
@@ -348,6 +379,11 @@ export default async function Home({
                 {savedTarget === "proxy-remove" && (
                   <span className="settings-applied settings-applied-remove">
                     {t("settings.applied")}
+                  </span>
+                )}
+                {savedTarget === "proxy-remove-failed" && (
+                  <span className="settings-applied settings-applied-remove settings-applied-failed">
+                    {t("settings.save.failed")}
                   </span>
                 )}
                 <button

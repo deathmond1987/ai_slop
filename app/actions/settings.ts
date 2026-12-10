@@ -7,6 +7,15 @@ import { requireSteamSession, saveSteamSession, updateSessionSettings } from "@/
 import { normalizeSteamStoreCc } from "@/lib/store-cc";
 import { getSteamProfile } from "@/lib/steam";
 
+const FAILED_SETTINGS_TARGETS: Record<string, string> = {
+  "steam-save": "steam-save-failed",
+  "steam-remove": "steam-remove-failed",
+  "store-save": "store-save-failed",
+  "store-remove": "store-remove-failed",
+  "proxy-save": "proxy-save-failed",
+  "proxy-remove": "proxy-remove-failed",
+};
+
 export async function saveSettings(formData: FormData) {
   const session = await requireSteamSession();
   if (!session) redirect("/auth/login");
@@ -31,18 +40,22 @@ export async function saveSettings(formData: FormData) {
     updates.proxyUrl = null;
   } else {
     if (steamApiKey) updates.steamApiKey = steamApiKey;
-    if (storeCc) updates.storeCc = storeCc;
-    if (proxyUrl) {
-      if (!normalizeProxyUrl(proxyUrl)) {
+    if (hasStoreCc) updates.storeCc = storeCc ?? null;
+    if (hasProxyUrl) {
+      if (!proxyUrl) {
+        updates.proxyUrl = null;
+      } else if (!normalizeProxyUrl(proxyUrl)) {
         redirect(`/settings?saved=${encodeURIComponent("proxy-invalid")}`);
+      } else {
+        updates.proxyUrl = composeProxyUrl(proxyUrl, proxyUsername, proxyPassword);
       }
-      updates.proxyUrl = composeProxyUrl(proxyUrl, proxyUsername, proxyPassword);
     }
   }
 
   const effectiveProxyUrl =
     "proxyUrl" in updates ? updates.proxyUrl ?? undefined : session.proxyUrl;
 
+  let saveFailed = false;
   if (Object.keys(updates).length > 0) {
     logDebug("settings.save.request", {
       remove: remove || undefined,
@@ -52,6 +65,7 @@ export async function saveSettings(formData: FormData) {
     });
     const ok = await updateSessionSettings(session, updates);
     logDebug("settings.save.result", { ok });
+    if (!ok) saveFailed = true;
 
     if (ok && steamApiKey && !session.avatar) {
       try {
@@ -95,6 +109,10 @@ export async function saveSettings(formData: FormData) {
     savedTarget = "store-save";
   } else if (hasProxyUrl) {
     savedTarget = "proxy-save";
+  }
+
+  if (saveFailed) {
+    savedTarget = FAILED_SETTINGS_TARGETS[savedTarget] ?? "settings-save-failed";
   }
 
   redirect(`/settings?saved=${encodeURIComponent(savedTarget)}`);

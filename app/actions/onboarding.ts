@@ -79,6 +79,22 @@ function settingsToUpdates(settings: PendingOnboardingSettings): UserSettingsUpd
   return updates;
 }
 
+function targetUpdates(
+  settings: PendingOnboardingSettings,
+  target: OnboardingTarget
+): UserSettingsUpdate {
+  if (target === "steam-save") {
+    return settings.steamApiKey ? { steamApiKey: settings.steamApiKey } : {};
+  }
+  if (target === "store-save") {
+    return { storeCc: settings.storeCc ?? null };
+  }
+  if (target === "proxy-save") {
+    return { proxyUrl: settings.proxyUrl ?? null };
+  }
+  return settingsToUpdates(settings);
+}
+
 function withoutRemovedTarget(
   settings: PendingOnboardingSettings,
   target: OnboardingTarget
@@ -219,10 +235,14 @@ export async function submitOnboardingSettings(formData: FormData): Promise<void
   }
 
   if (SAVE_TARGETS.has(target)) {
-    const updates = settingsToUpdates(pendingSettings);
+    const updates = targetUpdates(pendingSettings, target);
     if (Object.keys(updates).length > 0) {
       const ok = await updateSessionSettings(session, updates);
-      if (ok && updates.steamApiKey) {
+      if (!ok) {
+        logDebug("onboarding.action.save_failed", { target });
+        return redirect(entryRedirect(`${target}-failed`));
+      }
+      if (updates.steamApiKey) {
         await loadMissingSteamProfile(session, updates);
       }
     }
@@ -236,7 +256,11 @@ export async function submitOnboardingSettings(formData: FormData): Promise<void
     if (removedKey) {
       const updates: UserSettingsUpdate = {};
       updates[removedKey] = null;
-      await updateSessionSettings(session, updates);
+      const ok = await updateSessionSettings(session, updates);
+      if (!ok) {
+        logDebug("onboarding.action.remove_failed", { target });
+        return redirect(entryRedirect(`${target}-failed`));
+      }
       await clearPendingOnboardingSettings();
     }
   }

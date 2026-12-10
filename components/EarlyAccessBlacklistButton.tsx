@@ -16,6 +16,7 @@ function EarlyAccessBlacklistModal({ lang, onClose }: { lang: Lang; onClose: () 
   const [state, setState] = useState<LoadState>("loading");
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
 
   const load = useCallback(async () => {
     setState("loading");
@@ -52,6 +53,7 @@ function EarlyAccessBlacklistModal({ lang, onClose }: { lang: Lang; onClose: () 
   const unblock = async () => {
     if (selected.size === 0 || saving) return;
     setSaving(true);
+    setSaveError(false);
     try {
       const response = await fetch("/api/early-access/blacklist", {
         method: "DELETE",
@@ -61,7 +63,7 @@ function EarlyAccessBlacklistModal({ lang, onClose }: { lang: Lang; onClose: () 
       if (!response.ok) throw new Error("unblock failed");
       onClose();
     } catch {
-      setState("failed");
+      setSaveError(true);
       setSaving(false);
     }
   };
@@ -113,6 +115,11 @@ function EarlyAccessBlacklistModal({ lang, onClose }: { lang: Lang; onClose: () 
               </li>
             ))}
           </ul>
+          {saveError ? (
+            <p className="text-xs text-red-600 dark:text-red-400">
+              {t("settings.blacklist.unblockFailed")}
+            </p>
+          ) : null}
           <div className="flex justify-end">
             <button
               type="button"

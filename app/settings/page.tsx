@@ -23,13 +23,21 @@ const SETTINGS_SAVED_TARGETS = new Set<string>([
   "calendar-bg",
   "card-scale",
   "steam-save",
+  "steam-save-failed",
   "steam-remove",
+  "steam-remove-failed",
   "store-save",
+  "store-save-failed",
   "store-remove",
+  "store-remove-failed",
   "proxy-save",
+  "proxy-save-failed",
   "proxy-remove",
+  "proxy-remove-failed",
   "proxy-invalid",
+  "settings-save-failed",
   "homepage-token-created",
+  "homepage-token-failed",
   "homepage-token-revoked",
 ]);
 
@@ -88,6 +96,9 @@ export default async function SettingsPage({
     <section className="settings-page app-shell mt-3">
       <h1 className="text-scale-11 font-semibold">{t("settings.title")}</h1>
       <FlashParamCleanup param="saved" />
+      {savedTarget === "settings-save-failed" && (
+        <p className="text-xs text-red-600 dark:text-red-400">{t("settings.save.failed")}</p>
+      )}
 
       <div className="settings-grid">
         <div className="settings-card">
@@ -247,6 +258,11 @@ export default async function SettingsPage({
                 {t("settings.applied")}
               </span>
             )}
+            {savedTarget === "steam-save-failed" && (
+              <span className="settings-applied settings-applied-save settings-applied-failed">
+                {t("settings.save.failed")}
+              </span>
+            )}
             <button type="submit" className="settings-save-btn">
               {t("settings.apiKey.save")}
             </button>
@@ -256,6 +272,11 @@ export default async function SettingsPage({
               {savedTarget === "steam-remove" && (
                 <span className="settings-applied settings-applied-remove">
                   {t("settings.applied")}
+                </span>
+              )}
+              {savedTarget === "steam-remove-failed" && (
+                <span className="settings-applied settings-applied-remove settings-applied-failed">
+                  {t("settings.save.failed")}
                 </span>
               )}
               <button
@@ -296,6 +317,11 @@ export default async function SettingsPage({
                 {t("settings.applied")}
               </span>
             )}
+            {savedTarget === "store-save-failed" && (
+              <span className="settings-applied settings-applied-save settings-applied-failed">
+                {t("settings.save.failed")}
+              </span>
+            )}
             <button type="submit" className="settings-save-btn">
               {t("settings.storeCc.save")}
             </button>
@@ -305,6 +331,11 @@ export default async function SettingsPage({
               {savedTarget === "store-remove" && (
                 <span className="settings-applied settings-applied-remove">
                   {t("settings.applied")}
+                </span>
+              )}
+              {savedTarget === "store-remove-failed" && (
+                <span className="settings-applied settings-applied-remove settings-applied-failed">
+                  {t("settings.save.failed")}
                 </span>
               )}
               <button
@@ -360,6 +391,11 @@ export default async function SettingsPage({
                 {t("settings.applied")}
               </span>
             )}
+            {savedTarget === "proxy-save-failed" && (
+              <span className="settings-applied settings-applied-save settings-applied-failed">
+                {t("settings.save.failed")}
+              </span>
+            )}
             {savedTarget === "proxy-invalid" && (
               <span className="settings-applied">{t("settings.proxy.invalid")}</span>
             )}
@@ -372,6 +408,11 @@ export default async function SettingsPage({
               {savedTarget === "proxy-remove" && (
                 <span className="settings-applied settings-applied-remove">
                   {t("settings.applied")}
+                </span>
+              )}
+              {savedTarget === "proxy-remove-failed" && (
+                <span className="settings-applied settings-applied-remove settings-applied-failed">
+                  {t("settings.save.failed")}
                 </span>
               )}
               <button
@@ -409,6 +450,11 @@ export default async function SettingsPage({
           {savedTarget === "homepage-token-revoked" && (
             <span className="settings-applied settings-applied-remove">
               {t("settings.homepageToken.revoked")}
+            </span>
+          )}
+          {savedTarget === "homepage-token-failed" && (
+            <span className="settings-applied settings-applied-save settings-applied-failed">
+              {t("settings.homepageToken.failed")}
             </span>
           )}
           <form action={createHomepageToken}>

@@ -14,7 +14,9 @@ export async function createHomepageToken(): Promise<void> {
 
   const token = await createHomepageApiToken(session.steamId);
   logDebug("homepageToken.create.done", { created: Boolean(token) });
-  redirect(`/settings?saved=${encodeURIComponent("homepage-token-created")}`);
+  redirect(
+    `/settings?saved=${encodeURIComponent(token ? "homepage-token-created" : "homepage-token-failed")}`,
+  );
 }
 
 export async function revokeHomepageToken(): Promise<void> {

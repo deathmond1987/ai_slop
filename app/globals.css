@@ -474,6 +474,14 @@ body:has(.settings-page) .settings-applied-remove {
   bottom: calc(1.95rem * var(--ui-scale));
 }
 
+body:has(.settings-page) .settings-applied-failed {
+  color: #dc2626;
+}
+
+html.dark body:has(.settings-page) .settings-applied-failed {
+  color: #f87171;
+}
+
 @keyframes settings-applied-fade {
   0%, 70% {
     opacity: 1;
@@ -766,6 +774,14 @@ body:has(.onboarding-page) .settings-applied-save {
 body:has(.onboarding-page) .settings-applied-remove {
   right: calc(0.5rem * var(--ui-scale));
   bottom: calc(1.75rem * var(--ui-scale));
+}
+
+body:has(.onboarding-page) .settings-applied-failed {
+  color: #dc2626;
+}
+
+html.dark body:has(.onboarding-page) .settings-applied-failed {
+  color: #f87171;
 }
 
 body:has(.onboarding-page) .settings-control {

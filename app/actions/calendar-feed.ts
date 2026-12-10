@@ -24,7 +24,7 @@ function viewFromFormData(formData: FormData): "grid" | "list" | "history" {
 }
 
 function redirectFeedLink(
-  status: "created" | "revoked",
+  status: "created" | "revoked" | "create_failed",
   formData: FormData,
   openGoogle = false,
 ): never {
@@ -46,7 +46,7 @@ export async function createCalendarFeedLink(formData: FormData): Promise<void> 
   const token = await createCalendarFeedToken(session.steamId);
   if (!token) {
     logDebug("calendarFeed.create.token_failed");
-    redirectFeedLink("created", formData);
+    redirectFeedLink("create_failed", formData);
   }
 
   const push = await pushCalendarSnapshot(session.steamId, { force: true });
