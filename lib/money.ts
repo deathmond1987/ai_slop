@@ -29,7 +29,8 @@ export function formatMoney(
   currency: string | null | undefined
 ): string {
   const units = Math.floor(Math.abs(totalCents) / 100);
-  const body = `${totalCents < 0 ? "-" : ""}${units}`;
+  const grouped = String(units).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  const body = `${totalCents < 0 ? "-" : ""}${grouped}`;
   const code = currency?.trim() ? currency.trim().toUpperCase() : null;
   if (!code) return body;
   const symbol = CURRENCY_SYMBOLS[code.toLowerCase()];
