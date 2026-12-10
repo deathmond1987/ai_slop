@@ -168,13 +168,20 @@ private/failed есть в `initializeCandidatesFromWishlist`, но catch-пут
   внутренние сетевые ошибки `fetchWishlist` ловит сама, catch — safety-net).
   `npm run check` — полностью зелёный.
 
-## 5. `DLC_TYPES` содержит `"dlc"`, но он исключён `[ ]`
+## 5. `DLC_TYPES` содержит `"dlc"`, но он исключён `[x]`
 
 **Проблема.** `lib/upcoming-candidates.ts:18-26` и `:131`
 (`type !== "dlc"`) — мёртвая запись в множестве, сбивает с толку.
 
 **Возможное решение.** Убрать `"dlc"` из `DLC_TYPES` (условие и так его исключает)
 или переименовать множество в `REMOVED_TYPES`.
+
+**Реализация (A).** Мёртвая запись `"dlc"` удалена из множества, ставший избыточным
+guard `type !== "dlc"` — тоже; множество переименовано в `REMOVED_STEAM_TYPES`
+(`lib/upcoming-candidates.ts:18-25`, условие — `:130`). Поведение не изменилось:
+DLC остаются в календаре (закреплено тестами `tests/upcoming-candidates.test.ts`),
+удаляются только `microtransaction`/`config`/`video`/`hardware`/`music`/`series`.
+`npm run check` — полностью зелёный.
 
 ## 6. Дублирование схемы БД `[ ]`
 

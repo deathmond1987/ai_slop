@@ -15,8 +15,7 @@ import {
   type ReleaseDateGame,
 } from "./release-dates.ts";
 
-export const DLC_TYPES = new Set([
-  "dlc",
+const REMOVED_STEAM_TYPES = new Set([
   "microtransaction",
   "config",
   "video",
@@ -128,7 +127,7 @@ export function applyAppDetails(
   const type = details?.type?.toLowerCase();
   if (type) game.steamType = type;
 
-  if (type && DLC_TYPES.has(type) && type !== "dlc") {
+  if (type && REMOVED_STEAM_TYPES.has(type)) {
     map.delete(appid);
     return;
   }
