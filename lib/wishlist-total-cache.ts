@@ -1,6 +1,11 @@
 import "server-only";
 
-import { UPCOMING_CACHE_PREFIX, upcomingCacheKey } from "./aggregate-cache";
+import {
+  UPCOMING_CACHE_PREFIX,
+  readUpcomingCache,
+  unwrapUpcomingCacheEntry,
+  upcomingCacheKey,
+} from "./aggregate-cache";
 import { cacheGet, deleteCacheByExactOrPrefix, listCacheEntriesByExactOrPrefix } from "./cache-store";
 import { todayISO } from "./calendar";
 import { logDebug } from "./debug";
@@ -75,13 +80,14 @@ function addWishlistAppids(appids: Set<number>, result: WishlistResult): void {
 
 async function clearWishlistTotalCaches(steamId: string): Promise<void> {
   const [aggregateEntries, wishlistEntries] = await Promise.all([
-    listCacheEntriesByExactOrPrefix<UpcomingResult>(`${UPCOMING_CACHE_PREFIX}${steamId}`),
+    listCacheEntriesByExactOrPrefix<unknown>(`${UPCOMING_CACHE_PREFIX}${steamId}`),
     listCacheEntriesByExactOrPrefix<WishlistResult>(`${WISHLIST_CACHE_PREFIX}${steamId}`),
   ]);
 
   const appids = new Set<number>();
   for (const entry of aggregateEntries) {
-    addUpcomingAppids(appids, entry.value);
+    const envelope = unwrapUpcomingCacheEntry<UpcomingResult>(entry.value);
+    if (envelope) addUpcomingAppids(appids, envelope.value);
   }
   for (const entry of wishlistEntries) {
     addWishlistAppids(appids, entry.value);
@@ -169,7 +175,8 @@ export async function getWishlistTotalForSession(
   const wishlistKey = wishlistCacheKey(steamId, wishlistStoreCcHash(normalizedStoreCc));
 
   try {
-    let aggregate = await cacheGet<UpcomingResult>(aggregateKey);
+    const aggregateEntry = await readUpcomingCache<UpcomingResult>(cacheGet, aggregateKey);
+    let aggregate = aggregateEntry?.value;
     let wishlist = await cacheGet<WishlistResult>(wishlistKey);
     let wishlistCheckedForRefresh = false;
 

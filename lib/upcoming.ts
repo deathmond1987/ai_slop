@@ -63,6 +63,11 @@ export async function collectUpcoming(
     factory: (_cacheKey, apiKeyHash) =>
       collectUpcomingUncached(session, today, apiKeyHash),
     ttlMs: upcomingResultCacheTtl,
+    onRefreshError: (error) => {
+      logDebug("upcoming.cache.refresh_failed", {
+        error: sanitizeDebugError(error),
+      });
+    },
   });
 }
 

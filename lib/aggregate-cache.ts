@@ -3,8 +3,60 @@ import type { CacheGet, CacheSet } from "./cached-dedupe";
 import { normalizeSteamStoreCc } from "./store-cc.ts";
 import type { IdentifiedSession } from "./types";
 
-export const UPCOMING_CACHE_PREFIX = "upcoming:v6:";
+export const UPCOMING_CACHE_PREFIX = "upcoming:v7:";
 export const UPCOMING_CACHE_TTL_MS = 300_000;
+export const UPCOMING_STALE_HARD_TTL_MS = 26 * 60 * 60 * 1000;
+
+const UPCOMING_CACHE_ENVELOPE_VERSION = 1;
+
+export interface UpcomingCacheEnvelope<T> {
+  v: number;
+  fetchedAt: number;
+  softExpiresAt: number;
+  value: T;
+}
+
+export interface UpcomingCacheRead<T> {
+  value: T;
+  state: "fresh" | "stale";
+}
+
+export function wrapUpcomingCacheEntry<T>(
+  value: T,
+  softTtlMs: number,
+  fetchedAt = Date.now()
+): UpcomingCacheEnvelope<T> {
+  return {
+    v: UPCOMING_CACHE_ENVELOPE_VERSION,
+    fetchedAt,
+    softExpiresAt: fetchedAt + softTtlMs,
+    value,
+  };
+}
+
+export function unwrapUpcomingCacheEntry<T>(
+  raw: unknown
+): UpcomingCacheEnvelope<T> | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const candidate = raw as Partial<UpcomingCacheEnvelope<T>>;
+  if (candidate.v !== UPCOMING_CACHE_ENVELOPE_VERSION) return undefined;
+  if (typeof candidate.fetchedAt !== "number") return undefined;
+  if (typeof candidate.softExpiresAt !== "number") return undefined;
+  return raw as UpcomingCacheEnvelope<T>;
+}
+
+export async function readUpcomingCache<T>(
+  cacheGet: CacheGet,
+  key: string,
+  now = Date.now()
+): Promise<UpcomingCacheRead<T> | undefined> {
+  const envelope = unwrapUpcomingCacheEntry<T>(await cacheGet<unknown>(key));
+  if (!envelope) return undefined;
+  return {
+    value: envelope.value,
+    state: envelope.softExpiresAt > now ? "fresh" : "stale",
+  };
+}
 
 function parsePositiveInt(value: string | undefined): number | undefined {
   const parsed = Number(value);
@@ -38,6 +90,7 @@ export interface LoadUpcomingWithCacheOptions<T> {
   ) => Promise<T>;
   pending?: Map<string, Promise<T>>;
   ttlMs?: number | ((value: T) => number);
+  onRefreshError?: (error: unknown) => void;
 }
 
 export function shortHash(value?: string | null): string {
@@ -88,6 +141,7 @@ export async function loadUpcomingWithCache<T>({
   factory,
   pending,
   ttlMs,
+  onRefreshError,
 }: LoadUpcomingWithCacheOptions<T>): Promise<T> {
   const apiKeyHash = shortHash(context.apiKey);
   const storeCcHash = upcomingStoreCcHash(context.storeCc);
@@ -98,8 +152,8 @@ export async function loadUpcomingWithCache<T>({
     storeCcHash
   );
 
-  const cached = await cacheGet<T>(cacheKey);
-  if (cached !== undefined) return cached;
+  const cached = await readUpcomingCache<T>(cacheGet, cacheKey);
+  if (cached?.state === "fresh") return cached.value;
 
   const resolveTtl = (value: T): number => {
     if (typeof ttlMs === "function") return ttlMs(value);
@@ -108,14 +162,40 @@ export async function loadUpcomingWithCache<T>({
 
   const run = async (): Promise<T> => {
     const value = await factory(cacheKey, apiKeyHash, storeCcHash);
-    await cacheSet(cacheKey, value, resolveTtl(value));
+    await cacheSet(
+      cacheKey,
+      wrapUpcomingCacheEntry(value, resolveTtl(value)),
+      UPCOMING_STALE_HARD_TTL_MS
+    );
     return value;
   };
 
-  if (!pending) return run();
+  if (!pending) {
+    if (!cached) return run();
+    void run().catch((error) => {
+      onRefreshError?.(error);
+    });
+    return cached.value;
+  }
 
   const inflight = pending.get(cacheKey);
-  if (inflight) return inflight;
+  if (inflight) {
+    if (cached) return cached.value;
+    return inflight;
+  }
+
+  if (cached) {
+    const refresh = run();
+    pending.set(cacheKey, refresh);
+    void refresh
+      .catch((error) => {
+        onRefreshError?.(error);
+      })
+      .finally(() => {
+        pending.delete(cacheKey);
+      });
+    return cached.value;
+  }
 
   const promise = run().finally(() => {
     pending.delete(cacheKey);

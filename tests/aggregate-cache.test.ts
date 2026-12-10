@@ -5,9 +5,12 @@ import {
   shortHash,
   UPCOMING_CACHE_PREFIX,
   UPCOMING_CACHE_TTL_MS,
+  UPCOMING_STALE_HARD_TTL_MS,
+  unwrapUpcomingCacheEntry,
   upcomingCacheKeyFromContext,
   upcomingCacheKeyFromHashes,
   upcomingStoreCcHash,
+  wrapUpcomingCacheEntry,
 } from "../lib/aggregate-cache.ts";
 import type { UpcomingCacheContext } from "../lib/aggregate-cache.ts";
 
@@ -42,6 +45,28 @@ function createCacheFixture() {
   };
 }
 
+type CacheFixture = ReturnType<typeof createCacheFixture>;
+
+function cachedFixture(cache: CacheFixture, key: string): Fixture | undefined {
+  return unwrapUpcomingCacheEntry<Fixture>(cache.values.get(key))?.value;
+}
+
+function seedStaleAggregate(
+  cache: CacheFixture,
+  key: string,
+  value: Fixture,
+  fetchedAt: number
+): void {
+  cache.values.set(
+    key,
+    wrapUpcomingCacheEntry(value, UPCOMING_CACHE_TTL_MS, fetchedAt)
+  );
+}
+
+function tick(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 test("aggregate cache key uses stable short hashes and today", () => {
   const apiKeyHash = shortHash("api-key");
   const key = upcomingCacheKeyFromHashes(steamId, apiKeyHash, today);
@@ -51,7 +76,7 @@ test("aggregate cache key uses stable short hashes and today", () => {
   assert.ok(key.startsWith(UPCOMING_CACHE_PREFIX));
   assert.equal(
     key,
-    `upcoming:v6:${steamId}:${apiKeyHash}:${today}`
+    `upcoming:v7:${steamId}:${apiKeyHash}:${today}`
   );
 });
 
@@ -103,8 +128,8 @@ test("keyless public and private wishlist states use the same aggregate cache ke
   assert.deepEqual(privateResult, publicResult);
   assert.equal(calls, 1);
   assert.equal(cache.sets.length, 1);
-  assert.equal(cache.sets[0].ttlMs, UPCOMING_CACHE_TTL_MS);
-  assert.equal(cache.values.get(keylessKey), publicResult);
+  assert.equal(cache.sets[0].ttlMs, UPCOMING_STALE_HARD_TTL_MS);
+  assert.equal(cachedFixture(cache, keylessKey), publicResult);
   assert.equal(
     keylessKey,
     upcomingCacheKeyFromHashes(steamId, "none", today)
@@ -144,8 +169,8 @@ test("missing and saved API keys use different aggregate cache entries", async (
   assert.deepEqual(missing, fixtureFor("missing-api", ["noApiKey"]));
   assert.deepEqual(saved, fixtureFor("saved-api"));
   assert.notEqual(missingKey, savedKey);
-  assert.equal(cache.values.get(missingKey), missing);
-  assert.equal(cache.values.get(savedKey), saved);
+  assert.equal(cachedFixture(cache, missingKey), missing);
+  assert.equal(cachedFixture(cache, savedKey), saved);
   assert.equal(calls, 2);
 });
 
@@ -352,15 +377,172 @@ test("storeCc changes aggregate cache entries and null returns to default cache 
   assert.notEqual(deCache, frCache);
   assert.equal(calls, 3);
   assert.equal(
-    cache.values.get(upcomingCacheKeyFromContext(contextFor())),
+    cachedFixture(cache, upcomingCacheKeyFromContext(contextFor())),
     defaultCache
   );
   assert.equal(
-    cache.values.get(upcomingCacheKeyFromContext(contextFor({ storeCc: "DE" }))),
+    cachedFixture(cache, upcomingCacheKeyFromContext(contextFor({ storeCc: "DE" }))),
     deCache
   );
   assert.equal(
-    cache.values.get(upcomingCacheKeyFromContext(contextFor({ storeCc: "FR" }))),
+    cachedFixture(cache, upcomingCacheKeyFromContext(contextFor({ storeCc: "FR" }))),
     frCache
   );
+});
+
+test("fresh aggregate is served without triggering a background refresh", async () => {
+  const cache = createCacheFixture();
+  const pending = new Map<string, Promise<Fixture>>();
+  const context = contextFor();
+  const key = upcomingCacheKeyFromContext(context);
+  cache.values.set(
+    key,
+    wrapUpcomingCacheEntry(fixtureFor("fresh"), UPCOMING_CACHE_TTL_MS)
+  );
+
+  let factoryCalls = 0;
+  const result = await loadUpcomingWithCache<Fixture>({
+    context,
+    cacheGet: cache.get,
+    cacheSet: cache.set,
+    pending,
+    factory: async () => {
+      factoryCalls += 1;
+      return fixtureFor("other");
+    },
+  });
+
+  assert.deepEqual(result, fixtureFor("fresh"));
+  assert.equal(factoryCalls, 0);
+  assert.equal(pending.size, 0);
+  assert.equal(cache.sets.length, 0);
+});
+
+test("stale aggregate is served immediately while background refresh updates the cache", async () => {
+  const cache = createCacheFixture();
+  const pending = new Map<string, Promise<Fixture>>();
+  const context = contextFor({ apiKey: "steam-key" });
+  const key = upcomingCacheKeyFromContext(context);
+  seedStaleAggregate(cache, key, fixtureFor("stale"), Date.now() - 600_000);
+
+  let factoryCalls = 0;
+  let releaseRefresh: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    releaseRefresh = resolve;
+  });
+
+  async function load(): Promise<Fixture> {
+    return loadUpcomingWithCache<Fixture>({
+      context,
+      cacheGet: cache.get,
+      cacheSet: cache.set,
+      pending,
+      factory: async () => {
+        factoryCalls += 1;
+        await gate;
+        return fixtureFor("refreshed");
+      },
+    });
+  }
+
+  const first = await load();
+  assert.deepEqual(first, fixtureFor("stale"));
+  assert.equal(factoryCalls, 1);
+  assert.equal(pending.size, 1);
+
+  const second = await load();
+  assert.deepEqual(second, fixtureFor("stale"));
+  assert.equal(factoryCalls, 1);
+
+  const inflight = pending.get(key);
+  assert.ok(inflight);
+  releaseRefresh();
+  await inflight;
+  await tick();
+
+  assert.equal(pending.size, 0);
+  assert.equal(cachedFixture(cache, key)?.source, "refreshed");
+
+  const third = await load();
+  assert.deepEqual(third, fixtureFor("refreshed"));
+  assert.equal(factoryCalls, 1);
+});
+
+test("background refresh failure keeps serving the stale aggregate and reports the error", async () => {
+  const cache = createCacheFixture();
+  const pending = new Map<string, Promise<Fixture>>();
+  const context = contextFor();
+  const key = upcomingCacheKeyFromContext(context);
+  seedStaleAggregate(cache, key, fixtureFor("stale"), Date.now() - 600_000);
+
+  const errors: unknown[] = [];
+  let failRefresh: (error: Error) => void = () => {};
+  const gate = new Promise<Fixture>((_resolve, reject) => {
+    failRefresh = reject;
+  });
+
+  async function load(): Promise<Fixture> {
+    return loadUpcomingWithCache<Fixture>({
+      context,
+      cacheGet: cache.get,
+      cacheSet: cache.set,
+      pending,
+      factory: async () => {
+        await gate;
+        return fixtureFor("never");
+      },
+      onRefreshError: (error) => {
+        errors.push(error);
+      },
+    });
+  }
+
+  const first = await load();
+  assert.deepEqual(first, fixtureFor("stale"));
+  assert.equal(pending.size, 1);
+
+  const inflight = pending.get(key);
+  assert.ok(inflight);
+  const failure = new Error("steam down");
+  failRefresh(failure);
+  await inflight.catch((error) => error);
+  await tick();
+
+  assert.deepEqual(errors, [failure]);
+  assert.equal(pending.size, 0);
+  assert.equal(cache.sets.length, 0);
+
+  const second = await load();
+  assert.deepEqual(second, fixtureFor("stale"));
+});
+
+test("stale aggregate without pending map still refreshes in background", async () => {
+  const cache = createCacheFixture();
+  const context = contextFor();
+  const key = upcomingCacheKeyFromContext(context);
+  seedStaleAggregate(cache, key, fixtureFor("stale"), Date.now() - 600_000);
+
+  let factoryCalls = 0;
+  let releaseRefresh: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    releaseRefresh = resolve;
+  });
+
+  const result = await loadUpcomingWithCache<Fixture>({
+    context,
+    cacheGet: cache.get,
+    cacheSet: cache.set,
+    factory: async () => {
+      factoryCalls += 1;
+      await gate;
+      return fixtureFor("refreshed");
+    },
+  });
+
+  assert.deepEqual(result, fixtureFor("stale"));
+  assert.equal(factoryCalls, 1);
+
+  releaseRefresh();
+  await tick();
+  assert.equal(cachedFixture(cache, key)?.source, "refreshed");
 });

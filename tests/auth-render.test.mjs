@@ -36,7 +36,11 @@ delete process.env.SESSION_PASSWORD;
 const { createDbSession, destroyDbSession, saveUserSettings } = await import("../lib/auth-store.ts");
 const { todayISO } = await import("../lib/calendar.ts");
 const { cacheGet, cacheSet } = await import("../lib/cache-store.ts");
-const { upcomingCacheKeyFromContext } = await import("../lib/aggregate-cache.ts");
+const {
+  upcomingCacheKeyFromContext,
+  wrapUpcomingCacheEntry,
+  UPCOMING_STALE_HARD_TTL_MS,
+} = await import("../lib/aggregate-cache.ts");
 let chromium = null;
 let playwrightImportError = null;
 try {
@@ -649,24 +653,27 @@ async function main() {
 
     await cacheSet(
       key,
-      {
-        games: [
-          {
-            appid: 424242,
-            name: gameName,
-            sources: ["wishlist"],
-            releaseDate,
-            dateSource: "steam",
-            steamUrl: "https://store.steampowered.com/app/424242/",
-          },
-        ],
-        warnings: [],
-        libraryAvailable: true,
-        wishlistPrivate: false,
-        wishlistPartial: false,
-        wishlistShown: 1,
-      },
-      10 * 60 * 1000
+      wrapUpcomingCacheEntry(
+        {
+          games: [
+            {
+              appid: 424242,
+              name: gameName,
+              sources: ["wishlist"],
+              releaseDate,
+              dateSource: "steam",
+              steamUrl: "https://store.steampowered.com/app/424242/",
+            },
+          ],
+          warnings: [],
+          libraryAvailable: true,
+          wishlistPrivate: false,
+          wishlistPartial: false,
+          wishlistShown: 1,
+        },
+        10 * 60 * 1000
+      ),
+      UPCOMING_STALE_HARD_TTL_MS
     );
 
     const seededResult = await cacheGet(key);

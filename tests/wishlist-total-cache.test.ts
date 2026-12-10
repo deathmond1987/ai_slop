@@ -66,7 +66,12 @@ test("refreshing wishlist total removes stale wishlist candidates removed from S
   try {
     const { cacheGet, cacheSet } = await import("../lib/cache-store.ts");
     const { todayISO } = await import("../lib/calendar.ts");
-    const { upcomingCacheKey, upcomingCacheTtlMs } = await import("../lib/aggregate-cache.ts");
+    const {
+      upcomingCacheKey,
+      upcomingCacheTtlMs,
+      wrapUpcomingCacheEntry,
+      UPCOMING_STALE_HARD_TTL_MS,
+    } = await import("../lib/aggregate-cache.ts");
     const { APP_DETAILS_CACHE_PREFIX } = await import("../lib/steam-core.ts");
     const { getWishlistTotalForSession } = await import("../lib/wishlist-total-cache.ts");
 
@@ -80,38 +85,41 @@ test("refreshing wishlist total removes stale wishlist candidates removed from S
 
     await cacheSet(
       aggregateKey,
-      {
-        games: [
-          {
-            appid: 100,
-            name: "Removed from wishlist",
-            sources: ["wishlist"],
-            releaseDate: null,
-            dateSource: "steam",
-            steamUrl: "https://store.steampowered.com/app/100/",
-            price: { currency: "eur", initial: 1000, final: 1000 },
-            priceCc: "de",
-          },
-          {
-            appid: 200,
-            name: "Current Game",
-            sources: ["wishlist"],
-            releaseDate: null,
-            dateSource: "steam",
-            steamUrl: "https://store.steampowered.com/app/200/",
-            price: { currency: "eur", initial: 2000, final: 2000 },
-            priceCc: "de",
-          },
-        ],
-        warnings: [],
-        libraryAvailable: false,
-        wishlistPrivate: false,
-        wishlistPartial: false,
-        wishlistShown: 2,
-        wishlistTotalKnown: 2,
-        wishlistStatus: "complete",
-      },
-      upcomingCacheTtlMs()
+      wrapUpcomingCacheEntry(
+        {
+          games: [
+            {
+              appid: 100,
+              name: "Removed from wishlist",
+              sources: ["wishlist"],
+              releaseDate: null,
+              dateSource: "steam",
+              steamUrl: "https://store.steampowered.com/app/100/",
+              price: { currency: "eur", initial: 1000, final: 1000 },
+              priceCc: "de",
+            },
+            {
+              appid: 200,
+              name: "Current Game",
+              sources: ["wishlist"],
+              releaseDate: null,
+              dateSource: "steam",
+              steamUrl: "https://store.steampowered.com/app/200/",
+              price: { currency: "eur", initial: 2000, final: 2000 },
+              priceCc: "de",
+            },
+          ],
+          warnings: [],
+          libraryAvailable: false,
+          wishlistPrivate: false,
+          wishlistPartial: false,
+          wishlistShown: 2,
+          wishlistTotalKnown: 2,
+          wishlistStatus: "complete",
+        },
+        upcomingCacheTtlMs()
+      ),
+      UPCOMING_STALE_HARD_TTL_MS
     );
 
     await cacheSet(
