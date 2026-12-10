@@ -8,6 +8,7 @@ import { getSteamSession } from "@/lib/session";
 import { formatSteamStoreCc } from "@/lib/store-cc";
 import { getThemePreference, type ThemePreference } from "@/lib/theme-mode";
 import { FlashParamCleanup } from "@/components/FlashParamCleanup";
+import { OnboardingEnterGuard } from "@/components/OnboardingEnterGuard";
 import { submitOnboardingSettings } from "@/app/actions/onboarding";
 
 const ONBOARDING_SAVED_TARGETS = new Set<string>([
@@ -109,7 +110,8 @@ export default async function Home({
       <FlashParamCleanup param="saved" />
 
       <form action={submitOnboardingSettings} className="onboarding-settings-layout">
-        <div className="onboarding-account-card">
+        <OnboardingEnterGuard />
+        <div className="onboarding-account-card" data-onboarding-card>
           <span className="settings-status">
             {authenticated ? t("settings.status.saved") : t("settings.status.notSet")}
           </span>
@@ -134,6 +136,7 @@ export default async function Home({
               type="submit"
               name="onboardingTarget"
               value="sign-in"
+              data-onboarding-primary
               className="onboarding-signin-btn"
             >
               {t("nav.login")}
@@ -142,7 +145,7 @@ export default async function Home({
         </div>
 
         <div className="settings-grid">
-          <div className="settings-card">
+          <div className="settings-card" data-onboarding-card>
             <h2>{t("settings.language.label")}</h2>
             <span className="settings-status">{t(`settings.language.${lang}`)}</span>
             <p>{t("settings.language.help")}</p>
@@ -169,13 +172,14 @@ export default async function Home({
               type="submit"
               name="onboardingTarget"
               value="lang"
+              data-onboarding-primary
               className="settings-save-btn"
             >
               {t("settings.language.save")}
             </button>
           </div>
 
-          <div className="settings-card">
+          <div className="settings-card" data-onboarding-card>
             <h2>{t("settings.theme.label")}</h2>
             <span className="settings-status">{t(`theme.${theme}`)}</span>
             <p>{t("settings.theme.help")}</p>
@@ -202,13 +206,14 @@ export default async function Home({
               type="submit"
               name="onboardingTarget"
               value="theme"
+              data-onboarding-primary
               className="settings-save-btn"
             >
               {t("settings.theme.save")}
             </button>
           </div>
 
-          <div className="settings-card">
+          <div className="settings-card" data-onboarding-card>
             <h2>{t("settings.apiKey.label")}</h2>
             <span className="settings-status">
               {session?.apiKey ? t("settings.status.saved") : t("settings.status.notSet")}
@@ -236,6 +241,7 @@ export default async function Home({
               type="submit"
               name="onboardingTarget"
               value="steam-save"
+              data-onboarding-primary
               className="settings-save-btn"
             >
               {t("settings.apiKey.save")}
@@ -264,7 +270,7 @@ export default async function Home({
             )}
           </div>
 
-          <div className="settings-card">
+          <div className="settings-card" data-onboarding-card>
             <h2>{t("settings.storeCc.label")}</h2>
             <span className="settings-status">
               {session?.storeCc
@@ -293,6 +299,7 @@ export default async function Home({
               type="submit"
               name="onboardingTarget"
               value="store-save"
+              data-onboarding-primary
               className="settings-save-btn"
             >
               {t("settings.storeCc.save")}
@@ -321,7 +328,7 @@ export default async function Home({
             )}
           </div>
 
-          <div className="settings-card">
+          <div className="settings-card" data-onboarding-card>
             <h2>{t("settings.proxy.label")}</h2>
             <span className="settings-status">
               {session?.proxyUrl ? t("settings.status.saved") : t("settings.status.notSet")}
@@ -370,6 +377,7 @@ export default async function Home({
               type="submit"
               name="onboardingTarget"
               value="proxy-save"
+              data-onboarding-primary
               className="settings-save-btn"
             >
               {t("settings.proxy.save")}
