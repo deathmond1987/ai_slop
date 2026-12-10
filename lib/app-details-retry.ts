@@ -272,7 +272,7 @@ export async function processAppDetailsRetries(now = Date.now()): Promise<number
     }
 
     if (outcome === "retry" && entry.attempts < cfg.maxAttempts) {
-      entry.nextRetryAtMs = now + cfg.delayMs * Math.min(entry.attempts, cfg.maxAttempts);
+      entry.nextRetryAtMs = Date.now() + cfg.delayMs * Math.min(entry.attempts, cfg.maxAttempts);
       retryState.stats.retried += 1;
       handled += 1;
       continue;

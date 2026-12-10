@@ -14,47 +14,23 @@ import {
 } from "@/lib/calendar-feed-link";
 import { getBridgeEvents, getBridgeStatus } from "@/lib/bridge-store";
 import { checkBridgeHealth, fetchBridgeFeedStats } from "@/lib/calendar-bridge";
-import { getCalendarView, parseCalendarSide, parseView } from "@/lib/display-mode";
+import { getCalendarView, parseCalendarSide, parseMonth, parseView } from "@/lib/display-mode";
 import { logDebug } from "@/lib/debug";
 import { getLang, getT } from "@/lib/i18n";
 import { getExternalOriginFromHeaders } from "@/lib/requestOrigin";
-import { runWithProxyContext } from "@/lib/proxy";
 import { requireSteamSession } from "@/lib/session";
 import type { IdentifiedSession } from "@/lib/types";
-import { collectUpcoming } from "@/lib/upcoming";
-import { reconcileManualReleaseDates } from "@/lib/manual-release-dates";
-import { earlyAccessStoreCc } from "@/lib/early-access-core.ts";
-import { mergeManualReleaseDates } from "@/lib/manual-release-dates-core.ts";
+import { loadCalendarFeedData } from "@/lib/calendar-feed-data";
 
 export const dynamic = "force-dynamic";
 
 /** Streamed counter for the "by dates" tab; reuses the cached calendar collection. */
 async function CalendarUpcomingCount({ session }: { session: IdentifiedSession }) {
-  const { collected, manualEntries } = await runWithProxyContext(session.proxyUrl, async () => {
-    const collectedData = await collectUpcoming(session);
-    const manualData = await reconcileManualReleaseDates(
-      session.steamId,
-      earlyAccessStoreCc(session.storeCc)
-    );
-    return { collected: collectedData, manualEntries: manualData };
-  });
-  const count = mergeManualReleaseDates(collected.games, manualEntries).filter(
+  const { result } = await loadCalendarFeedData(session);
+  const count = result.games.filter(
     (game) => game.releaseDate || typeof game.releaseYear === "number"
   ).length;
   return <span className="calendar-view-count">{count}</span>;
-}
-
-function parseMonth(raw: string | string[] | undefined): { year: number; month1: number } {
-  const today = new Date();
-  const def = { year: today.getUTCFullYear(), month1: today.getUTCMonth() + 1 };
-  if (!raw) return def;
-  const s = Array.isArray(raw) ? raw[0] : raw;
-  const m = /^(\d{4})-(\d{2})$/.exec(s ?? "");
-  if (!m) return def;
-  const y = Number(m[1]);
-  const mm = Number(m[2]);
-  if (mm < 1 || mm > 12) return def;
-  return { year: y, month1: mm };
 }
 
 export default async function CalendarPage({

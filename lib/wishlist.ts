@@ -270,11 +270,13 @@ export async function fetchWishlist(
   if (inflight) return inflight;
 
   const uncachedStart = Date.now();
-  const promise = fetchWishlistUncached(steamId, normalizedStoreCc).finally(() => {
-    pendingWishlist.delete(pendingKey);
-  });
+  const promise = fetchWishlistUncached(steamId, normalizedStoreCc)
+    .then((result) => withWishlistStatus(result))
+    .finally(() => {
+      pendingWishlist.delete(pendingKey);
+    });
   pendingWishlist.set(pendingKey, promise);
-  const result = withWishlistStatus(await promise);
+  const result = await promise;
   logDebug("wishlist.total", {
     ms: Date.now() - uncachedStart,
     items: result.items.length,

@@ -18,3 +18,20 @@ export function parseCalendarSide(raw: string | string[] | undefined): CalendarS
 export function calendarSideQueryValue(side: CalendarSide): "tbd" | "early-access" {
   return side === "earlyAccess" ? "early-access" : "tbd";
 }
+
+const MONTH_MIN_YEAR = 1970;
+const MONTH_MAX_YEARS_AHEAD = 50;
+
+export function parseMonth(raw: string | string[] | undefined): { year: number; month1: number } {
+  const today = new Date();
+  const def = { year: today.getUTCFullYear(), month1: today.getUTCMonth() + 1 };
+  if (!raw) return def;
+  const s = Array.isArray(raw) ? raw[0] : raw;
+  const m = /^(\d{4})-(\d{2})$/.exec(s ?? "");
+  if (!m) return def;
+  const y = Number(m[1]);
+  const mm = Number(m[2]);
+  if (mm < 1 || mm > 12) return def;
+  if (y < MONTH_MIN_YEAR || y > today.getUTCFullYear() + MONTH_MAX_YEARS_AHEAD) return def;
+  return { year: y, month1: mm };
+}

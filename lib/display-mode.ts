@@ -11,6 +11,7 @@ export {
   VIEW_COOKIE,
   parseView,
   parseCalendarSide,
+  parseMonth,
   calendarSideQueryValue,
   type CalendarView,
   type CalendarSide,

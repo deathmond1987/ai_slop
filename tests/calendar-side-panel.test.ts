@@ -42,15 +42,19 @@ test("calendar side state is encoded in the query and preserved through view swi
 
 test("calendar feed renders without waiting for early access and lets the side panel load it client-side", () => {
   const feed = read("components/CalendarFeed.tsx");
+  const loader = read("lib/calendar-feed-data.ts");
   const panel = read("components/CalendarSidePanel.tsx");
   const route = read("app/api/early-access/route.ts");
 
   assert.doesNotMatch(feed, /getEarlyAccessSessionResult/);
-  assert.match(
-    feed,
-    /const \{ collected, manualEntries \} = await runWithProxyContext\(session\.proxyUrl, async \(\) => \{[\s\S]*?await collectUpcoming\(session\);[\s\S]*?await reconcileManualReleaseDates\(/
-  );
-  assert.match(feed, /mergeManualReleaseDates\(collected\.games, manualEntries\)/);
+  // The feed shares one cached load with the page counter (collection and
+  // manual-date reconciliation run once per render pass); early access stays client-side.
+  assert.match(feed, /const \{ manualEntries, result \} = await loadCalendarFeedData\(session\);/);
+  assert.match(loader, /cache\(async \(session: IdentifiedSession\)/);
+  assert.match(loader, /await collectUpcoming\(session\);/);
+  assert.match(loader, /await reconcileManualReleaseDates\(/);
+  assert.match(loader, /mergeManualReleaseDates\(collected\.games, manualEntries\)/);
+  assert.doesNotMatch(loader, /getEarlyAccessSessionResult/);
   assert.match(
     feed,
     /const query: Record<string, string \| number> = \{[\s\S]*side: calendarSideQueryValue\(side\),/

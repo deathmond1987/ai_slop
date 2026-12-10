@@ -11,11 +11,7 @@ import {
 import { logDebug } from "@/lib/debug";
 import { calendarSideQueryValue, type CalendarSide } from "@/lib/display-mode";
 import { formatTemplate, monthName, tFor, weekdayNames } from "@/lib/i18n";
-import { runWithProxyContext } from "@/lib/proxy";
-import { collectUpcoming } from "@/lib/upcoming";
-import { earlyAccessStoreCc } from "@/lib/early-access-core.ts";
-import { mergeManualReleaseDates } from "@/lib/manual-release-dates-core.ts";
-import { reconcileManualReleaseDates } from "@/lib/manual-release-dates";
+import { loadCalendarFeedData } from "@/lib/calendar-feed-data";
 import type { CalendarView } from "@/lib/display-mode";
 import type { IdentifiedSession, Lang, UpcomingGame } from "@/lib/types";
 import { CalendarGrid } from "./CalendarGrid";
@@ -79,15 +75,7 @@ export async function CalendarFeed({
   month1: number;
   bgExperimental?: boolean;
 }) {
-  const { collected, manualEntries } = await runWithProxyContext(session.proxyUrl, async () => {
-    const collectedData = await collectUpcoming(session);
-    const manualData = await reconcileManualReleaseDates(
-      session.steamId,
-      earlyAccessStoreCc(session.storeCc)
-    );
-    return { collected: collectedData, manualEntries: manualData };
-  });
-  const result = { ...collected, games: mergeManualReleaseDates(collected.games, manualEntries) };
+  const { manualEntries, result } = await loadCalendarFeedData(session);
   logDebug("calendar.manualDates.merged", { entries: manualEntries.length });
   logDebug("calendarFeed.render", {
     view,
