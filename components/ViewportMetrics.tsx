@@ -14,9 +14,11 @@ export function ViewportMetrics() {
       const header = document.querySelector("header");
       const footer = document.querySelector("footer");
       const main = document.querySelector("main");
+      const viewBar = document.querySelector(".calendar-view-bar");
 
       const headerHeight = header ? header.getBoundingClientRect().height : 0;
       const footerHeight = footer ? footer.getBoundingClientRect().height : 0;
+      const viewBarHeight = viewBar ? viewBar.getBoundingClientRect().height : 0;
       const mainStyle = main ? getComputedStyle(main) : null;
       const mainPaddingBottom = mainStyle
         ? Number.parseFloat(mainStyle.paddingBottom || "0") || 0
@@ -25,6 +27,7 @@ export function ViewportMetrics() {
       root.style.setProperty("--layout-header-height", px(headerHeight));
       root.style.setProperty("--layout-footer-height", px(footerHeight));
       root.style.setProperty("--main-bottom-padding", px(mainPaddingBottom));
+      root.style.setProperty("--calendar-view-bar-height", px(viewBarHeight));
       root.style.setProperty("--fit-bottom-offset", px(footerHeight + mainPaddingBottom));
       root.classList.toggle("calendar-fit-viewport", Boolean(document.querySelector(".calendar-feed-with-tbd")));
     };

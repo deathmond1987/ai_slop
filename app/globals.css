@@ -1399,8 +1399,24 @@ body:has(.calendar-bg-layer) .calendar-week-row:not(:last-child) .calendar-day-c
     grid-template-rows: minmax(0, 1fr);
   }
 
-  html.calendar-fit-viewport body:has(.calendar-feed-col-list) main {
-    padding-bottom: 0;
+  html.calendar-fit-viewport body:has(.calendar-feed-col-list) main .calendar-feed-with-tbd > div.calendar-feed-col-list {
+    margin-top: calc(-1 * var(--calendar-view-bar-height, 0px));
+  }
+
+  html.calendar-fit-viewport body:has(.calendar-feed-col-list) main .release-date-scroll {
+    padding-top: var(--calendar-view-bar-height, 0px);
+  }
+
+  html.calendar-fit-viewport body:has(.calendar-feed-col-list) main .calendar-view-bar {
+    background: #f4f4f5;
+  }
+
+  html.calendar-fit-viewport.dark body:has(.calendar-feed-col-list) main .calendar-view-bar {
+    background: #0a0a0a;
+  }
+
+  html.calendar-fit-viewport.light.light-experimental body:has(.calendar-feed-col-list) main .calendar-view-bar {
+    background: var(--background);
   }
 
   html.calendar-fit-viewport main .calendar-feed-with-tbd > div > .release-date-scroll-wrap {

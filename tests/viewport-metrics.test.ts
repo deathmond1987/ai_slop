@@ -15,6 +15,7 @@ test("ViewportMetrics publishes layout metrics as CSS variables", () => {
     "--layout-footer-height",
     "--main-bottom-padding",
     "--fit-bottom-offset",
+    "--calendar-view-bar-height",
   ]) {
     assert.ok(viewportMetricsSource.includes(`root.style.setProperty("${variable}"`));
   }
