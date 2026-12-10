@@ -1,7 +1,6 @@
 import { tFor } from "@/lib/i18n-core";
 import type { Lang, UpcomingGame } from "@/lib/types";
-import { FitBlock } from "./FitBlock";
-import { GameCard } from "./GameCard";
+import { UpcomingSectionContent } from "./UpcomingSection";
 
 export function TBDSection({ lang, games }: { lang: Lang; games: UpcomingGame[] }) {
   const t = tFor(lang);
@@ -17,14 +16,13 @@ export function TBDSection({ lang, games }: { lang: Lang; games: UpcomingGame[] 
   const rows = singleColumn ? games.length : Math.ceil(games.length / 2);
 
   return (
-    <div className="calendar-side-section flex min-w-0 flex-col gap-1">
-      <FitBlock rows={rows} className="min-w-0">
-        <div className={`compact-grid tbd-grid fit h-full${singleColumn ? " single-column" : ""}`}>
-          {games.map((g) => (
-            <GameCard key={`tbd-${g.appid}`} game={g} lang={lang} variant="compact" />
-          ))}
-        </div>
-      </FitBlock>
-    </div>
+    <UpcomingSectionContent
+      lang={lang}
+      games={games}
+      keyPrefix="tbd-"
+      rows={rows}
+      gridClassName={`compact-grid tbd-grid fit h-full${singleColumn ? " single-column" : ""}`}
+      wrapperClassName="calendar-side-section flex min-w-0 flex-col gap-1"
+    />
   );
 }

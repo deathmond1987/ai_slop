@@ -1,7 +1,6 @@
 import { tFor } from "@/lib/i18n-core";
 import type { Lang, UpcomingGame } from "@/lib/types";
-import { FitBlock } from "./FitBlock";
-import { GameCard } from "./GameCard";
+import { UpcomingSectionContent } from "./UpcomingSection";
 
 export function EarlyAccessSection({
   lang,
@@ -38,24 +37,16 @@ export function EarlyAccessSection({
   const rows = singleColumn ? games.length : Math.ceil(games.length / 2);
 
   return (
-    <div
-      className="calendar-side-section flex min-w-0 flex-col gap-1"
-      aria-busy={loading || undefined}
-    >
-      <FitBlock rows={rows} className="min-w-0">
-        <div className={`compact-grid tbd-grid fit h-full${singleColumn ? " single-column" : ""}`}>
-          {games.map((g) => (
-            <GameCard
-              key={`early-access-${g.appid}`}
-              game={g}
-              lang={lang}
-              variant="compact"
-              onBlacklist={onBlacklist}
-              onSetReleaseDate={onSetReleaseDate}
-            />
-          ))}
-        </div>
-      </FitBlock>
-    </div>
+    <UpcomingSectionContent
+      lang={lang}
+      games={games}
+      keyPrefix="early-access-"
+      rows={rows}
+      gridClassName={`compact-grid tbd-grid fit h-full${singleColumn ? " single-column" : ""}`}
+      wrapperClassName="calendar-side-section flex min-w-0 flex-col gap-1"
+      wrapperAriaBusy={loading}
+      onBlacklist={onBlacklist}
+      onSetReleaseDate={onSetReleaseDate}
+    />
   );
 }

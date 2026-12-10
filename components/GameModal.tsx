@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
 import Image from "next/image";
 import { proxyImageUrl } from "@/lib/image-url";
 import { tFor, formatDateWithYear, formatPlaytime, formatTemplate } from "@/lib/i18n-core";
@@ -7,6 +6,7 @@ import { steamAppUrl } from "@/lib/steam-app";
 import { localTodayISO, releaseCountdownText } from "@/lib/release-countdown-core";
 import type { Lang, UpcomingGame } from "@/lib/types";
 import { PriceText } from "./GamePriceText";
+import { ModalOverlay } from "./ModalOverlay";
 
 export function GameModal({
   game,
@@ -26,19 +26,6 @@ export function GameModal({
   const [dateOpen, setDateOpen] = useState(false);
   const [dateValue, setDateValue] = useState(game.releaseDate ?? "");
   const [dateState, setDateState] = useState<"idle" | "pending" | "failed">("idle");
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [onClose]);
 
   const saveDate = async () => {
     if (!onSetReleaseDate || !dateValue || dateState === "pending") return;
@@ -76,18 +63,11 @@ export function GameModal({
       : "rounded bg-zinc-200 dark:bg-zinc-800 px-2 py-0.5";
   const fullgameName = game.fullgame?.name || `Steam App ${game.fullgame?.appid ?? ""}`;
 
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={game.name}
-      className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      onKeyUp={(e) => {
-        if (e.key === "Escape") onClose();
-      }}
+  return (
+    <ModalOverlay
+      onClose={onClose}
+      overlayClassName="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+      ariaLabel={game.name}
     >
       <div className="max-w-md w-full max-h-[90vh] overflow-y-auto rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 shadow-2xl">
         {game.headerImage ? (
@@ -271,7 +251,6 @@ export function GameModal({
           </div>
         </div>
       </div>
-    </div>,
-    document.body
+    </ModalOverlay>
   );
 }

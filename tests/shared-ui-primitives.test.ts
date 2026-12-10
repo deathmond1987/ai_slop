@@ -110,11 +110,13 @@ test("month-year labels use the shared formatter", () => {
   }
 });
 
-test("ModalShell locks body scroll and has no dead keyup handler", () => {
+test("ModalOverlay locks body scroll and modal shells have no dead keyup handler", () => {
+  const overlay = read("../components/ModalOverlay.tsx");
+  assert.ok(overlay.includes('document.body.style.overflow = "hidden"'));
+  assert.ok(overlay.includes("document.body.style.overflow = previousOverflow"));
   const shell = read("../components/ModalShell.tsx");
-  assert.ok(shell.includes('document.body.style.overflow = "hidden"'));
-  assert.ok(shell.includes("document.body.style.overflow = previousOverflow"));
   assert.ok(!shell.includes("onKeyUp"));
+  assert.ok(shell.includes('from "./ModalOverlay"'));
 });
 
 test("blacklist select-all reflects partial selection", () => {

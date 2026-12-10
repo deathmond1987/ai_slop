@@ -103,23 +103,32 @@ test("calendar side panel exposes horizontal no-date and early-access tabs witho
 test("early access side section mirrors the no-date compact grid and compact cards", () => {
   const earlyAccess = read("components/EarlyAccessSection.tsx");
   const tbd = read("components/TBDSection.tsx");
+  const yearOnly = read("components/YearOnlySection.tsx");
+  const upcoming = read("components/UpcomingSection.tsx");
 
   for (const source of [earlyAccess, tbd]) {
-    assert.match(source, /className="calendar-side-section flex min-w-0 flex-col gap-1"/);
+    assert.match(source, /wrapperClassName="calendar-side-section flex min-w-0 flex-col gap-1"/);
     assert.match(source, /const singleColumn = games\.length <= 8;/);
     assert.match(source, /const rows = singleColumn \? games\.length : Math\.ceil\(games\.length \/ 2\);/);
-    assert.match(source, /<FitBlock rows=\{rows\} className="min-w-0">/);
-    assert.match(source, /className=\{`compact-grid tbd-grid fit h-full\$\{singleColumn \? " single-column" : ""\}`\}/);
-    assert.match(source, /variant="compact"/);
+    assert.match(source, /gridClassName=\{`compact-grid tbd-grid fit h-full\$\{singleColumn \? " single-column" : ""\}`\}/);
     assert.doesNotMatch(source, /<h2/);
+    assert.doesNotMatch(source, /<FitBlock/);
   }
 
-  assert.match(earlyAccess, /key=\{`early-access-\$\{g\.appid\}`\}/);
+  assert.match(upcoming, /<FitBlock rows=\{rows\} maxHeightVar=\{maxHeightVar\} className="min-w-0">/);
+  assert.match(upcoming, /variant="compact"/);
+  assert.match(upcoming, /key=\{`\$\{keyPrefix\}\$\{g\.appid\}`\}/);
+  assert.match(upcoming, /aria-busy=\{wrapperAriaBusy \|\| undefined\}/);
+
+  assert.match(earlyAccess, /keyPrefix="early-access-"/);
   assert.doesNotMatch(earlyAccess, /t\("calendar\.earlyAccess\.title"\)/);
   assert.match(earlyAccess, /t\("calendar\.earlyAccess\.empty"\)/);
   assert.match(earlyAccess, /loading = false/);
-  assert.match(tbd, /key=\{`tbd-\$\{g\.appid\}`\}/);
+  assert.match(tbd, /keyPrefix="tbd-"/);
   assert.doesNotMatch(tbd, /t\("calendar\.tbd\.title"\)/);
+  assert.match(yearOnly, /keyPrefix="year-only-"/);
+  assert.match(yearOnly, /gridClassName="compact-grid year-grid fit capped h-full"/);
+  assert.match(yearOnly, /maxHeightVar="--compact-card-height"/);
 
   assert.match(
     read("components/CalendarSidePanel.tsx"),

@@ -36,16 +36,13 @@ test("GameCard delegates modal, price and shell markup to dedicated modules", ()
   assert.ok(gameCardSource.split("\n").length < 300);
 });
 
-test("GameModal owns the portal, escape handling and scroll lock", () => {
+test("GameModal delegates modal chrome to the shared ModalOverlay", () => {
   assert.ok(gameModalSource.includes('export function GameModal({'));
-  assert.ok(gameModalSource.includes("createPortal"));
-  assert.ok(gameModalSource.includes("document.body"));
-  assert.ok(gameModalSource.includes('role="dialog"'));
-  assert.ok(gameModalSource.includes('aria-modal="true"'));
-  assert.ok(gameModalSource.includes('addEventListener("keydown", onKey)'));
-  assert.ok(gameModalSource.includes('document.body.style.overflow = "hidden"'));
-  assert.ok(gameModalSource.includes('removeEventListener("keydown", onKey)'));
-  assert.ok(gameModalSource.includes("onKeyUp"));
+  assert.ok(gameModalSource.includes('from "./ModalOverlay"'));
+  assert.ok(gameModalSource.includes("<ModalOverlay"));
+  assert.ok(!gameModalSource.includes("createPortal"));
+  assert.ok(!gameModalSource.includes("document.body.style.overflow"));
+  assert.ok(!gameModalSource.includes("onKeyUp"));
   assert.ok(gameModalSource.includes('from "./GamePriceText"'));
   assert.ok(gameModalSource.includes("saveDate"));
   assert.ok(gameModalSource.includes("blacklist"));
@@ -53,6 +50,24 @@ test("GameModal owns the portal, escape handling and scroll lock", () => {
   assert.ok(gameModalSource.includes("releaseCountdownText"));
   assert.ok(gameModalSource.includes("formatPlaytime"));
   assert.ok(gameModalSource.includes("steamAppUrl"));
+});
+
+test("ModalOverlay owns the portal, escape handling, scroll lock and focus trap", () => {
+  const overlaySource = read("components/ModalOverlay.tsx");
+  const shellSource = read("components/ModalShell.tsx");
+  assert.ok(overlaySource.includes("export function ModalOverlay"));
+  assert.ok(overlaySource.includes("createPortal"));
+  assert.ok(overlaySource.includes("document.body"));
+  assert.ok(overlaySource.includes('role="dialog"'));
+  assert.ok(overlaySource.includes('aria-modal="true"'));
+  assert.ok(overlaySource.includes('addEventListener("keydown", onKeyDown)'));
+  assert.ok(overlaySource.includes('removeEventListener("keydown", onKeyDown)'));
+  assert.ok(overlaySource.includes('document.body.style.overflow = "hidden"'));
+  assert.ok(overlaySource.includes("FOCUSABLE_SELECTOR"));
+  assert.ok(overlaySource.includes("if (e.target === e.currentTarget) close();"));
+  assert.ok(shellSource.includes('from "./ModalOverlay"'));
+  assert.ok(!shellSource.includes("createPortal"));
+  assert.ok(!shellSource.includes("onKeyUp"));
 });
 
 test("GamePriceText keeps the discount and library-suppression rules", () => {
@@ -110,10 +125,8 @@ test("existing consumers keep importing the unchanged GameCard API", () => {
     "components/CalendarGrid.tsx",
     "components/HistoryView.tsx",
     "components/ReleaseDateList.tsx",
-    "components/EarlyAccessSection.tsx",
-    "components/YearOnlySection.tsx",
-    "components/TBDSection.tsx",
     "components/WishlistDiscountsModal.tsx",
+    "components/UpcomingSection.tsx",
   ]) {
     assert.ok(read(consumer).includes("import { GameCard }"), `${consumer} import`);
   }

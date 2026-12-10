@@ -31,6 +31,10 @@ const modalShellSource = readFileSync(
   new URL("../components/ModalShell.tsx", import.meta.url),
   "utf8",
 );
+const modalOverlaySource = readFileSync(
+  new URL("../components/ModalOverlay.tsx", import.meta.url),
+  "utf8",
+);
 const wishlistModalSource = readFileSync(
   new URL("../components/WishlistDiscountsModal.tsx", import.meta.url),
   "utf8",
@@ -145,7 +149,8 @@ test("calendar subscription button opens anchored popovers instead of a modal sh
   assert.ok(statusPopoverSource.includes('role="dialog"'));
   assert.ok(wishlistModalSource.includes("<ModalShell"));
   assert.ok(modalShellSource.includes("wishlist-modal-panel fixed left-1/2 top-1/2"));
-  assert.ok(modalShellSource.includes('aria-modal="true"'));
+  assert.ok(modalShellSource.includes('from "./ModalOverlay"'));
+  assert.ok(modalOverlaySource.includes('aria-modal="true"'));
 });
 
 test("subscription popover stacks buttons in a column and widens for logs", () => {

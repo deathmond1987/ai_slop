@@ -1,8 +1,7 @@
 import type { CSSProperties } from "react";
 import { formatTemplate, tFor } from "@/lib/i18n";
 import type { Lang, UpcomingGame } from "@/lib/types";
-import { FitBlock } from "./FitBlock";
-import { GameCard } from "./GameCard";
+import { UpcomingSectionContent } from "./UpcomingSection";
 
 export function YearOnlySection({
   lang,
@@ -22,17 +21,20 @@ export function YearOnlySection({
   } as CSSProperties;
 
   return (
-    <div className="calendar-year-only flex min-w-0 flex-col gap-1" style={yearOnlyStyle}>
-      <h2 className="text-scale-11 leading-tight font-semibold truncate">
-        {formatTemplate(t("calendar.knownYear.title"), { year, count: games.length })}
-      </h2>
-      <FitBlock rows={rows} maxHeightVar="--compact-card-height" className="min-w-0">
-        <div className="compact-grid year-grid fit capped h-full">
-          {games.map((g) => (
-            <GameCard key={`year-only-${g.appid}`} game={g} lang={lang} variant="compact" />
-          ))}
-        </div>
-      </FitBlock>
-    </div>
+    <UpcomingSectionContent
+      lang={lang}
+      games={games}
+      keyPrefix="year-only-"
+      rows={rows}
+      gridClassName="compact-grid year-grid fit capped h-full"
+      wrapperClassName="calendar-year-only flex min-w-0 flex-col gap-1"
+      wrapperStyle={yearOnlyStyle}
+      maxHeightVar="--compact-card-height"
+      title={
+        <h2 className="text-scale-11 leading-tight font-semibold truncate">
+          {formatTemplate(t("calendar.knownYear.title"), { year, count: games.length })}
+        </h2>
+      }
+    />
   );
 }
