@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { saveUserLang, type UserSettingsUpdate } from "@/lib/auth-store";
-import { logDebug, sanitizeDebugError } from "@/lib/debug";
+import { logDebug } from "@/lib/debug";
 import {
   clearPendingOnboardingSettings,
   pendingSettingsFromFormData,
@@ -11,10 +11,9 @@ import {
   type PendingOnboardingSettings,
 } from "@/lib/onboarding";
 import { setLangPreferenceCookie, setThemePreferenceCookie } from "@/lib/preference-cookies";
-import { runWithProxyContext } from "@/lib/proxy";
 import { ONBOARDING_TARGET_SET, type OnboardingTarget } from "@/lib/saved-targets";
-import { requireSteamSession, saveSteamSession, updateSessionSettings } from "@/lib/session";
-import { getSteamProfile } from "@/lib/steam";
+import { requireSteamSession, updateSessionSettings } from "@/lib/session";
+import { loadMissingSteamProfile } from "@/lib/steam-profile";
 import type { Lang } from "@/lib/types";
 
 type PendingSettingsKey = keyof PendingOnboardingSettings;
@@ -78,41 +77,6 @@ function withoutRemovedTarget(
   const nextSettings = { ...settings };
   delete nextSettings[removedKey];
   return nextSettings;
-}
-
-async function loadMissingSteamProfile(
-  session: Awaited<ReturnType<typeof requireSteamSession>>,
-  updates: UserSettingsUpdate
-): Promise<void> {
-  if (!session?.steamId) return;
-  const apiKey = typeof updates.steamApiKey === "string" ? updates.steamApiKey : session.apiKey;
-  if (!apiKey || session.avatar) return;
-
-  const proxyUrl =
-    typeof updates.proxyUrl === "string" ? updates.proxyUrl : session.proxyUrl;
-
-  try {
-    const profile = await runWithProxyContext(proxyUrl, () =>
-      getSteamProfile(session.steamId, apiKey)
-    );
-    if (!profile.avatar && !profile.displayName) return;
-
-    await saveSteamSession({
-      steamId: session.steamId,
-      displayName: profile.displayName ?? session.displayName,
-      avatar: profile.avatar ?? session.avatar,
-      apiKey,
-      storeCc: typeof updates.storeCc === "string" ? updates.storeCc : session.storeCc,
-      proxyUrl,
-    });
-    logDebug("onboarding.action.avatar_loaded", {
-      hasSteamId: true,
-      hasAvatar: Boolean(profile.avatar),
-      hasDisplayName: Boolean(profile.displayName),
-    });
-  } catch (error) {
-    logDebug("onboarding.action.avatar_failed", { error: sanitizeDebugError(error) });
-  }
 }
 
 async function applyOnboardingLang(formData: FormData, session: Awaited<ReturnType<typeof requireSteamSession>>): Promise<void> {

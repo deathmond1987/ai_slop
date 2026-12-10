@@ -12,6 +12,10 @@ const themeRouteSource = read("app/theme/route.ts");
 const storeCcSource = read("lib/store-cc.ts");
 const savedTargetsSource = read("lib/saved-targets.ts");
 const preferenceCookiesSource = read("lib/preference-cookies.ts");
+const steamProfileSource = read("lib/steam-profile.ts");
+const settingsActionSource = read("app/actions/settings.ts");
+const callbackRouteSource = read("app/auth/callback/route.ts");
+const authStoreSource = read("lib/auth-store.ts");
 
 test("store region options are defined once in lib/store-cc", () => {
   assert.ok(storeCcSource.includes("export const STORE_CC_REGION_OPTIONS"));
@@ -55,4 +59,18 @@ test("preference cookie writes go through lib/preference-cookies", () => {
     assert.ok(!source.includes("THEME_COOKIE"));
     assert.ok(!source.includes('from "next/headers"'));
   }
+});
+
+test("steam profile backfill uses one targeted helper without re-issuing sessions", () => {
+  assert.ok(steamProfileSource.includes("export async function loadMissingSteamProfile"));
+  assert.ok(steamProfileSource.includes("saveUserProfile(session.steamId"));
+  assert.ok(!steamProfileSource.includes("saveSteamSession"));
+  assert.ok(authStoreSource.includes("export async function saveUserProfile"));
+
+  assert.ok(onboardingActionSource.includes('import { loadMissingSteamProfile } from "@/lib/steam-profile";'));
+  assert.ok(!onboardingActionSource.includes("saveSteamSession"));
+  assert.ok(settingsActionSource.includes("loadMissingSteamProfile(session,"));
+  assert.ok(!settingsActionSource.includes("saveSteamSession"));
+
+  assert.ok(callbackRouteSource.includes("saveSteamSession"));
 });

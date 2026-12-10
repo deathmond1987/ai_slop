@@ -6,6 +6,7 @@ const rootPageSource = readFileSync(new URL("../app/page.tsx", import.meta.url),
 const callbackSource = readFileSync(new URL("../app/auth/callback/route.ts", import.meta.url), "utf8");
 const actionSource = readFileSync(new URL("../app/actions/onboarding.ts", import.meta.url), "utf8");
 const onboardingSource = readFileSync(new URL("../lib/onboarding.ts", import.meta.url), "utf8");
+const steamProfileSource = readFileSync(new URL("../lib/steam-profile.ts", import.meta.url), "utf8");
 const globalsSource = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 
 test("root page renders a settings-like first-entry screen before entering the calendar", () => {
@@ -91,7 +92,7 @@ test("target-aware onboarding actions preserve and apply optional fields", () =>
     actionSource.includes("entryRedirect(target)") &&
       actionSource.includes("`/?entry=1&saved=${encodeURIComponent(savedTarget)}`")
   );
-  assert.ok(actionSource.includes("getSteamProfile"));
+  assert.ok(steamProfileSource.includes("getSteamProfile"));
   assert.ok(actionSource.includes("loadMissingSteamProfile"));
   assert.ok(actionSource.includes("updates[removedKey] = null"));
   assert.ok(actionSource.includes('"proxy-remove": "proxyUrl"'));

@@ -1,11 +1,11 @@
 "use server";
 import { redirect } from "next/navigation";
 import { type UserSettingsUpdate } from "@/lib/auth-store";
-import { logDebug, sanitizeDebugError } from "@/lib/debug";
-import { composeProxyUrl, normalizeProxyUrl, runWithProxyContext } from "@/lib/proxy";
-import { requireSteamSession, saveSteamSession, updateSessionSettings } from "@/lib/session";
+import { logDebug } from "@/lib/debug";
+import { composeProxyUrl, normalizeProxyUrl } from "@/lib/proxy";
+import { requireSteamSession, updateSessionSettings } from "@/lib/session";
+import { loadMissingSteamProfile } from "@/lib/steam-profile";
 import { normalizeSteamStoreCc } from "@/lib/store-cc";
-import { getSteamProfile } from "@/lib/steam";
 
 const FAILED_SETTINGS_TARGETS: Record<string, string> = {
   "steam-save": "steam-save-failed",
@@ -68,29 +68,10 @@ export async function saveSettings(formData: FormData) {
     if (!ok) saveFailed = true;
 
     if (ok && steamApiKey && !session.avatar) {
-      try {
-        const profile = await runWithProxyContext(effectiveProxyUrl, () =>
-          getSteamProfile(session.steamId, steamApiKey)
-        );
-        if (profile.avatar || profile.displayName) {
-          await saveSteamSession({
-            steamId: session.steamId,
-            displayName: profile.displayName ?? session.displayName,
-            avatar: profile.avatar ?? session.avatar,
-            apiKey: steamApiKey,
-            storeCc: session.storeCc,
-            proxyUrl: effectiveProxyUrl,
-          });
-          logDebug("settings.save.avatar_loaded", {
-            hasAvatar: Boolean(profile.avatar),
-            hasDisplayName: Boolean(profile.displayName),
-          });
-        }
-      } catch (error) {
-        logDebug("settings.save.avatar_failed", {
-          error: sanitizeDebugError(error),
-        });
-      }
+      await loadMissingSteamProfile(session, {
+        steamApiKey,
+        proxyUrl: effectiveProxyUrl,
+      });
     }
   } else {
     logDebug("settings.save.no_updates", { remove: remove || undefined });

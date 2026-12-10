@@ -395,6 +395,21 @@ async function ensureUserRow(profile: ProfileInput): Promise<boolean> {
   );
 }
 
+export async function saveUserProfile(
+  steamId: string,
+  profile: Pick<ProfileInput, "displayName" | "avatar">
+): Promise<boolean> {
+  const now = Date.now();
+  return runStatement(
+    UPSERT_USER_SQL,
+    steamId,
+    profile.displayName ?? null,
+    profile.avatar ?? null,
+    now,
+    now
+  );
+}
+
 async function ensureUserSettingsRow(steamId: string): Promise<boolean> {
   const userOk = await runStatement(
     UPSERT_USER_SQL,
