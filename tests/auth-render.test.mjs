@@ -227,7 +227,7 @@ function resolveChromiumExecutable() {
     projectRoot,
     ".tmp-validation",
     "pw-browsers",
-    "chromium-1248",
+    "chromium-1255",
     "chrome-linux64",
     "chrome"
   );
