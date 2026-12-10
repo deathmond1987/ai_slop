@@ -81,10 +81,7 @@ export function HistoryView({ lang }: { lang: Lang }) {
   const active: Selection | null =
     selection ?? (summary.years[0] ? { kind: "year", year: summary.years[0].year } : null);
 
-  const activeKey = active ? (active.kind === "year" ? String(active.year) : "undated") : "";
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0 });
-  }, [activeKey, query]);
+  const scrollToTop = () => scrollRef.current?.scrollTo({ top: 0 });
 
   const searchResults = useMemo(
     () =>
@@ -134,10 +131,10 @@ export function HistoryView({ lang }: { lang: Lang }) {
     );
   } else if (active?.kind === "year") {
     const months = groupHistoryYearByMonth(games, active.year);
-    body = months.map((monthGames, index) => (
-      <section key={index} className="history-month">
+    body = months.map(({ month1, games: monthGames }) => (
+      <section key={`${active.year}-${month1}`} className="history-month">
         <h2 className="history-month-title">
-          {formatMonthYear(lang, index + 1, active.year)}
+          {formatMonthYear(lang, month1, active.year)}
           <span className="history-month-count">{monthGames.length || ""}</span>
         </h2>
         {monthGames.length ? (
@@ -157,11 +154,15 @@ export function HistoryView({ lang }: { lang: Lang }) {
             ref={searchRef}
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              scrollToTop();
+            }}
             onKeyDown={(e) => {
               if (e.key === "Escape") {
                 setQuery("");
                 setSearchOpen(false);
+                scrollToTop();
               }
             }}
             placeholder={t("history.searchPlaceholder")}
@@ -181,6 +182,7 @@ export function HistoryView({ lang }: { lang: Lang }) {
               onClick={() => {
                 setQuery("");
                 setSelection({ kind: "year", year });
+                scrollToTop();
               }}
             >
               <span>{year}</span>
@@ -194,6 +196,7 @@ export function HistoryView({ lang }: { lang: Lang }) {
               onClick={() => {
                 setQuery("");
                 setSelection({ kind: "undated" });
+                scrollToTop();
               }}
             >
               <span>{t("history.undated")}</span>

@@ -27,7 +27,7 @@ export default async function AuthError({
         <a href="/auth/login" className="underline">
           {t("auth.retry")}
         </a>
-        <Link href="/" className="underline">
+        <Link href="/calendar" className="underline">
           {t("nav.calendar")}
         </Link>
       </div>

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { DRAG_MIME } from "./DayDropZone";
-import { consumeDropHandled } from "./drag-drop-state";
+import { consumeDropHandled, resetDropHandled } from "./drag-drop-state";
 import { tFor, formatDateWithYear } from "@/lib/i18n-core";
 import { localTodayISO, releaseCountdownText } from "@/lib/release-countdown-core";
 import type { Lang, UpcomingGame } from "@/lib/types";
@@ -112,6 +112,7 @@ export function GameCard({
     ? {
         draggable: true,
         onDragStart: (e: React.DragEvent<HTMLAnchorElement>) => {
+          resetDropHandled();
           e.dataTransfer.setData(
             DRAG_MIME,
             JSON.stringify({ appid: game.appid, name: game.name, headerImage: game.headerImage })
@@ -121,8 +122,9 @@ export function GameCard({
         onDragEnd: () => {
           // No drop zone took the card: the user dragged it out of the calendar.
           const removesOnDragOut = removableFromCalendar;
+          const appid = game.appid;
           window.setTimeout(() => {
-            if (consumeDropHandled() || !removesOnDragOut || !game.fromEarlyAccess) return;
+            if (consumeDropHandled(appid) || !removesOnDragOut || !game.fromEarlyAccess) return;
             void clearReleaseDate();
           }, 0);
         },

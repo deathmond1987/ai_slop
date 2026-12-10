@@ -1,23 +1,24 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { logDebug } from "@/lib/debug";
 import { saveUserCalendarView } from "@/lib/auth-store";
 import {
   calendarSideQueryValue,
+  monthFromFormData,
   parseCalendarSide,
   parseView,
   VIEW_COOKIE,
   type CalendarView,
 } from "@/lib/display-mode";
+import { shouldUseSecureSessionCookie } from "@/lib/requestOrigin";
 import { requireSteamSession } from "@/lib/session";
 
 export async function setCalendarView(formData: FormData) {
   const view: CalendarView = parseView(String(formData.get("view") ?? "")) ?? "grid";
   const side = parseCalendarSide(String(formData.get("side") ?? ""));
-  const month = String(formData.get("month") ?? "");
-  const monthOk = /^\d{4}-\d{2}$/.test(month);
+  const month = monthFromFormData(formData);
 
   const cookieStore = await cookies();
   cookieStore.set(VIEW_COOKIE, view, {
@@ -25,13 +26,14 @@ export async function setCalendarView(formData: FormData) {
     path: "/",
     httpOnly: true,
     sameSite: "lax",
+    secure: shouldUseSecureSessionCookie(await headers()),
   });
 
   const session = await requireSteamSession();
   logDebug("calendarView.save", {
     view,
     cookieSaved: true,
-    monthOk,
+    monthOk: month !== undefined,
     sessionPresent: Boolean(session),
   });
   if (session) {
@@ -39,6 +41,6 @@ export async function setCalendarView(formData: FormData) {
   }
 
   const params = new URLSearchParams({ view, side: calendarSideQueryValue(side) });
-  if (monthOk) params.set("month", month);
+  if (month) params.set("month", month);
   redirect(`/calendar?${params.toString()}`);
 }

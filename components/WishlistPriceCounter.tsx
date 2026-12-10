@@ -67,7 +67,6 @@ export function WishlistPriceCounter({
 
         if (response.ok) {
           setTotal((current) => mergeTotalResponse(current, data));
-          setDiscountsOpen(false);
           if (data?.reason && data.reason !== "wishlist_fetch_in_progress" && data.reason !== "not_cached") {
             setPending(false);
           } else if (!data?.ready) {

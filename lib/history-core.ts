@@ -78,8 +78,11 @@ export function summarizeHistoryYears(games: readonly HistoryGame[]): {
   return { years, undatedCount };
 }
 
-/** Groups a year's games by month (0-11), each month sorted by date then name. */
-export function groupHistoryYearByMonth(games: readonly HistoryGame[], year: number): HistoryGame[][] {
+/** Groups a year's games by month (1-12), each month sorted by date then name. */
+export function groupHistoryYearByMonth(
+  games: readonly HistoryGame[],
+  year: number
+): { month1: number; games: HistoryGame[] }[] {
   const months: HistoryGame[][] = Array.from({ length: 12 }, () => []);
   for (const game of games) {
     if (!game.releaseDate || Number(game.releaseDate.slice(0, 4)) !== year) continue;
@@ -88,7 +91,7 @@ export function groupHistoryYearByMonth(games: readonly HistoryGame[], year: num
   for (const month of months) {
     month.sort((a, b) => (a.releaseDate ?? "").localeCompare(b.releaseDate ?? "") || a.name.localeCompare(b.name));
   }
-  return months;
+  return months.map((monthGames, monthIndex) => ({ month1: monthIndex + 1, games: monthGames }));
 }
 
 export function matchesHistorySearch(game: HistoryGame, query: string): boolean {

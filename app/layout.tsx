@@ -25,7 +25,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const lang = await getLang();
+  const session = await getSteamSession();
+  const lang = await getLang(session?.steamId);
   const theme = await getThemePreference();
   return (
     <html

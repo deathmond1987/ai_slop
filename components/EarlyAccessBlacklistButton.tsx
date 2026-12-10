@@ -18,23 +18,30 @@ function EarlyAccessBlacklistModal({ lang, onClose }: { lang: Lang; onClose: () 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
 
-  const load = useCallback(async () => {
-    setState("loading");
-    try {
-      const response = await fetch("/api/early-access/blacklist", { cache: "no-store" });
-      const data = (await response.json()) as { ok?: boolean; entries?: EarlyAccessBlacklistEntry[] };
-      if (!response.ok || !data.ok) throw new Error("load failed");
-      setEntries(data.entries ?? []);
-      setState("ready");
-    } catch {
-      setState("failed");
-    }
-  }, []);
-
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch on open
-    void load();
-  }, [load]);
+    let cancelled = false;
+    fetch("/api/early-access/blacklist", { cache: "no-store" })
+      .then(async (response) => {
+        const data = (await response.json()) as {
+          ok?: boolean;
+          entries?: EarlyAccessBlacklistEntry[];
+        };
+        if (!response.ok || !data.ok) throw new Error("load failed");
+        return data;
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setEntries(data.entries ?? []);
+        setState("ready");
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setState("failed");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const toggle = (appid: number) => {
     setSelected((prev) => {
