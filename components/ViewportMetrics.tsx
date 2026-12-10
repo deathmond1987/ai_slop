@@ -23,10 +23,14 @@ export function ViewportMetrics() {
       const mainPaddingBottom = mainStyle
         ? Number.parseFloat(mainStyle.paddingBottom || "0") || 0
         : 0;
+      const mainPaddingTop = mainStyle
+        ? Number.parseFloat(mainStyle.paddingTop || "0") || 0
+        : 0;
 
       root.style.setProperty("--layout-header-height", px(headerHeight));
       root.style.setProperty("--layout-footer-height", px(footerHeight));
       root.style.setProperty("--main-bottom-padding", px(mainPaddingBottom));
+      root.style.setProperty("--main-top-padding", px(mainPaddingTop));
       root.style.setProperty("--calendar-view-bar-height", px(viewBarHeight));
       root.style.setProperty("--fit-bottom-offset", px(footerHeight + mainPaddingBottom));
       root.classList.toggle("calendar-fit-viewport", Boolean(document.querySelector(".calendar-feed-with-tbd")));

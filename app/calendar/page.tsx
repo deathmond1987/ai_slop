@@ -85,7 +85,7 @@ export default async function CalendarPage({
   });
 
   return (
-    <section className={view === "list" ? "flex flex-col" : "flex flex-col gap-2"}>
+    <section className="flex flex-col gap-2">
       <div className="calendar-view-bar relative z-10 flex items-center justify-between flex-wrap gap-2 text-xs">
         <div className="flex items-center gap-1 flex-wrap">
           <h1 className="sr-only">{t("calendar.title")}</h1>

@@ -12,6 +12,11 @@ test("the by-dates list scrolls behind the view toggle bar without breaking the 
   assert.match(page, /className="calendar-view-bar relative z-10/);
   assert.ok(metrics.includes('document.querySelector(".calendar-view-bar")'));
 
+  // The list section keeps the same 10px bar-to-feed gap as the grid view so the side
+  // panel starts (and ends) at the same place as in the grid view.
+  assert.ok(page.includes('<section className="flex flex-col gap-2">'));
+  assert.ok(!page.includes('view === "list" ? "flex flex-col"'));
+
   // The list column keeps a single 1fr row so no dead auto row remains below the list.
   assert.match(
     globals,
@@ -25,15 +30,16 @@ test("the by-dates list scrolls behind the view toggle bar without breaking the 
     /body:has\(\.calendar-feed-col-list\) main \{[^}]*padding-bottom: 0;/
   );
 
-  // The list column extends up behind the view toggle bar and down over main's bottom
-  // padding; the scroll content is padded so the first card starts below the bar at rest.
+  // The list column extends up over main's top padding (cards scroll above the toggle
+  // bar too), down over main's bottom padding, and the scroll content is padded so the
+  // first card starts at the grid-view content line (below bar + feed gap) at rest.
   assert.match(
     globals,
-    /html\.calendar-fit-viewport body:has\(\.calendar-feed-col-list\) main \.calendar-feed-with-tbd > div\.calendar-feed-col-list \{[^}]*margin-top: calc\(-1 \* var\(--calendar-view-bar-height, 0px\)\);[^}]*margin-bottom: calc\(-1 \* var\(--main-bottom-padding, 0px\)\);[^}]*height: calc\(100% \+ var\(--calendar-view-bar-height, 0px\) \+ var\(--main-bottom-padding, 0px\)\);/
+    /html\.calendar-fit-viewport body:has\(\.calendar-feed-col-list\) main \.calendar-feed-with-tbd > div\.calendar-feed-col-list \{[^}]*margin-top: calc\(-1 \* \(var\(--calendar-view-bar-height, 0px\) \+ var\(--calendar-feed-gap, 0px\) \+ var\(--main-top-padding, 0px\)\)\);[^}]*margin-bottom: calc\(-1 \* var\(--main-bottom-padding, 0px\)\);[^}]*height: calc\(100% \+ var\(--calendar-view-bar-height, 0px\) \+ var\(--calendar-feed-gap, 0px\) \+ var\(--main-top-padding, 0px\) \+ var\(--main-bottom-padding, 0px\)\);/
   );
   assert.match(
     globals,
-    /html\.calendar-fit-viewport body:has\(\.calendar-feed-col-list\) main \.release-date-scroll \{[^}]*padding-top: var\(--calendar-view-bar-height, 0px\);/
+    /html\.calendar-fit-viewport body:has\(\.calendar-feed-col-list\) main \.release-date-scroll \{[^}]*padding-top: calc\(var\(--calendar-view-bar-height, 0px\) \+ var\(--calendar-feed-gap, 0px\) \+ var\(--main-top-padding, 0px\)\);/
   );
 
   // The bar stays transparent: the toggle buttons keep their own opaque surfaces while

@@ -1400,14 +1400,14 @@ body:has(.calendar-bg-layer) .calendar-week-row:not(:last-child) .calendar-day-c
   }
 
   html.calendar-fit-viewport body:has(.calendar-feed-col-list) main .calendar-feed-with-tbd > div.calendar-feed-col-list {
-    margin-top: calc(-1 * var(--calendar-view-bar-height, 0px));
+    margin-top: calc(-1 * (var(--calendar-view-bar-height, 0px) + var(--calendar-feed-gap, 0px) + var(--main-top-padding, 0px)));
     margin-bottom: calc(-1 * var(--main-bottom-padding, 0px));
-    height: calc(100% + var(--calendar-view-bar-height, 0px) + var(--main-bottom-padding, 0px));
+    height: calc(100% + var(--calendar-view-bar-height, 0px) + var(--calendar-feed-gap, 0px) + var(--main-top-padding, 0px) + var(--main-bottom-padding, 0px));
     grid-template-rows: minmax(0, 1fr);
   }
 
   html.calendar-fit-viewport body:has(.calendar-feed-col-list) main .release-date-scroll {
-    padding-top: var(--calendar-view-bar-height, 0px);
+    padding-top: calc(var(--calendar-view-bar-height, 0px) + var(--calendar-feed-gap, 0px) + var(--main-top-padding, 0px));
   }
 
   html.calendar-fit-viewport main .calendar-feed-with-tbd > div > .release-date-scroll-wrap {

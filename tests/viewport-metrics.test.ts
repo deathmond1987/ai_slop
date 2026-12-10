@@ -14,6 +14,7 @@ test("ViewportMetrics publishes layout metrics as CSS variables", () => {
     "--layout-header-height",
     "--layout-footer-height",
     "--main-bottom-padding",
+    "--main-top-padding",
     "--fit-bottom-offset",
     "--calendar-view-bar-height",
   ]) {
