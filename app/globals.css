@@ -1375,6 +1375,14 @@ body:has(.calendar-bg-layer) .calendar-week-row:not(:last-child) .calendar-day-c
     gap: var(--calendar-feed-gap);
   }
 
+  html.calendar-fit-viewport main .calendar-feed-with-tbd > div.calendar-feed-col-list {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  html.calendar-fit-viewport body:has(.calendar-feed-col-list) main {
+    padding-bottom: 0;
+  }
+
   html.calendar-fit-viewport main .calendar-feed-with-tbd > div > .release-date-scroll-wrap {
     height: 100%;
     min-height: 0;
