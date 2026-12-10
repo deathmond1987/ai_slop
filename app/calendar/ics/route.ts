@@ -5,11 +5,10 @@ import {
   getSteamSessionData,
   identifiedSessionFromProfile,
 } from "@/lib/auth-store";
+import { loadCalendarFeedDataUncached } from "@/lib/calendar-feed-data";
 import { logDebug, sanitizeDebugError } from "@/lib/debug";
 import { buildIcsCalendar } from "@/lib/ical";
-import { runWithProxyContext } from "@/lib/proxy";
 import { requireSteamSession } from "@/lib/session";
-import { collectUpcoming } from "@/lib/upcoming";
 import type { IdentifiedSession } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -50,9 +49,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const result = await runWithProxyContext(session.proxyUrl, () =>
-      collectUpcoming(session)
-    );
+    const { result } = await loadCalendarFeedDataUncached(session);
     const body = buildIcsCalendar(result.games);
     logDebug("ics.built", {
       gameCount: result.games.length,

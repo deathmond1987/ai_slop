@@ -7,18 +7,29 @@ import { runWithProxyContext } from "./proxy";
 import { collectUpcoming } from "./upcoming";
 import type { IdentifiedSession } from "./types";
 
+async function collectCalendarFeed(session: IdentifiedSession) {
+  const collected = await collectUpcoming(session);
+  const manualEntries = await reconcileManualReleaseDates(
+    session.steamId,
+    earlyAccessStoreCc(session.storeCc)
+  );
+  return {
+    manualEntries,
+    result: { ...collected, games: mergeManualReleaseDates(collected.games, manualEntries) },
+  };
+}
+
 // Shared by the calendar page and CalendarFeed within one render pass; React
 // cache() keeps the collection and manual-date reconciliation from running twice.
-export const loadCalendarFeedData = cache(async (session: IdentifiedSession) => {
-  return runWithProxyContext(session.proxyUrl, async () => {
-    const collected = await collectUpcoming(session);
-    const manualEntries = await reconcileManualReleaseDates(
-      session.steamId,
-      earlyAccessStoreCc(session.storeCc)
-    );
-    return {
-      manualEntries,
-      result: { ...collected, games: mergeManualReleaseDates(collected.games, manualEntries) },
-    };
-  });
-});
+export const loadCalendarFeedData = cache(async (session: IdentifiedSession) =>
+  runWithProxyContext(session.proxyUrl, () => collectCalendarFeed(session))
+);
+
+/**
+ * Same games-with-manual-dates set without the render cache: the ICS feed
+ * route and the bridge push serve Google Calendar, which polls the feed and
+ * must see fresh manual release dates on every fetch.
+ */
+export async function loadCalendarFeedDataUncached(session: IdentifiedSession) {
+  return runWithProxyContext(session.proxyUrl, () => collectCalendarFeed(session));
+}

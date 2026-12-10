@@ -6,10 +6,10 @@ import {
   identifiedSessionFromProfile,
 } from "./auth-store";
 import { getBridgeDeployment, updateBridgePushState } from "./bridge-store";
+import { loadCalendarFeedDataUncached } from "./calendar-feed-data";
 import { logDebug, sanitizeDebugError } from "./debug";
 import { buildIcsCalendar } from "./ical";
 import { proxiedFetch, runWithProxyContext } from "./proxy";
-import { collectUpcoming } from "./upcoming";
 
 const INGEST_TIMEOUT_MS = 30_000;
 const HEALTH_TIMEOUT_MS = 2_500;
@@ -136,10 +136,7 @@ export async function pushCalendarSnapshot(
 
   let ics: string;
   try {
-    // Steam collection and the bridge push both use the user's proxy.
-    const result = await runWithProxyContext(profile.proxyUrl, () =>
-      collectUpcoming(session)
-    );
+    const { result } = await loadCalendarFeedDataUncached(session);
     ics = buildIcsCalendar(result.games);
   } catch (error) {
     logDebug("bridge.ics_build_failed", { error: sanitizeDebugError(error) });

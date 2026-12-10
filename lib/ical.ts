@@ -54,6 +54,7 @@ function hasExactReleaseDate(game: UpcomingGame): boolean {
 function sourceLabel(game: UpcomingGame): string {
   if (game.dateSource === "steam") return "Steam";
   if (game.dateSource === "steamYear") return "Steam (year only)";
+  if (game.dateSource === "manual") return "Manual";
   return "Unknown";
 }
 

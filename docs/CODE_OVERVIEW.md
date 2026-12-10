@@ -217,7 +217,7 @@ Dynamic Early Access API:
 - `GET` — список записей `{ appid, releaseDate, name, headerImage, createdAt }`.
 - `POST` — `{ appid, releaseDate: "YYYY-MM-DD", name?, headerImage? }`; дата валидируется через `isValidReleaseDate` (реальная календарная дата).
 - `DELETE` — `{ appid }` снимает дату.
-- Записи используются `components/CalendarFeed.tsx` и счётчиком: `mergeManualReleaseDates` подменяет дату игры и ставит `fromEarlyAccess`, новых игр добавляет в календарь.
+- Записи используются `components/CalendarFeed.tsx`, счётчиком, ICS-экспортом `/calendar/ics` и bridge-пушем: `mergeManualReleaseDates` подменяет дату игры и ставит `fromEarlyAccess`, новых игр добавляет в календарь.
 
 ### `app/api/history/route.ts`
 GET, история библиотеки для вкладки History: купленные игры плюс `GetItems` (дата первого выхода, полный релиз, тип объекта). Результат кэшируется на 30 минут по `apiKeyHash` и `storeCc`. Без API-ключа `reason: "no_api_key"`.
@@ -268,7 +268,7 @@ Private ICS calendar export:
 - поддерживает `?token=...` calendar feed token и обычную session cookie;
 - валидирует feed token через `getSteamIdFromCalendarFeedToken` и восстанавливает `IdentifiedSession` из stored user data;
 - без token и без session редиректит в `/auth/login`;
-- собирает `collectUpcoming(...)` и строит ICS через `buildIcsCalendar(...)`;
+- собирает игры через `loadCalendarFeedDataUncached(...)` (общий загрузчик `lib/calendar-feed-data.ts`: `collectUpcoming(...)` + ручные даты релиза) и строит ICS через `buildIcsCalendar(...)`;
 - отдаёт `text/calendar` с `no-store` и `Content-Disposition: attachment; filename=steam-calendar.ics`.
 
 ## Server actions
@@ -718,6 +718,7 @@ Client component game card/modal renderer.
 - Генерация RFC 5545 ICS-календаря для предстоящих релизов.
 - Экспортирует только `buildIcsCalendar(games, generatedAt = new Date())`.
 - Включает только игры с точной ISO-датой; события делаются на весь день через `DTSTART;VALUE=DATE`, строки ICS экранируются и фолдятся.
+- В описании события указывает источник даты: Steam, Steam (year only), Manual (ручная дата из раннего доступа) или Unknown.
 
 ### `lib/key-hash.ts`
 - Короткие хэши для cache keys и логов.
@@ -1004,7 +1005,7 @@ Client component game card/modal renderer.
 - `bridge/tests/*.test.mjs` — 40 тестов: keys, validation, store (включая миграцию колонок получений), handler (через реальный HTTP-сервер, включая `/ingest/stats` и User-Agent-детект Google). Запуск: `npm run test:bridge`.
 - `lib/bridge-store.ts` — таблица `bridge_deployments`: шифрование ingest-ключа и SSH-ключа, `getBridgeStatus` без секретов, частичный update push-state, upsert сбрасывает `last_hash`/`last_push_at`/`last_error`.
 - `lib/bridge-deploy.ts` — нормализация и валидация ввода домена/SSH/каталога/тега, шаблоны remote `compose.yml` и `Caddyfile`, TOFU host key, оркестрация `deployBridge` (detect compose → mkdir → write files → pull → up -d → health retries 15×5s) и `disconnectBridge` (`down --remove-orphans`); dependency injection (`connect`/`checkHealth`/`sleep`) для тестов; коды ошибок `invalid_*`, `connect`, `auth`, `host_key`, `compose_missing`, `remote`, `pull`, `up`, `health`.
-- `lib/calendar-bridge.ts` — `pushCalendarSnapshot` (sha256 по `.ics`, пропуск при `unchanged`, POST `/ingest`, timeout 30s), `notifyBridgeRevocation` (DELETE `/ingest`, best-effort), `checkBridgeHealth` (GET `/healthz`, кэш 30s) и `fetchBridgeFeedStats` (GET `/ingest/stats` под ingest-ключом, кэш 30s; `undefined` при недоступном/старом мосте → UI «неизвестно»).
+- `lib/calendar-bridge.ts` — `pushCalendarSnapshot` (собирает игры через `loadCalendarFeedDataUncached(...)` вместе с ручными датами релиза, sha256 по `.ics`, пропуск при `unchanged`, POST `/ingest`, timeout 30s), `notifyBridgeRevocation` (DELETE `/ingest`, best-effort), `checkBridgeHealth` (GET `/healthz`, кэш 30s) и `fetchBridgeFeedStats` (GET `/ingest/stats` под ingest-ключом, кэш 30s; `undefined` при недоступном/старом мосте → UI «неизвестно»).
 - `app/actions/bridge.ts` — server actions `deployBridgeAction`, `redeployBridgeAction`, `syncBridgeNowAction`, `disconnectBridgeAction`; редиректы `/calendar?bridge=<status>&month=&view=`.
 - `app/actions/calendar-feed.ts` — после создания ссылки пушит снапшот в мост; при отзыве уведомляет мост.
 - `components/BridgeDeployForm.tsx` — форма деплоя (домен, SSH-хост/порт/пользователь/приватный ключ, удалённая папка) внутри `<details>`.
