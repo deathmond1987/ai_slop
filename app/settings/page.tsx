@@ -144,6 +144,23 @@ export default async function SettingsPage({
               />
               {t("settings.experimentalCalendarBg.enable")}
             </label>
+            <label>
+              <span>{t("settings.calendarBgBlur.field")}</span>
+              <select
+                id="calendarBgBlur"
+                name="blur"
+                defaultValue={bgBlurPct}
+                className="settings-control"
+              >
+                {CALENDAR_BG_BLUR_OPTIONS_PCT.map((option) => (
+                  <option key={option} value={option}>
+                    {option === CALENDAR_BG_BLUR_DEFAULT_PCT
+                      ? t("settings.calendarBgBlur.defaultOption")
+                      : formatCalendarBgBlurPct(option)}
+                  </option>
+                ))}
+              </select>
+            </label>
             {savedTarget === "calendar-bg" && (
               <span className="settings-applied settings-applied-save">
                 {t("settings.applied")}
@@ -151,38 +168,6 @@ export default async function SettingsPage({
             )}
             <button type="submit" className="settings-save-btn">
               {t("settings.experimentalCalendarBg.save")}
-            </button>
-          </form>
-        </div>
-
-        <div className="settings-card">
-          <h2>{t("settings.calendarBgBlur.label")}</h2>
-          <span className="settings-status">
-            {t("settings.calendarBgBlur.current")}: {formatCalendarBgBlurPct(bgBlurPct)}
-          </span>
-          <p>{t("settings.calendarBgBlur.help")}</p>
-          <form action="/auth/calendar-bg-blur" method="post">
-            <select
-              id="calendarBgBlur"
-              name="blur"
-              defaultValue={bgBlurPct}
-              className="settings-control"
-            >
-              {CALENDAR_BG_BLUR_OPTIONS_PCT.map((option) => (
-                <option key={option} value={option}>
-                  {option === CALENDAR_BG_BLUR_DEFAULT_PCT
-                    ? t("settings.calendarBgBlur.defaultOption")
-                    : formatCalendarBgBlurPct(option)}
-                </option>
-              ))}
-            </select>
-            {savedTarget === "calendar-bg-blur" && (
-              <span className="settings-applied settings-applied-save">
-                {t("settings.applied")}
-              </span>
-            )}
-            <button type="submit" className="settings-save-btn">
-              {t("settings.calendarBgBlur.save")}
             </button>
           </form>
         </div>

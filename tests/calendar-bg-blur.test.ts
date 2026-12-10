@@ -68,7 +68,7 @@ const settingsPageSource = readFileSync(
   "utf8"
 );
 const routeSource = readFileSync(
-  new URL("../app/auth/calendar-bg-blur/route.ts", import.meta.url),
+  new URL("../app/auth/calendar-bg/route.ts", import.meta.url),
   "utf8"
 );
 const savedTargetsSource = readFileSync(
@@ -178,31 +178,37 @@ test("globals drive the background blur from the overridable scale variable", ()
   );
 });
 
-test("settings page offers the blur dropdown next to the background cards", () => {
+test("settings page embeds the blur dropdown in the calendar background card form", () => {
   assert.ok(settingsPageSource.includes('name="blur"'));
   assert.match(
     settingsPageSource,
     /<select[\s\S]*?id="calendarBgBlur"[\s\S]*?name="blur"[\s\S]*?className="settings-control"/
   );
-  assert.ok(settingsPageSource.includes('action="/auth/calendar-bg-blur"'));
-  assert.ok(settingsPageSource.includes('savedTarget === "calendar-bg-blur"'));
   assert.ok(settingsPageSource.includes("CALENDAR_BG_BLUR_OPTIONS_PCT.map"));
   assert.ok(settingsPageSource.includes('t("settings.calendarBgBlur.defaultOption")'));
-  const bgIndex = settingsPageSource.indexOf('action="/auth/calendar-bg"');
-  const blurIndex = settingsPageSource.indexOf('action="/auth/calendar-bg-blur"');
-  const scaleIndex = settingsPageSource.indexOf('action="/auth/calendar-card-scale"');
-  assert.ok(bgIndex >= 0 && bgIndex < blurIndex, "blur card follows the background card");
-  assert.ok(blurIndex < scaleIndex, "blur card precedes the card size card");
+  assert.ok(settingsPageSource.includes('t("settings.calendarBgBlur.field")'));
+  assert.ok(!settingsPageSource.includes('action="/auth/calendar-bg-blur"'));
+  assert.ok(!settingsPageSource.includes('savedTarget === "calendar-bg-blur"'));
+  const bgFormIndex = settingsPageSource.indexOf('<form action="/auth/calendar-bg" method="post">');
+  const selectIndex = settingsPageSource.indexOf('id="calendarBgBlur"');
+  const saveIndex = settingsPageSource.indexOf('t("settings.experimentalCalendarBg.save")');
+  assert.ok(bgFormIndex >= 0 && bgFormIndex < selectIndex, "select lives inside the background form");
+  assert.ok(selectIndex < saveIndex, "select precedes the shared save button");
+  const checkboxIndex = settingsPageSource.indexOf('name="enabled"');
+  assert.ok(checkboxIndex < selectIndex, "select follows the enable checkbox");
 });
 
-test("blur route validates input and returns to settings with the applied badge", () => {
+test("background route saves the toggle and the blur percentage together", () => {
+  assert.ok(routeSource.includes('form.get("enabled") === "1"'));
   assert.ok(routeSource.includes('normalizeCalendarBgBlurPct(form.get("blur"))'));
-  assert.ok(routeSource.includes("saveUserCalendarBgBlur(session.steamId, pct)"));
-  assert.ok(routeSource.includes("/settings?saved=calendar-bg-blur"));
+  assert.ok(routeSource.includes("saveUserExperimentalCalendarBg(session.steamId, enabled)"));
+  assert.ok(routeSource.includes("saveUserCalendarBgBlur(session.steamId, blurPct)"));
+  assert.ok(routeSource.includes("/settings?saved=calendar-bg"));
 });
 
-test("saved targets whitelist the blur save target", () => {
-  assert.ok(savedTargetsSource.includes('"calendar-bg-blur"'));
+test("saved targets whitelist keeps only the shared calendar-bg target", () => {
+  assert.ok(savedTargetsSource.includes('"calendar-bg"'));
+  assert.ok(!savedTargetsSource.includes('"calendar-bg-blur"'));
 });
 
 test("both dictionaries carry the calendar background blur strings", () => {
@@ -211,14 +217,13 @@ test("both dictionaries carry the calendar background blur strings", () => {
       readFileSync(new URL(`../i18n/${lang}.json`, import.meta.url), "utf8")
     ) as Record<string, unknown>;
     for (const key of [
-      "settings.calendarBgBlur.label",
-      "settings.calendarBgBlur.help",
+      "settings.calendarBgBlur.field",
       "settings.calendarBgBlur.defaultOption",
-      "settings.calendarBgBlur.current",
-      "settings.calendarBgBlur.save",
     ]) {
       assert.ok(typeof dictionary[key] === "string" && dictionary[key], `${lang}: ${key}`);
     }
+    assert.ok(!("settings.calendarBgBlur.label" in dictionary), `${lang}: label key removed`);
+    assert.ok(!("settings.calendarBgBlur.save" in dictionary), `${lang}: save key removed`);
   }
 });
 
