@@ -27,6 +27,8 @@ export interface UpcomingGame {
   releaseYear?: number;
   dateSource: DateSource;
   releaseTs?: number;
+  /** User-set wall-clock release time ("HH:MM"), interpreted in the release time zone. */
+  releaseTime?: string;
   steamUrl: string;
   steamType?: string;
   isFree?: boolean;

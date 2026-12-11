@@ -4,6 +4,7 @@ import {
   UTC_OFFSET_MAX_MINUTES,
   UTC_OFFSET_MIN_MINUTES,
   countdownParts,
+  epochFromWallClock,
   formatCountdown,
   formatCountdownCompact,
   formatReleaseTimeAt,
@@ -103,6 +104,44 @@ test("localDateFromTs and localTimeFromTs format per timezone", () => {
   assert.equal(localDateFromTs(STVH_TS, la), "2027-01-14");
   assert.equal(localTimeFromTs(STVH_TS, la), "21:00");
   assert.equal(localDateFromTs(STVH_TS, null), "2027-01-14");
+});
+
+test("epochFromWallClock resolves fixed offsets exactly", () => {
+  const almaty = { kind: "offset" as const, minutes: 300 };
+  const ts = epochFromWallClock("2027-01-15", "14:05", almaty);
+  assert.equal(ts, Date.UTC(2027, 0, 15, 9, 5) / 1000);
+  assert.equal(localTimeFromTs(ts!, almaty), "14:05");
+  assert.equal(localDateFromTs(ts!, almaty), "2027-01-15");
+});
+
+test("epochFromWallClock resolves IANA zones and the null PT fallback", () => {
+  const la = { kind: "iana" as const, zone: "America/Los_Angeles" };
+  const ts = epochFromWallClock("2027-01-15", "10:00", la);
+  // Mid-January in Los Angeles is PST (UTC-8).
+  assert.equal(ts, Date.UTC(2027, 0, 15, 18, 0) / 1000);
+  assert.equal(localTimeFromTs(ts!, la), "10:00");
+  assert.equal(localDateFromTs(ts!, la), "2027-01-15");
+  assert.equal(epochFromWallClock("2027-01-15", "10:00", null), ts);
+});
+
+test("epochFromWallClock keeps the DST spring day on the entered wall clock", () => {
+  const la = { kind: "iana" as const, zone: "America/Los_Angeles" };
+  // 2027-03-14 is the US DST switch; 10:00 local exists and is PDT (UTC-7).
+  const ts = epochFromWallClock("2027-03-14", "10:00", la);
+  assert.equal(ts, Date.UTC(2027, 2, 14, 17, 0) / 1000);
+  assert.equal(localTimeFromTs(ts!, la), "10:00");
+  assert.equal(localDateFromTs(ts!, la), "2027-03-14");
+});
+
+test("epochFromWallClock rejects malformed date or time input", () => {
+  assert.equal(epochFromWallClock("2027-1-15", "10:00", null), undefined);
+  assert.equal(epochFromWallClock("2027-01-15", "24:00", null), undefined);
+  assert.equal(epochFromWallClock("2027-01-15", "10:5", null), undefined);
+  assert.equal(epochFromWallClock("2027-13-45", "10:00", null), undefined);
+  assert.equal(
+    epochFromWallClock("not-a-date", "10:00", { kind: "offset" as const, minutes: 60 }),
+    undefined
+  );
 });
 
 test("shiftReleaseDatesToLocal moves exact-release games and keeps the rest", () => {

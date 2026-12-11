@@ -17,14 +17,15 @@ import { getCalendarView, parseCalendarSide, parseMonth, parseView } from "@/lib
 import { logDebug } from "@/lib/debug";
 import { getLang, getT } from "@/lib/i18n";
 import { resolveRequestTz } from "@/lib/request-tz";
+import type { TzSpec } from "@/lib/release-time-core";
 import { getExternalOriginFromHeaders } from "@/lib/requestOrigin";
 import { requireSteamSession } from "@/lib/session";
 import type { IdentifiedSession } from "@/lib/types";
 import { loadCalendarFeedData } from "@/lib/calendar-feed-data";
 
 /** Streamed counter for the "by dates" tab; reuses the cached calendar collection. */
-async function CalendarUpcomingCount({ session }: { session: IdentifiedSession }) {
-  const { result } = await loadCalendarFeedData(session);
+async function CalendarUpcomingCount({ session, tz }: { session: IdentifiedSession; tz: TzSpec | null }) {
+  const { result } = await loadCalendarFeedData(session, tz);
   const count = result.games.filter(
     (game) => game.releaseDate || typeof game.releaseYear === "number"
   ).length;
@@ -99,7 +100,7 @@ export default async function CalendarPage({
             month1={month1}
             countSlot={
               <Suspense fallback={null}>
-                <CalendarUpcomingCount session={session} />
+                <CalendarUpcomingCount session={session} tz={tz} />
               </Suspense>
             }
           />

@@ -190,3 +190,30 @@ export function formatReleaseTimeAt(ts: number, tz: TzSpec, lang: Lang): string 
   if (lang === "ru") return `в ${pad2(parts.hour)}ч ${pad2(parts.minute)}м`;
   return `at ${pad2(parts.hour)}:${pad2(parts.minute)}`;
 }
+
+const WALL_CLOCK_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const WALL_CLOCK_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Absolute epoch seconds for a wall-clock date + "HH:MM" in the given zone.
+ * Fixed offsets resolve exactly; IANA zones (and the PT fallback for null)
+ * converge by correcting a UTC guess against the zone's own wall clock, so
+ * DST edges land within an hour. Invalid input yields undefined.
+ */
+export function epochFromWallClock(date: string, time: string, tz: TzSpec): number | undefined {
+  if (!WALL_CLOCK_DATE.test(date) || !WALL_CLOCK_TIME.test(time)) return undefined;
+  const targetMs = Date.parse(`${date}T${time}:00Z`);
+  if (!Number.isFinite(targetMs)) return undefined;
+  if (tz?.kind === "offset") return Math.round((targetMs - tz.minutes * 60_000) / 1000);
+  let guessMs = targetMs;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const parts = zonedDateParts(guessMs / 1000, tz);
+    const wallMs = Date.parse(
+      `${String(parts.year).padStart(4, "0")}-${pad2(parts.month)}-${pad2(parts.day)}T${pad2(parts.hour)}:${pad2(parts.minute)}:00Z`
+    );
+    const deltaMs = targetMs - wallMs;
+    if (deltaMs === 0) break;
+    guessMs += deltaMs;
+  }
+  return Math.round(guessMs / 1000);
+}

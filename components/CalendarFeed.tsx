@@ -78,7 +78,7 @@ export async function CalendarFeed({
   bgExperimental?: boolean;
   tz?: TzSpec | null;
 }) {
-  const { manualEntries, result } = await loadCalendarFeedData(session);
+  const { manualEntries, result } = await loadCalendarFeedData(session, tz ?? null);
   const games = shiftReleaseDatesToLocal(result.games, tz ?? null);
   logDebug("calendar.manualDates.merged", { entries: manualEntries.length });
   logDebug("calendarFeed.render", {

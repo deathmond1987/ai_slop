@@ -98,6 +98,6 @@ test("applyManualGameDetails keeps priceCc when the store region is unknown", ()
 
 test("calendar feed enriches manual-only games after the manual-date merge", () => {
   const loader = readFileSync(new URL("../lib/calendar-feed-data.ts", import.meta.url), "utf8");
-  assert.match(loader, /mergeManualReleaseDates\(collected\.games, manualEntries\)/);
+  assert.match(loader, /mergeManualReleaseDates\(collected\.games, manualEntries, tz\)/);
   assert.match(loader, /enrichManualOnlyGames\(session, collected\.games, merged\)/);
 });

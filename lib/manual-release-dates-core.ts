@@ -1,3 +1,4 @@
+import { epochFromWallClock, type TzSpec } from "./release-time-core.ts";
 import { steamAppUrl } from "./steam-app.ts";
 import type { UpcomingGame } from "./types.ts";
 
@@ -87,18 +88,26 @@ export function isValidReleaseTime(value: unknown): value is string {
 }
 
 /** Release-day games the user placed on the calendar from the Early Access panel. */
-function manualEntryToUpcoming(entry: ManualReleaseDateEntry): UpcomingGame {
+function manualEntryToUpcoming(entry: ManualReleaseDateEntry, tz: TzSpec | null): UpcomingGame {
   return {
     appid: entry.appid,
     name: entry.name,
     headerImage: entry.headerImage,
     sources: ["library"],
     releaseDate: entry.releaseDate,
+    releaseTime: entry.releaseTime,
     dateSource: "manual",
     steamUrl: steamAppUrl(entry.appid),
     steamType: "game",
     fromEarlyAccess: true,
+    releaseTs: customReleaseTs(entry, tz),
   };
+}
+
+/** A stored wall-clock time wins over any Steam-derived timestamp. */
+function customReleaseTs(entry: ManualReleaseDateEntry, tz: TzSpec | null): number | undefined {
+  if (!entry.releaseTime) return undefined;
+  return epochFromWallClock(entry.releaseDate, entry.releaseTime, tz);
 }
 
 /** Whole-day shift between two ISO dates (UTC arithmetic, DST-safe). */
@@ -131,12 +140,14 @@ function shiftedReleaseTs(
 
 /**
  * Adds manual release dates on top of the collected calendar: existing appids
- * get the manual date (and an Early Access marker) with the release time
- * shifted by the same whole days; new appids are added.
+ * get the manual date (and an Early Access marker) with the release time shifted
+ * by the same whole days, or with the user's wall-clock time when one is set;
+ * new appids are added.
  */
 export function mergeManualReleaseDates(
   games: readonly UpcomingGame[],
-  entries: readonly ManualReleaseDateEntry[]
+  entries: readonly ManualReleaseDateEntry[],
+  tz: TzSpec | null = null
 ): UpcomingGame[] {
   if (entries.length === 0) return [...games];
   const byAppid = new Map(entries.map((entry) => [entry.appid, entry]));
@@ -147,12 +158,13 @@ export function mergeManualReleaseDates(
     return {
       ...game,
       releaseDate: entry.releaseDate,
+      releaseTime: entry.releaseTime,
       dateSource: "manual" as const,
       fromEarlyAccess: true,
-      releaseTs: shiftedReleaseTs(game, entry.releaseDate),
+      releaseTs: customReleaseTs(entry, tz) ?? shiftedReleaseTs(game, entry.releaseDate),
       releaseYear: Number(entry.releaseDate.slice(0, 4)),
     };
   });
-  for (const entry of byAppid.values()) merged.push(manualEntryToUpcoming(entry));
+  for (const entry of byAppid.values()) merged.push(manualEntryToUpcoming(entry, tz));
   return merged;
 }

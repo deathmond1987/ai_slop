@@ -5,6 +5,7 @@ import {
   mergeManualReleaseDates,
 } from "../lib/manual-release-dates-core.ts";
 import type { ManualReleaseDateEntry } from "../lib/manual-release-dates-core.ts";
+import { localDateFromTs, localTimeFromTs } from "../lib/release-time-core.ts";
 import type { UpcomingGame } from "../lib/types.ts";
 
 // 2027-03-15 08:00 America/Los_Angeles (PST, UTC-8) as a Steam releaseTs.
@@ -92,4 +93,40 @@ test("games without a manual entry keep their Steam data", () => {
   assert.equal(merged?.releaseDate, "2027-03-15");
   assert.equal(merged?.releaseTs, PT_MORNING_2027_03_15);
   assert.equal(merged?.dateSource, "steam");
+});
+
+test("a stored wall-clock time overrides the shifted Steam timestamp", () => {
+  const la = { kind: "iana" as const, zone: "America/Los_Angeles" };
+  const [merged] = mergeManualReleaseDates(
+    [collectedGame()],
+    [entry({ releaseDate: "2027-03-12", releaseTime: "14:05" })],
+    la
+  );
+  assert.equal(merged?.releaseTime, "14:05");
+  assert.equal(localDateFromTs(merged!.releaseTs!, la), "2027-03-12");
+  assert.equal(localTimeFromTs(merged!.releaseTs!, la), "14:05");
+});
+
+test("wall-clock times fall back to the store PT zone without a request tz", () => {
+  const [merged] = mergeManualReleaseDates([collectedGame()], [entry({ releaseTime: "10:00" })]);
+  // The entry date 2027-03-12 is before the DST switch: 10:00 PT = 18:00Z.
+  assert.equal(merged?.releaseTs, Date.UTC(2027, 2, 12, 18, 0) / 1000);
+});
+
+test("manual-only entries carry a custom time timestamp", () => {
+  const almaty = { kind: "offset" as const, minutes: 300 };
+  const [game] = mergeManualReleaseDates(
+    [],
+    [entry({ appid: 202, name: "Titan Quest 3", releaseTime: "09:30" })],
+    almaty
+  );
+  assert.equal(game?.appid, 202);
+  assert.equal(game?.releaseTime, "09:30");
+  assert.equal(localDateFromTs(game!.releaseTs!, almaty), "2027-03-12");
+  assert.equal(localTimeFromTs(game!.releaseTs!, almaty), "09:30");
+});
+
+test("an invalid custom time keeps the shifted Steam timestamp", () => {
+  const [merged] = mergeManualReleaseDates([collectedGame()], [entry({ releaseTime: "25:00" })]);
+  assert.equal(merged?.releaseTs, PT_MORNING_2027_03_12);
 });
