@@ -86,9 +86,38 @@ function manualEntryToUpcoming(entry: ManualReleaseDateEntry): UpcomingGame {
   };
 }
 
+/** Whole-day shift between two ISO dates (UTC arithmetic, DST-safe). */
+export function dayShiftBetween(
+  fromDate: string | null | undefined,
+  toDate: string
+): number | undefined {
+  if (!fromDate) return undefined;
+  const from = Date.parse(`${fromDate}T00:00:00Z`);
+  const to = Date.parse(`${toDate}T00:00:00Z`);
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return undefined;
+  return Math.round((to - from) / 86_400_000);
+}
+
 /**
- * Adds manual release dates on top of the collected calendar: existing appids get
- * the manual date (and an Early Access marker), new appids are added.
+ * Keeps the exact release time when a date is overridden: the real timestamp
+ * moves by the same whole days as the calendar cell, so 08:00 stays 08:00.
+ * Games without a precise timestamp (wishlist text dates, EA panel entries)
+ * keep no time.
+ */
+function shiftedReleaseTs(
+  game: { releaseDate?: string | null; releaseTs?: number },
+  manualDate: string
+): number | undefined {
+  const ts = game.releaseTs;
+  if (typeof ts !== "number" || !Number.isFinite(ts)) return undefined;
+  const shift = dayShiftBetween(game.releaseDate, manualDate);
+  return shift === undefined ? ts : ts + shift * 86_400;
+}
+
+/**
+ * Adds manual release dates on top of the collected calendar: existing appids
+ * get the manual date (and an Early Access marker) with the release time
+ * shifted by the same whole days; new appids are added.
  */
 export function mergeManualReleaseDates(
   games: readonly UpcomingGame[],
@@ -105,7 +134,8 @@ export function mergeManualReleaseDates(
       releaseDate: entry.releaseDate,
       dateSource: "manual" as const,
       fromEarlyAccess: true,
-      releaseTs: undefined,
+      releaseTs: shiftedReleaseTs(game, entry.releaseDate),
+      releaseYear: Number(entry.releaseDate.slice(0, 4)),
     };
   });
   for (const entry of byAppid.values()) merged.push(manualEntryToUpcoming(entry));

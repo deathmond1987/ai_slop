@@ -53,7 +53,7 @@ test("manual release dates replace Steam dates and add missing games to the ICS"
   assert.ok(unfolded.includes("Date source: Manual"));
   assert.ok(ics.endsWith("END:VCALENDAR\r\n"));
 });
-test("a manual release date overrides drop the exact release timestamp", () => {
+test("a manual release date override keeps the release time shifted to the manual date", () => {
   const collected: UpcomingGame[] = [
     {
       appid: 101,
@@ -70,5 +70,8 @@ test("a manual release date overrides drop the exact release timestamp", () => {
   ]);
   assert.equal(merged?.releaseDate, "2027-06-01");
   assert.equal(merged?.dateSource, "manual");
-  assert.equal(merged?.releaseTs, undefined);
+  const shiftDays = Math.round(
+    (Date.parse("2027-06-01T00:00:00Z") - Date.parse("2026-12-03T00:00:00Z")) / 86_400_000
+  );
+  assert.equal(merged?.releaseTs, 1796346000 + shiftDays * 86_400);
 });
