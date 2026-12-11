@@ -28,7 +28,7 @@ export function UpcomingSectionContent({
   title?: ReactNode;
   maxHeightVar?: string;
   onBlacklist?: (game: UpcomingGame) => Promise<boolean>;
-  onSetReleaseDate?: (game: UpcomingGame, date: string) => Promise<boolean>;
+  onSetReleaseDate?: (game: UpcomingGame, date: string, time?: string | null) => Promise<boolean>;
 }) {
   return (
     <div

@@ -13,7 +13,7 @@ export function EarlyAccessSection({
   games: UpcomingGame[];
   loading?: boolean;
   onBlacklist?: (game: UpcomingGame) => Promise<boolean>;
-  onSetReleaseDate?: (game: UpcomingGame, date: string) => Promise<boolean>;
+  onSetReleaseDate?: (game: UpcomingGame, date: string, time?: string | null) => Promise<boolean>;
 }) {
   const t = tFor(lang);
 

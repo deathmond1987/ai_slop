@@ -221,6 +221,7 @@
   "history.years": "Годы",
   "modal.setReleaseDate": "Указать дату релиза",
   "modal.releaseDateLabel": "Дата релиза",
+  "modal.releaseTimeLabel": "Время релиза",
   "modal.saveReleaseDate": "Отправить в календарь",
   "modal.fromEarlyAccess": "из раннего доступа",
   "stats.open": "Статистика",

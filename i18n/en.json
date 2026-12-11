@@ -221,6 +221,7 @@
   "history.years": "Years",
   "modal.setReleaseDate": "Set release date",
   "modal.releaseDateLabel": "Release date",
+  "modal.releaseTimeLabel": "Release time",
   "modal.saveReleaseDate": "Send to calendar",
   "modal.fromEarlyAccess": "from early access",
   "stats.open": "Statistics",

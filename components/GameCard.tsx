@@ -11,6 +11,7 @@ import { PriceText } from "./GamePriceText";
 import { GameModal } from "./GameModal";
 import { ReleaseCountdown } from "./ReleaseCountdown";
 import { ReleaseTimeBadge } from "./ReleaseTimeBadge";
+import { useSetReleaseDate } from "./use-set-release-date";
 import {
   GameCardShell,
   GameCardMedia,
@@ -45,7 +46,7 @@ function GameCardBase({
   /** When set, the game modal shows a blacklist action (Early Access list). */
   onBlacklist?: (game: UpcomingGame) => Promise<boolean>;
   /** When set, the card is draggable and the modal can set a release date. */
-  onSetReleaseDate?: (game: UpcomingGame, date: string) => Promise<boolean>;
+  onSetReleaseDate?: (game: UpcomingGame, date: string, time?: string | null) => Promise<boolean>;
   /** Calendar cards with a manual date can be dragged out of the calendar to remove them. */
   removableFromCalendar?: boolean;
   /** Resolved display time zone; null falls back to the store PT zone. */
@@ -54,6 +55,10 @@ function GameCardBase({
   const t = tFor(lang);
   const [open, setOpen] = useState(false);
   const desktop = useIsDesktop();
+  // Grid and list cards have no explicit setter: the modal still offers the
+  // date/time editor through the shared POST hook.
+  const sharedSetReleaseDate = useSetReleaseDate();
+  const setReleaseDate = onSetReleaseDate ?? sharedSetReleaseDate;
   const desktopCard = desktop && !disableNestedModal;
   const cardHref = desktopCard ? undefined : game.steamUrl;
   const cardTarget = desktopCard ? undefined : "_blank";
@@ -141,9 +146,10 @@ function GameCardBase({
     <GameModal
       game={game}
       lang={lang}
+      tz={tz}
       onClose={close}
       onBlacklist={onBlacklist}
-      onSetReleaseDate={onSetReleaseDate}
+      onSetReleaseDate={setReleaseDate}
     />
   ) : null;
   const dateText = game.releaseDate

@@ -16,6 +16,7 @@ import type { Lang, UpcomingGame } from "@/lib/types";
 import { EarlyAccessSection } from "./EarlyAccessSection";
 import { Spinner } from "./Spinner";
 import { TBDSection } from "./TBDSection";
+import { useSetReleaseDate } from "./use-set-release-date";
 import { borderedButtonActiveClass, borderedButtonClass } from "./ui-classes";
 
 const EARLY_ACCESS_POLL_MS = 1500;
@@ -102,26 +103,7 @@ export function CalendarSidePanel({
     }
   }, []);
 
-  const setEarlyAccessReleaseDate = useCallback(
-    async (game: UpcomingGame, date: string): Promise<boolean> => {
-      try {
-        const response = await fetch("/api/release-date", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            appid: game.appid,
-            releaseDate: date,
-            name: game.name,
-            headerImage: game.headerImage,
-          }),
-        });
-        return response.ok;
-      } catch {
-        return false;
-      }
-    },
-    []
-  );
+  const setReleaseDate = useSetReleaseDate();
 
   useEffect(() => {
     if (!earlyAccessLoading) return;
@@ -177,7 +159,7 @@ export function CalendarSidePanel({
           games={earlyAccessGames}
           loading={earlyAccessLoading}
           onBlacklist={blacklistEarlyAccessGame}
-          onSetReleaseDate={setEarlyAccessReleaseDate}
+          onSetReleaseDate={setReleaseDate}
         />
       ) : (
         <TBDSection lang={lang} games={tbdGames} />

@@ -2,6 +2,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { proxyImageUrl } from "@/lib/image-url";
 import { tFor, formatDateWithYear, formatPlaytime, formatTemplate } from "@/lib/i18n-core";
+import { localTimeFromTs, type TzSpec } from "@/lib/release-time-core";
 import { steamAppUrl } from "@/lib/steam-app";
 import type { Lang, UpcomingGame } from "@/lib/types";
 import { PriceText } from "./GamePriceText";
@@ -11,26 +12,33 @@ import { ReleaseCountdown } from "./ReleaseCountdown";
 export function GameModal({
   game,
   lang,
+  tz,
   onClose,
   onBlacklist,
   onSetReleaseDate,
 }: {
   game: UpcomingGame;
   lang: Lang;
+  /** Resolved display time zone; null falls back to the store PT zone. */
+  tz?: TzSpec | null;
   onClose: () => void;
   onBlacklist?: (game: UpcomingGame) => Promise<boolean>;
-  onSetReleaseDate?: (game: UpcomingGame, date: string) => Promise<boolean>;
+  onSetReleaseDate?: (game: UpcomingGame, date: string, time?: string | null) => Promise<boolean>;
 }) {
   const t = tFor(lang);
   const [blacklistState, setBlacklistState] = useState<"idle" | "pending" | "failed">("idle");
   const [dateOpen, setDateOpen] = useState(false);
   const [dateValue, setDateValue] = useState(game.releaseDate ?? "");
+  const [timeValue, setTimeValue] = useState(() =>
+    game.releaseTime ??
+    (typeof game.releaseTs === "number" ? localTimeFromTs(game.releaseTs, tz ?? null) : "")
+  );
   const [dateState, setDateState] = useState<"idle" | "pending" | "failed">("idle");
 
   const saveDate = async () => {
     if (!onSetReleaseDate || !dateValue || dateState === "pending") return;
     setDateState("pending");
-    const ok = await onSetReleaseDate(game, dateValue);
+    const ok = await onSetReleaseDate(game, dateValue, timeValue);
     if (ok) onClose();
     else setDateState("failed");
   };
@@ -180,6 +188,16 @@ export function GameModal({
                 type="date"
                 value={dateValue}
                 onChange={(e) => setDateValue(e.target.value)}
+                className="rounded border border-zinc-300 px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+              />
+              <label className="text-xs opacity-70" htmlFor={`release-time-${game.appid}`}>
+                {t("modal.releaseTimeLabel")}
+              </label>
+              <input
+                id={`release-time-${game.appid}`}
+                type="time"
+                value={timeValue}
+                onChange={(e) => setTimeValue(e.target.value)}
                 className="rounded border border-zinc-300 px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
               />
               <button
