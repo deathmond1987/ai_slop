@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS manual_release_dates (
   steam_id TEXT NOT NULL REFERENCES users(steam_id) ON DELETE CASCADE,
   appid INTEGER NOT NULL,
   release_date TEXT NOT NULL,
+  release_time TEXT,
   name TEXT NOT NULL,
   header_image TEXT,
   created_at INTEGER NOT NULL,
@@ -15,17 +16,18 @@ CREATE INDEX IF NOT EXISTS manual_release_dates_steam_id_idx ON manual_release_d
 `;
 
 export const MANUAL_RELEASE_DATES_LIST_SQL = `
-SELECT appid, release_date, name, header_image, created_at
+SELECT appid, release_date, release_time, name, header_image, created_at
 FROM manual_release_dates
 WHERE steam_id = ?
 ORDER BY release_date DESC, appid
 `;
 
 export const MANUAL_RELEASE_DATES_UPSERT_SQL = `
-INSERT INTO manual_release_dates (steam_id, appid, release_date, name, header_image, created_at)
-VALUES (?, ?, ?, ?, ?, ?)
+INSERT INTO manual_release_dates (steam_id, appid, release_date, release_time, name, header_image, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (steam_id, appid) DO UPDATE SET
   release_date = excluded.release_date,
+  release_time = excluded.release_time,
   name = excluded.name,
   header_image = COALESCE(excluded.header_image, manual_release_dates.header_image),
   created_at = excluded.created_at
@@ -33,6 +35,12 @@ ON CONFLICT (steam_id, appid) DO UPDATE SET
 
 export const MANUAL_RELEASE_DATES_DELETE_ONE_SQL = `
 DELETE FROM manual_release_dates
+WHERE steam_id = ? AND appid = ?
+`;
+
+export const MANUAL_RELEASE_DATES_GET_ONE_SQL = `
+SELECT release_time
+FROM manual_release_dates
 WHERE steam_id = ? AND appid = ?
 `;
 
@@ -58,17 +66,24 @@ export function realReleaseDateFor(
 export interface ManualReleaseDateEntry {
   appid: number;
   releaseDate: string;
+  /** User-set wall-clock release time ("HH:MM"), interpreted in the release time zone. */
+  releaseTime?: string;
   name: string;
   headerImage?: string;
   createdAt: number;
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function isValidReleaseDate(value: unknown): value is string {
   if (typeof value !== "string" || !ISO_DATE.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function isValidReleaseTime(value: unknown): value is string {
+  return typeof value === "string" && HH_MM.test(value);
 }
 
 /** Release-day games the user placed on the calendar from the Early Access panel. */

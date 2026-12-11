@@ -25,12 +25,17 @@ export async function POST(request: Request): Promise<NextResponse> {
   const body = (await request.json().catch(() => null)) as {
     appid?: unknown;
     releaseDate?: unknown;
+    releaseTime?: unknown;
     name?: unknown;
     headerImage?: unknown;
   } | null;
   const ok = await setManualReleaseDate(steamId, {
     appid: Number(body?.appid),
     releaseDate: typeof body?.releaseDate === "string" ? body.releaseDate : "",
+    releaseTime:
+      typeof body?.releaseTime === "string" || body?.releaseTime === null
+        ? body.releaseTime
+        : undefined,
     name: typeof body?.name === "string" ? body.name : undefined,
     headerImage: typeof body?.headerImage === "string" ? body.headerImage : undefined,
   });

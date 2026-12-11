@@ -144,6 +144,14 @@ function migrateUserSettings(db: DatabaseSync): void {
   }
 }
 
+function migrateManualReleaseDates(db: DatabaseSync): void {
+  const columns = db.prepare("PRAGMA table_info(manual_release_dates)").all() as ColumnInfoRow[];
+  if (columns.length === 0) return;
+  if (!columns.some((column) => column.name === "release_time")) {
+    db.exec("ALTER TABLE manual_release_dates ADD COLUMN release_time TEXT");
+  }
+}
+
 /** Drops tables left over by the retired catalog-search Early Access builder. */
 function dropLegacyEarlyAccessTables(db: DatabaseSync): void {
   db.exec(`
@@ -169,6 +177,7 @@ async function openDb(): Promise<DatabaseSync | undefined> {
     db.exec("PRAGMA foreign_keys = ON");
     db.exec(SCHEMA);
     migrateUserSettings(db);
+    migrateManualReleaseDates(db);
     dropLegacyEarlyAccessTables(db);
 
     return db;
