@@ -19,8 +19,8 @@ const feedDataSource = readFileSync(
 );
 
 test("ics feed route and bridge push build from the manual-dates merged game set", () => {
-  assert.match(icsRouteSource, /loadCalendarFeedDataUncached\(session\)/);
-  assert.match(bridgeSource, /loadCalendarFeedDataUncached\(session\)/);
+  assert.match(icsRouteSource, /loadCalendarFeedDataUncached\(session, tz\)/);
+  assert.match(bridgeSource, /loadCalendarFeedDataUncached\(session, tz\)/);
   assert.match(feedDataSource, /export async function loadCalendarFeedDataUncached/);
   assert.doesNotMatch(icsRouteSource, /collectUpcoming/);
   assert.doesNotMatch(bridgeSource, /collectUpcoming/);

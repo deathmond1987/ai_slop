@@ -1,4 +1,5 @@
 import type { UpcomingGame } from "./types.ts";
+import { epochFromWallClock, localDateFromTs, type TzSpec } from "./release-time-core.ts";
 import { buildByDateMap, buildDateGroups } from "./calendar.ts";
 
 function escapeIcs(value: string): string {
@@ -58,7 +59,68 @@ function sourceLabel(game: UpcomingGame): string {
   return "Unknown";
 }
 
-export function buildIcsCalendar(games: UpcomingGame[], generatedAt = new Date()): string {
+/** Signed iCalendar duration from refMs to targetMs. */
+function icsDuration(refMs: number, targetMs: number): string {
+  const diffSec = Math.round((targetMs - refMs) / 1000);
+  if (diffSec === 0) return "PT0S";
+  const abs = Math.abs(diffSec);
+  const hours = Math.floor(abs / 3600);
+  const minutes = Math.floor((abs % 3600) / 60);
+  const seconds = abs % 60;
+  let time = "";
+  if (hours) time += `${hours}H`;
+  if (minutes) time += `${minutes}M`;
+  if (seconds || (!hours && !minutes)) time += `${seconds}S`;
+  return `${diffSec < 0 ? "-" : ""}PT${time}`;
+}
+
+/**
+ * Duration from the release instant to 10:00 on the release day in the given
+ * zone (DST-safe wall-clock resolution). undefined when the day cannot be built.
+ */
+function morningReleaseTrigger(releaseTs: number, tz: TzSpec | null): string | undefined {
+  const day = localDateFromTs(releaseTs, tz);
+  const target = epochFromWallClock(day, "10:00", tz);
+  if (target === undefined) return undefined;
+  return icsDuration(releaseTs * 1000, target * 1000);
+}
+
+function releaseAlarms(game: UpcomingGame, tz: TzSpec | null): string[] {
+  const releaseTs =
+    typeof game.releaseTs === "number" && Number.isFinite(game.releaseTs) ? game.releaseTs : null;
+  if (releaseTs === null) {
+    return [
+      "BEGIN:VALARM",
+      "ACTION:DISPLAY",
+      `DESCRIPTION:${escapeIcs(`Release day: ${game.name}`)}`,
+      "TRIGGER:PT10H",
+      "END:VALARM",
+    ];
+  }
+  const morning = morningReleaseTrigger(releaseTs, tz);
+  return [
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${escapeIcs(`Release time: ${game.name}`)}`,
+    "TRIGGER:-PT0S",
+    "END:VALARM",
+    ...(morning === undefined
+      ? []
+      : [
+          "BEGIN:VALARM",
+          "ACTION:DISPLAY",
+          `DESCRIPTION:${escapeIcs(`Release day 10:00: ${game.name}`)}`,
+          `TRIGGER:${morning}`,
+          "END:VALARM",
+        ]),
+  ];
+}
+
+export function buildIcsCalendar(
+  games: UpcomingGame[],
+  generatedAt = new Date(),
+  tz: TzSpec | null = null
+): string {
   const stamp = icsStamp(generatedAt);
   const groups = buildDateGroups(buildByDateMap(games.filter(hasExactReleaseDate)));
 
@@ -86,19 +148,24 @@ export function buildIcsCalendar(games: UpcomingGame[], generatedAt = new Date()
       if (game.publisher) descriptionParts.push(`Publisher: ${game.publisher}`);
       if (game.genres?.length) descriptionParts.push(`Genres: ${game.genres.join(", ")}`);
 
+      const timedRelease =
+        typeof game.releaseTs === "number" && Number.isFinite(game.releaseTs)
+          ? game.releaseTs
+          : null;
+      const startLine =
+        timedRelease === null
+          ? `DTSTART;VALUE=DATE:${icsDate(group.iso)}`
+          : `DTSTART:${icsStamp(new Date(timedRelease * 1000))}`;
+
       lines.push(
         "BEGIN:VEVENT",
         `UID:steam-calendar-${game.appid}-${group.iso}@steamcalendar`,
         `DTSTAMP:${stamp}`,
-        `DTSTART;VALUE=DATE:${icsDate(group.iso)}`,
+        startLine,
         `SUMMARY:${escapeIcs(game.name)}`,
         `DESCRIPTION:${escapeIcs(descriptionParts.join("\n"))}`,
         `URL:${escapeIcs(encodeURI(game.steamUrl))}`,
-        "BEGIN:VALARM",
-        "ACTION:DISPLAY",
-        `DESCRIPTION:${escapeIcs(`Release day: ${game.name}`)}`,
-        "TRIGGER:PT10H",
-        "END:VALARM",
+        ...releaseAlarms(game, tz),
         "END:VEVENT"
       );
     }

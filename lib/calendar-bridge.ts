@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import {
   getCalendarFeedToken,
   getSteamSessionData,
+  getUserPreferences,
   identifiedSessionFromProfile,
 } from "./auth-store";
 import { getBridgeDeployment, updateBridgePushState } from "./bridge-store";
@@ -10,6 +11,7 @@ import { loadCalendarFeedDataUncached } from "./calendar-feed-data";
 import { logDebug, sanitizeDebugError } from "./debug";
 import { buildIcsCalendar } from "./ical";
 import { proxiedFetch, runWithProxyContext } from "./proxy";
+import { resolveTzSpec } from "./release-time-core";
 
 const INGEST_TIMEOUT_MS = 30_000;
 const HEALTH_TIMEOUT_MS = 2_500;
@@ -136,8 +138,12 @@ export async function pushCalendarSnapshot(
 
   let ics: string;
   try {
-    const { result } = await loadCalendarFeedDataUncached(session);
-    ics = buildIcsCalendar(result.games);
+    // The feed has no browser cookie: resolve wall-clock custom times with the
+    // saved release time zone (PT fallback), same as the web UI's first choice.
+    const prefs = await getUserPreferences(steamId);
+    const tz = resolveTzSpec({ tzOffsetMinutes: prefs?.tzOffsetMinutes, cookieZone: null });
+    const { result } = await loadCalendarFeedDataUncached(session, tz);
+    ics = buildIcsCalendar(result.games, new Date(), tz);
   } catch (error) {
     logDebug("bridge.ics_build_failed", { error: sanitizeDebugError(error) });
     await updateBridgePushState(steamId, { lastError: "ics_build_failed" });

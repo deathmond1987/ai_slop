@@ -3,11 +3,13 @@ import type { NextRequest } from "next/server";
 import {
   getSteamIdFromCalendarFeedToken,
   getSteamSessionData,
+  getUserPreferences,
   identifiedSessionFromProfile,
 } from "@/lib/auth-store";
 import { loadCalendarFeedDataUncached } from "@/lib/calendar-feed-data";
 import { logDebug, sanitizeDebugError } from "@/lib/debug";
 import { buildIcsCalendar } from "@/lib/ical";
+import { resolveTzSpec } from "@/lib/release-time-core";
 import { requireSteamSession } from "@/lib/session";
 import type { IdentifiedSession } from "@/lib/types";
 
@@ -49,8 +51,12 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const { result } = await loadCalendarFeedDataUncached(session);
-    const body = buildIcsCalendar(result.games);
+    // The feed token carries no browser cookie: resolve wall-clock custom
+    // times with the saved release time zone (PT fallback).
+    const prefs = await getUserPreferences(session.steamId);
+    const tz = resolveTzSpec({ tzOffsetMinutes: prefs?.tzOffsetMinutes, cookieZone: null });
+    const { result } = await loadCalendarFeedDataUncached(session, tz);
+    const body = buildIcsCalendar(result.games, new Date(), tz);
     logDebug("ics.built", {
       gameCount: result.games.length,
       bodyLength: body.length,
