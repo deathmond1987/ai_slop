@@ -117,7 +117,12 @@ function GameCardBase({
           resetDropHandled();
           e.dataTransfer.setData(
             DRAG_MIME,
-            JSON.stringify({ appid: game.appid, name: game.name, headerImage: game.headerImage })
+            JSON.stringify({
+              appid: game.appid,
+              name: game.name,
+              headerImage: game.headerImage,
+              releaseDate: game.releaseDate,
+            })
           );
           e.dataTransfer.effectAllowed = "copyMove";
         },

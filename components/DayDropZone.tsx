@@ -10,6 +10,7 @@ interface DragGamePayload {
   appid: number;
   name: string;
   headerImage?: string;
+  releaseDate?: string;
 }
 
 export function readDragGame(dataTransfer: DataTransfer): DragGamePayload | null {
@@ -66,6 +67,8 @@ export function DayDropZone({
         if (!game || saving) return;
         e.preventDefault();
         markDropHandled(game.appid);
+        // Dropped onto its own cell: the date is unchanged, so this is not a move.
+        if (game.releaseDate === iso) return;
         setSaving(true);
         void fetch("/api/release-date", {
           method: "POST",
