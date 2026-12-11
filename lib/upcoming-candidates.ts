@@ -169,6 +169,45 @@ export function applyAppDetails(
   }
 }
 
+/**
+ * Enrichment for manual calendar entries (Early Access panel) that have no
+ * collected counterpart. Applies Steam store metadata only: the manual release
+ * date, year, timestamp and date source are never touched, and the game is
+ * kept even when Steam reports a removed type.
+ */
+export function applyManualGameDetails(
+  game: UpcomingGame,
+  details: AppDetailsLike | null,
+  storeCc?: string | null
+): UpcomingGame {
+  if (!details) return game;
+  const next: UpcomingGame = { ...game };
+
+  const type = details.type?.toLowerCase();
+  if (type) next.steamType = type;
+
+  if (details.name) next.name = details.name;
+  if (details.header_image) next.headerImage = details.header_image;
+  if (details.genres?.length) {
+    next.genres = details.genres.map((x) => x.description).filter(Boolean).slice(0, 6);
+  }
+  if (details.developer?.length) next.developer = details.developer.join(", ");
+  if (details.publisher?.length) next.publisher = details.publisher.join(", ");
+  if (Object.prototype.hasOwnProperty.call(details, "is_free")) {
+    next.isFree = details.is_free === true;
+  }
+  const fullgameAppid = parseAppid(details.fullgame?.appid);
+  if (fullgameAppid !== undefined) {
+    next.fullgame = { appid: fullgameAppid, name: details.fullgame?.name };
+  }
+  if (details.price_overview) {
+    next.price = details.price_overview;
+    next.priceCc = normalizeSteamStoreCc(storeCc) ?? next.priceCc;
+  }
+
+  return next;
+}
+
 export function emptyCandidateResult(): CandidateBuildResult {
   return {
     map: new Map<number, ScratchGame>(),

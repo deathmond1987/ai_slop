@@ -1106,10 +1106,6 @@ body:has(.calendar-bg-layer) .calendar-week-row:not(:last-child) .calendar-day-c
   white-space: nowrap;
 }
 
-.calendar-game-badges.has-remove {
-  padding-right: calc(1.4rem * var(--ui-scale));
-}
-
 .calendar-day-date {
   position: absolute;
   top: calc(0.2rem * var(--ui-scale));
@@ -1947,8 +1943,8 @@ body:has(.calendar-bg-layer) .calendar-week-row:not(:last-child) .calendar-day-c
 /* Explicit "remove from calendar" affordance: drag&drop does not exist on touch. */
 .calendar-card-remove {
   position: absolute;
+  top: 0.2rem;
   right: 0.2rem;
-  bottom: 0.2rem;
   z-index: 2;
   display: inline-flex;
   align-items: center;

@@ -254,7 +254,7 @@ function GameCardBase({
         <div className="calendar-game-info">
           <div className="font-medium leading-tight line-clamp-1 min-w-0">{game.name}</div>
           <PriceText game={game} t={t} className="calendar-game-price text-scale-9" />
-          <div className={`calendar-game-badges${removeButton ? " has-remove" : ""}`}>
+          <div className="calendar-game-badges">
             <SourceBadgeList badges={sourceBadges} />
             {typeof game.releaseTs === "number" ? (
               <ReleaseTimeBadge

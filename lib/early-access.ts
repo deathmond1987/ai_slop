@@ -4,6 +4,7 @@ import { cacheGet, cacheSet } from "./cache-store";
 import {
   EARLY_ACCESS_NEGATIVE_TTL_MS,
   EARLY_ACCESS_OWNED_CACHE_PREFIX,
+  applyEarlyAccessDetails,
   earlyAccessStoreCc,
   normalizeEarlyAccessGame,
   type EarlyAccessGame,
@@ -11,7 +12,7 @@ import {
 } from "./early-access-core.ts";
 import { keyHash } from "./key-hash.ts";
 import { logDebug, sanitizeDebugError } from "./debug";
-import { getOwnedGames } from "./steam";
+import { getOwnedGames, getAppDetails, type AppDetails } from "./steam";
 import { getEarlyAccessStatusBatch } from "./early-access-getitems";
 import { applyGetItemsToGame } from "./early-access-getitems-core.ts";
 import type { SteamSession } from "./types";
@@ -50,6 +51,28 @@ function createInProgressSessionResult(storeCc: string): EarlyAccessSessionResul
 type EarlyAccessSessionAuth =
   | { ok: false; result: EarlyAccessSessionResult }
   | { ok: true; steamId: string; apiKey: string; storeCc: string };
+
+async function loadEarlyAccessDetailsMap(
+  steamId: string,
+  storeCc: string,
+  appids: readonly number[]
+): Promise<Map<number, AppDetails | null>> {
+  if (appids.length === 0) return new Map();
+  try {
+    return await getAppDetails([...appids], {
+      concurrency: 3,
+      priority: "low",
+      storeCc,
+      steamId,
+    });
+  } catch (error) {
+    logDebug("earlyAccess.details.failed", {
+      targets: appids.length,
+      error: sanitizeDebugError(error),
+    });
+    return new Map();
+  }
+}
 
 function sessionAuthResult(session: SteamSession | null): EarlyAccessSessionAuth {
   const storeCc = earlyAccessStoreCc(session?.storeCc);
@@ -134,13 +157,26 @@ async function buildEarlyAccessGetItemsResult(
     throw new Error("Steam GetItems returned no usable items");
   }
 
+  const detailsByAppid = await loadEarlyAccessDetailsMap(
+    session.steamId,
+    storeCc,
+    games.map((game) => game.appid)
+  );
+  let enriched = 0;
+  const enrichedGames = games.map((game) => {
+    const next = applyEarlyAccessDetails(game, detailsByAppid.get(game.appid));
+    if (next !== game) enriched += 1;
+    return next;
+  });
+  logDebug("earlyAccess.details.applied", { targets: games.length, enriched });
+
   const total = ownedGames.length;
   const partial = checked < total;
   return {
     ready: true,
     storeCc,
-    games: sortEarlyAccessGames(games),
-    indexedCount: games.length,
+    games: sortEarlyAccessGames(enrichedGames),
+    indexedCount: enrichedGames.length,
     checkedAt: Date.now(),
     partial,
   };

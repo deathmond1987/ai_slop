@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { earlyAccessStoreCc } from "./early-access-core.ts";
+import { enrichManualOnlyGames } from "./manual-game-details";
 import { reconcileManualReleaseDates } from "./manual-release-dates";
 import { mergeManualReleaseDates } from "./manual-release-dates-core.ts";
 import { runWithProxyContext } from "./proxy";
@@ -13,9 +14,11 @@ async function collectCalendarFeed(session: IdentifiedSession) {
     session.steamId,
     earlyAccessStoreCc(session.storeCc)
   );
+  const merged = mergeManualReleaseDates(collected.games, manualEntries);
+  const games = await enrichManualOnlyGames(session, collected.games, merged);
   return {
     manualEntries,
-    result: { ...collected, games: mergeManualReleaseDates(collected.games, manualEntries) },
+    result: { ...collected, games },
   };
 }
 

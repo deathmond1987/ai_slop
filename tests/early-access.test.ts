@@ -6,6 +6,7 @@ import {
   EARLY_ACCESS_MAX_TIMEOUT_MS,
   EARLY_ACCESS_OWNED_CACHE_PREFIX,
   applyEarlyAccessBlacklist,
+  applyEarlyAccessDetails,
   earlyAccessBlacklistDeleteManySql,
   earlyAccessGameToUpcoming,
   earlyAccessStoreCc,
@@ -70,6 +71,7 @@ test("earlyAccessGameToUpcoming maps Early Access games into calendar cards", ()
     releaseYear: 2021,
     steamType: "game",
     isFree: false,
+    steamGenres: ["Action", "Adventure"],
   });
 
   assert.equal(upcoming.appid, 892970);
@@ -78,12 +80,44 @@ test("earlyAccessGameToUpcoming maps Early Access games into calendar cards", ()
   assert.equal(upcoming.releaseDate, "2021-02-02");
   assert.equal(upcoming.dateSource, "steam");
   assert.equal(upcoming.headerImage, "https://example.test/header.jpg");
+  assert.deepEqual(upcoming.genres, ["Action", "Adventure"]);
+  assert.equal(upcoming.isEarlyAccess, true);
 
   const noDate = earlyAccessGameToUpcoming({ appid: 1, name: "A", steamUrl: "https://store.steampowered.com/app/1/" });
   assert.equal(noDate.releaseDate, null);
   assert.equal(noDate.dateSource, "unknown");
+  assert.equal(noDate.genres, undefined);
+  assert.equal(noDate.isEarlyAccess, true);
   const yearOnly = earlyAccessGameToUpcoming({ appid: 1, name: "A", steamUrl: "x", releaseYear: 2027 });
   assert.equal(yearOnly.dateSource, "steamYear");
+});
+
+test("applyEarlyAccessDetails adds store genres without touching other fields", () => {
+  const base = normalizeEarlyAccessGame({ appid: 362890, name: "Black Mesa", playtime_forever: 10 });
+
+  const enriched = applyEarlyAccessDetails(base, {
+    genres: [
+      { description: "Action" },
+      { description: "Indie" },
+      { description: "" },
+      {},
+    ],
+  });
+  assert.deepEqual(enriched.steamGenres, ["Action", "Indie"]);
+  assert.equal(enriched.name, base.name);
+  assert.equal(enriched.playtimeForever, base.playtimeForever);
+  assert.notEqual(enriched, base);
+
+  const many = applyEarlyAccessDetails(base, {
+    genres: Array.from({ length: 9 }, (_, i) => ({ description: `Genre ${i}` })),
+  });
+  assert.equal(many.steamGenres?.length, 6);
+
+  assert.equal(applyEarlyAccessDetails(base, null), base);
+  assert.equal(applyEarlyAccessDetails(base, undefined), base);
+  assert.equal(applyEarlyAccessDetails(base, {}), base);
+  assert.equal(applyEarlyAccessDetails(base, { genres: [] }), base);
+  assert.equal(applyEarlyAccessDetails(base, { genres: [{ description: "" }] }), base);
 });
 
 test("owned early access cache prefix is versioned", () => {

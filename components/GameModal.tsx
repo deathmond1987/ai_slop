@@ -46,18 +46,6 @@ export function GameModal({
     : typeof game.releaseYear === "number"
       ? String(game.releaseYear)
       : t("modal.dateUnknown");
-  const typeText = game.steamType === "game"
-    ? t("modal.typeGame")
-    : game.steamType === "dlc"
-      ? t("modal.typeDlc")
-      : game.steamType
-        ? formatTemplate(t("modal.typeOther"), { type: game.steamType })
-        : t("modal.typeUnknown");
-  const typeBadgeClass = game.steamType === "dlc"
-    ? "rounded bg-purple-200 text-purple-900 px-2 py-0.5 font-medium"
-    : game.steamType === "game"
-      ? "rounded bg-emerald-200 text-emerald-900 px-2 py-0.5 font-medium"
-      : "rounded bg-zinc-200 dark:bg-zinc-800 px-2 py-0.5";
   const fullgameName = game.fullgame?.name || formatTemplate(t("common.steamApp"), { appid: game.fullgame?.appid ?? "" });
 
   return (
@@ -100,11 +88,6 @@ export function GameModal({
                 className="rounded bg-amber-200 text-amber-900 dark:bg-amber-950 dark:text-amber-100 px-2 py-0.5 font-medium"
               />
             ) : null}
-            {game.dateSource === "steam" || game.dateSource === "steamYear" ? (
-              <span className="rounded bg-emerald-200 text-emerald-900 px-2 py-0.5">
-                {t("calendar.fromSteam")}
-              </span>
-            ) : null}
             {game.sources.includes("wishlist") && (
               <span className="rounded bg-blue-100 dark:bg-blue-900 text-blue-900 dark:text-blue-100 px-2 py-0.5">
                 {t("modal.inWishlist")}
@@ -115,7 +98,6 @@ export function GameModal({
                 {t("modal.inLibrary")}
               </span>
             )}
-            <span className={typeBadgeClass}>{typeText}</span>
             {game.isFree && (
               <span className="rounded bg-green-200 text-green-900 px-2 py-0.5 font-medium">
                 {t("modal.isFree")}
@@ -181,7 +163,7 @@ export function GameModal({
             </div>
           ) : null}
 
-          {typeof game.playtimeForever === "number" ? (
+          {game.isEarlyAccess && typeof game.playtimeForever === "number" ? (
             <div className="mt-2 text-sm">
               <span className="opacity-70 text-xs">{t("modal.playtime")}: </span>
               <span>{formatPlaytime(game.playtimeForever, lang)}</span>

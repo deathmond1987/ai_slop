@@ -130,6 +130,23 @@ export function earlyAccessGameToUpcoming(game: EarlyAccessGame): UpcomingGame {
     steamType: game.steamType,
     isFree: game.isFree,
     playtimeForever: game.playtimeForever,
-    price: game.price,
+    genres: game.steamGenres,
+    isEarlyAccess: true,
   };
+}
+
+export interface EarlyAccessDetailsLike {
+  genres?: { description?: string }[] | null;
+}
+
+/** Adds Steam store genres to an Early Access game; returns the same object when there are none. */
+export function applyEarlyAccessDetails(
+  game: EarlyAccessGame,
+  details: EarlyAccessDetailsLike | null | undefined
+): EarlyAccessGame {
+  const genres = details?.genres
+    ?.map((genre) => genre.description)
+    .filter((genre): genre is string => Boolean(genre));
+  if (!genres?.length) return game;
+  return { ...game, steamGenres: genres.slice(0, 6) };
 }

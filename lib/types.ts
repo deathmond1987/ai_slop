@@ -39,6 +39,8 @@ export interface UpcomingGame {
   priceCc?: string;
   /** Date set by hand from the Early Access panel ("from early access"). */
   fromEarlyAccess?: boolean;
+  /** The game is in Early Access right now, so playtime is meaningful. */
+  isEarlyAccess?: boolean;
 }
 
 export interface SteamSession {
