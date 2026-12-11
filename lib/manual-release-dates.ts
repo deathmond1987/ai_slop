@@ -73,9 +73,10 @@ export async function removeManualReleaseDate(steamId: string, appid: number): P
 
 
 /**
- * Manual dates reconciled with Steam: once a game really released, its real
- * release date replaces the manual one (and is persisted), so the card moves
- * to the actual date instead of staying on the user's estimate.
+ * Manual dates reconciled with Steam: once the real release moment passes,
+ * the real release date replaces the manual one (and is persisted), so the
+ * card moves to the actual date instead of staying on the user's estimate.
+ * Manual shifts hold while the real release is still in the future.
  */
 export async function reconcileManualReleaseDates(
   steamId: string,
@@ -95,10 +96,11 @@ export async function reconcileManualReleaseDates(
     return entries;
   }
 
+  const nowTs = Date.now() / 1000;
   const out: ManualReleaseDateEntry[] = [];
   let updated = 0;
   for (const entry of entries) {
-    const real = realReleaseDateFor(statuses.get(entry.appid));
+    const real = realReleaseDateFor(statuses.get(entry.appid), nowTs);
     if (real && real !== entry.releaseDate) {
       const ok = await setManualReleaseDate(steamId, {
         appid: entry.appid,

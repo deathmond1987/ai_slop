@@ -39,16 +39,18 @@ WHERE steam_id = ? AND appid = ?
 
 
 /**
- * A manual date is replaced once Steam reports the game actually released
- * (out of Early Access). While the game is still in Early Access the user's
- * date wins: Steam only has the Early Access start date in that case.
+ * A manual date is replaced once the real release moment has passed (Steam
+ * reports the game out of Early Access with a past release timestamp). While
+ * the real release is still in the future — or while the game is in Early
+ * Access — the user's date wins.
  */
 export function realReleaseDateFor(
-  item: { earlyAccess: boolean | null; releaseTs?: number; fullReleaseTs?: number } | undefined
+  item: { earlyAccess: boolean | null; releaseTs?: number; fullReleaseTs?: number } | undefined,
+  nowTs: number = Date.now() / 1000
 ): string | undefined {
   if (!item || item.earlyAccess !== false) return undefined;
   const ts = item.fullReleaseTs ?? item.releaseTs;
-  if (!ts) return undefined;
+  if (typeof ts !== "number" || !Number.isFinite(ts) || ts <= 0 || ts > nowTs) return undefined;
   const date = new Date(ts * 1000);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString().slice(0, 10);
 }

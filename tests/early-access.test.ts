@@ -149,12 +149,17 @@ test("early access blacklist hides games without mutating the result", async () 
 test("a manual date yields to the real release once the game left Early Access", async () => {
   const { realReleaseDateFor } = await import("../lib/manual-release-dates-core.ts");
   const leftEa = { earlyAccess: false, releaseTs: 1600353507, fullReleaseTs: 1788937200 };
-  assert.equal(realReleaseDateFor(leftEa), new Date(1788937200 * 1000).toISOString().slice(0, 10));
   assert.equal(
-    realReleaseDateFor({ earlyAccess: false, releaseTs: 1600353507 }),
+    realReleaseDateFor(leftEa, 1788937200),
+    new Date(1788937200 * 1000).toISOString().slice(0, 10)
+  );
+  assert.equal(
+    realReleaseDateFor({ earlyAccess: false, releaseTs: 1600353507 }, 1600353507),
     new Date(1600353507 * 1000).toISOString().slice(0, 10)
   );
+  // Real release still in the future: the manual date holds until the moment passes.
+  assert.equal(realReleaseDateFor({ earlyAccess: false, releaseTs: 2000000000 }, 1600353507), undefined);
   // Still in Early Access: the user's own estimate stays in place.
-  assert.equal(realReleaseDateFor({ earlyAccess: true, releaseTs: 1600353507 }), undefined);
+  assert.equal(realReleaseDateFor({ earlyAccess: true, releaseTs: 1600353507 }, 2000000000), undefined);
   assert.equal(realReleaseDateFor(undefined), undefined);
 });
