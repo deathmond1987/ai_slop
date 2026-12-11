@@ -17,6 +17,7 @@ import { getLang, getT } from "@/lib/i18n";
 import { requireSteamSession } from "@/lib/session";
 import { buildStoreCcOptions, formatSteamStoreCc } from "@/lib/store-cc";
 import { parseSavedTarget } from "@/lib/saved-targets";
+import { TZ_OFFSET_OPTIONS_MINUTES, formatTzOffsetLabel } from "@/lib/tz-offset";
 import { saveSettings } from "@/app/actions/settings";
 import { createHomepageToken, revokeHomepageToken } from "@/app/actions/homepage-token";
 import { AccountStatsButton } from "@/components/AccountStatsButton";
@@ -47,6 +48,7 @@ export default async function SettingsPage({
   const experimentalCalendarBg = prefs?.experimentalCalendarBg === true;
   const bgBlurPct = resolveCalendarBgBlurPct(prefs?.calendarBgBlurPct);
   const cardScalePct = resolveCalendarCardScalePct(prefs?.calendarCardScalePct);
+  const tzOffsetMinutes = prefs?.tzOffsetMinutes ?? null;
   const savedTarget = parseSavedTarget(sp.saved);
   logDebug("settings.page.render", { savedTarget });
 
@@ -200,6 +202,39 @@ export default async function SettingsPage({
             )}
             <button type="submit" className="settings-save-btn">
               {t("settings.cardScale.save")}
+            </button>
+          </form>
+        </div>
+
+        <div className="settings-card">
+          <h2>{t("settings.tz.label")}</h2>
+          <span className="settings-status">
+            {tzOffsetMinutes === null
+              ? t("settings.tz.auto")
+              : `${t("settings.tz.current")}: ${formatTzOffsetLabel(tzOffsetMinutes)}`}
+          </span>
+          <p>{t("settings.tz.help")}</p>
+          <form action="/auth/tz-offset" method="post">
+            <select
+              id="tzOffset"
+              name="tzOffset"
+              defaultValue={tzOffsetMinutes === null ? "auto" : String(tzOffsetMinutes)}
+              className="settings-control"
+            >
+              <option value="auto">{t("settings.tz.autoOption")}</option>
+              {TZ_OFFSET_OPTIONS_MINUTES.map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {formatTzOffsetLabel(minutes)}
+                </option>
+              ))}
+            </select>
+            {savedTarget === "tz-offset" && (
+              <span className="settings-applied settings-applied-save">
+                {t("settings.applied")}
+              </span>
+            )}
+            <button type="submit" className="settings-save-btn">
+              {t("settings.tz.save")}
             </button>
           </form>
         </div>

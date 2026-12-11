@@ -21,6 +21,7 @@ import { EARLY_ACCESS_OWNED_CACHE_PREFIX } from "./early-access-core.ts";
 import { getStatementRow, runStatement } from "./sqlite";
 import { normalizeCalendarBgBlurPct } from "./calendar-bg-blur";
 import { normalizeCalendarCardScalePct } from "./calendar-card-scale";
+import { normalizeTzOffsetMinutes } from "./release-time-core";
 import { normalizeSteamStoreCc } from "./store-cc";
 import type { IdentifiedSession, Lang } from "./types";
 
@@ -57,7 +58,7 @@ const UPDATE_USER_SETTINGS_SQL = `UPDATE user_settings
 const GET_USER_SQL = `SELECT u.steam_id, u.display_name, u.avatar,
   us.steam_api_key_cipher, us.store_cc, us.proxy_url_cipher,
   us.calendar_view, us.lang,
-  us.experimental_calendar_bg, us.calendar_card_scale, us.calendar_bg_blur
+  us.experimental_calendar_bg, us.calendar_card_scale, us.calendar_bg_blur, us.tz_offset_minutes
   FROM users u
   LEFT JOIN user_settings us ON us.steam_id = u.steam_id
   WHERE u.steam_id = ?`;
@@ -73,6 +74,7 @@ const UPDATE_CALENDAR_VIEW_SQL = "UPDATE user_settings SET calendar_view = ?, up
 const UPDATE_CALENDAR_BG_SQL = "UPDATE user_settings SET experimental_calendar_bg = ?, updated_at = ? WHERE steam_id = ?";
 const UPDATE_CALENDAR_CARD_SCALE_SQL = "UPDATE user_settings SET calendar_card_scale = ?, updated_at = ? WHERE steam_id = ?";
 const UPDATE_CALENDAR_BG_BLUR_SQL = "UPDATE user_settings SET calendar_bg_blur = ?, updated_at = ? WHERE steam_id = ?";
+const UPDATE_TZ_OFFSET_SQL = "UPDATE user_settings SET tz_offset_minutes = ?, updated_at = ? WHERE steam_id = ?";
 const UPDATE_LANG_SQL = "UPDATE user_settings SET lang = ?, updated_at = ? WHERE steam_id = ?";
 const SELECT_FEED_CIPHER_SQL = `SELECT token_cipher FROM calendar_feeds
  WHERE steam_id = ?
@@ -110,6 +112,8 @@ export interface UserPreferences {
   experimentalCalendarBg?: boolean;
   calendarCardScalePct?: number;
   calendarBgBlurPct?: number;
+  /** Fixed UTC offset in minutes; null means "auto" (browser zone cookie). */
+  tzOffsetMinutes?: number | null;
 }
 
 interface UserRow {
@@ -124,6 +128,7 @@ interface UserRow {
   experimental_calendar_bg?: number | null;
   calendar_card_scale?: number | null;
   calendar_bg_blur?: number | null;
+  tz_offset_minutes?: number | null;
 }
 
 interface SessionTokenRow {
@@ -510,6 +515,7 @@ export const getUserPreferences = cache(async (steamId: string): Promise<UserPre
     experimentalCalendarBg: row.experimental_calendar_bg === 1,
     calendarCardScalePct: normalizeCalendarCardScalePct(row.calendar_card_scale),
     calendarBgBlurPct: normalizeCalendarBgBlurPct(row.calendar_bg_blur),
+    tzOffsetMinutes: normalizeTzOffsetMinutes(row.tz_offset_minutes),
   };
 });
 
@@ -551,6 +557,17 @@ export async function saveUserCalendarBgBlur(
   const ok = await ensureUserSettingsRow(steamId);
   if (!ok) return false;
   return runStatement(UPDATE_CALENDAR_BG_BLUR_SQL, normalized, Date.now(), steamId);
+}
+
+export async function saveUserTzOffset(
+  steamId: string,
+  minutes: number | null
+): Promise<boolean> {
+  const normalized = normalizeTzOffsetMinutes(minutes);
+  if (minutes !== null && normalized === null) return false;
+  const ok = await ensureUserSettingsRow(steamId);
+  if (!ok) return false;
+  return runStatement(UPDATE_TZ_OFFSET_SQL, normalized, Date.now(), steamId);
 }
 
 export async function saveUserLang(steamId: string, lang: Lang): Promise<boolean> {

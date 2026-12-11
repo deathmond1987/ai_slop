@@ -5,6 +5,8 @@ import {
   buildGetItemsUrl,
   chunkAppids,
   parseGetItemsEarlyAccess,
+  pacificDateFromTs,
+  releaseTsMatchingDate,
 } from "../lib/early-access-getitems-core.ts";
 
 test("chunkAppids dedupes, drops invalid ids and respects the Steam batch cap", () => {
@@ -90,4 +92,33 @@ test("parseGetItemsEarlyAccess exposes item type and release timestamps", () => 
   assert.equal(item.itemType, 0);
   assert.equal(item.releaseTs, 1612277769);
   assert.equal(item.fullReleaseTs, 1788937200);
+});
+
+test("pacificDateFromTs converts unix seconds to the store's Pacific calendar date", () => {
+  assert.equal(pacificDateFromTs(Date.parse("2027-01-15T05:00:00.000Z") / 1000), "2027-01-14");
+  assert.equal(pacificDateFromTs(Date.parse("2027-02-12T18:00:00.000Z") / 1000), "2027-02-12");
+  assert.equal(pacificDateFromTs(Date.parse("2027-07-01T07:00:00.000Z") / 1000), "2027-07-01");
+});
+
+test("releaseTsMatchingDate accepts only timestamps whose Pacific date equals the shown date", () => {
+  const stvhTs = Date.parse("2027-01-15T05:00:00.000Z") / 1000;
+  assert.equal(releaseTsMatchingDate({ releaseTs: stvhTs }, "2027-01-14"), stvhTs);
+  assert.equal(releaseTsMatchingDate({ releaseTs: stvhTs }, "2027-01-15"), undefined);
+  assert.equal(releaseTsMatchingDate({ releaseTs: stvhTs }, null), undefined);
+  assert.equal(releaseTsMatchingDate(undefined, "2027-01-14"), undefined);
+  assert.equal(releaseTsMatchingDate({ releaseTs: -1 }, "2027-01-14"), undefined);
+  assert.equal(releaseTsMatchingDate({ releaseTs: Number.NaN }, "2027-01-14"), undefined);
+});
+
+test("releaseTsMatchingDate prefers the full-release timestamp when both match the date", () => {
+  const fullTs = Date.parse("2027-03-02T18:00:00.000Z") / 1000;
+  const eaTs = Date.parse("2026-03-02T17:00:00.000Z") / 1000;
+  assert.equal(
+    releaseTsMatchingDate({ fullReleaseTs: fullTs, releaseTs: eaTs }, "2027-03-02"),
+    fullTs
+  );
+  assert.equal(
+    releaseTsMatchingDate({ fullReleaseTs: fullTs, releaseTs: eaTs }, "2026-03-02"),
+    eaTs
+  );
 });

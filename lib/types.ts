@@ -26,6 +26,7 @@ export interface UpcomingGame {
   releaseDate: string | null;
   releaseYear?: number;
   dateSource: DateSource;
+  releaseTs?: number;
   steamUrl: string;
   steamType?: string;
   isFree?: boolean;

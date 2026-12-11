@@ -16,6 +16,7 @@ import { getBridgeStatus } from "@/lib/bridge-store";
 import { getCalendarView, parseCalendarSide, parseMonth, parseView } from "@/lib/display-mode";
 import { logDebug } from "@/lib/debug";
 import { getLang, getT } from "@/lib/i18n";
+import { resolveRequestTz } from "@/lib/request-tz";
 import { getExternalOriginFromHeaders } from "@/lib/requestOrigin";
 import { requireSteamSession } from "@/lib/session";
 import type { IdentifiedSession } from "@/lib/types";
@@ -51,6 +52,7 @@ export default async function CalendarPage({
   ]);
   const view = parseView(sp.view) ?? cookieView;
   const side = parseCalendarSide(sp.side);
+  const tz = await resolveRequestTz(prefs?.tzOffsetMinutes);
   const requestHeaders = await headers();
   const origin = getExternalOriginFromHeaders(requestHeaders);
   const [feedToken, bridgeStatus] = await Promise.all([
@@ -132,7 +134,7 @@ export default async function CalendarPage({
         <HistoryView lang={lang} />
       ) : (
         <Suspense fallback={<CalendarFeedSkeleton view={view} />}>
-          <CalendarFeed session={session} lang={lang} view={view} side={side} year={year} month1={month1} bgExperimental={prefs?.experimentalCalendarBg === true} />
+          <CalendarFeed session={session} lang={lang} view={view} side={side} year={year} month1={month1} bgExperimental={prefs?.experimentalCalendarBg === true} tz={tz} />
         </Suspense>
       )}
     </section>

@@ -136,6 +136,9 @@ function migrateUserSettings(db: DatabaseSync): void {
   if (!columns.some((column) => column.name === "proxy_url_cipher")) {
     db.exec("ALTER TABLE user_settings ADD COLUMN proxy_url_cipher TEXT");
   }
+  if (!columns.some((column) => column.name === "tz_offset_minutes")) {
+    db.exec("ALTER TABLE user_settings ADD COLUMN tz_offset_minutes INTEGER");
+  }
   if (columns.some((column) => column.name === "experimental_early_access")) {
     db.exec("ALTER TABLE user_settings DROP COLUMN experimental_early_access");
   }

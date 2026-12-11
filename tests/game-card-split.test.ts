@@ -21,6 +21,7 @@ test("GameCard delegates modal, price and shell markup to dedicated modules", ()
     "onBlacklist",
     "onSetReleaseDate",
     "removableFromCalendar",
+    "tz",
   ]) {
     assert.ok(gameCardSource.includes(`${prop}`), `missing prop ${prop}`);
   }
@@ -47,7 +48,7 @@ test("GameModal delegates modal chrome to the shared ModalOverlay", () => {
   assert.ok(gameModalSource.includes("saveDate"));
   assert.ok(gameModalSource.includes("blacklist"));
   assert.ok(gameModalSource.includes("formatDateWithYear"));
-  assert.ok(gameModalSource.includes("releaseCountdownText"));
+  assert.ok(gameModalSource.includes("ReleaseCountdown"));
   assert.ok(gameModalSource.includes("formatPlaytime"));
   assert.ok(gameModalSource.includes("steamAppUrl"));
 });

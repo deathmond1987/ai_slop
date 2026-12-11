@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { getAppVersion } from "@/lib/app-version";
 import { tFor } from "@/lib/i18n";
+import type { TzSpec } from "@/lib/release-time-core";
 import type { ThemePreference } from "@/lib/theme-mode";
 import type { Lang } from "@/lib/types";
 import type { WishlistTotalResponse } from "@/lib/wishlist-total";
 import { HeaderUserMenu } from "./HeaderUserMenu";
+import { LocalTimeClock } from "./LocalTimeClock";
 import { WishlistPriceCounter } from "./WishlistPriceCounter";
 import { ThemeToggleButton } from "./ThemeToggleButton";
 
@@ -16,6 +18,7 @@ export function Header({
   avatar,
   storeCc,
   initialTotal,
+  tz,
 }: {
   lang: Lang;
   theme: ThemePreference;
@@ -24,6 +27,7 @@ export function Header({
   avatar?: string;
   storeCc?: string;
   initialTotal?: WishlistTotalResponse;
+  tz?: TzSpec | null;
 }) {
   const t = tFor(lang);
   const appVersion = getAppVersion();
@@ -54,6 +58,10 @@ export function Header({
         </Link>
       </nav>
       <div className="ml-auto flex items-center gap-2 text-xs">
+        <LocalTimeClock
+          tz={tz}
+          className="hidden md:inline-flex font-mono tabular-nums opacity-80"
+        />
         <WishlistPriceCounter
           key={counterKey}
           lang={lang}

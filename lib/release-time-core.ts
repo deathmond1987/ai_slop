@@ -1,0 +1,168 @@
+import type { UpcomingGame } from "./types";
+
+export interface TzOffsetSpec {
+  kind: "offset";
+  minutes: number;
+}
+
+export interface TzIanaSpec {
+  kind: "iana";
+  zone: string;
+}
+
+export type TzSpec = TzOffsetSpec | TzIanaSpec | null;
+
+export const STORE_UTC_ZONE = "America/Los_Angeles";
+export const UTC_OFFSET_MIN_MINUTES = -720;
+export const UTC_OFFSET_MAX_MINUTES = 840;
+/** Cookie with the browser IANA time zone, synced by TimezoneSync. */
+export const UI_TZ_COOKIE = "ui_tz";
+
+export interface ZonedDateParts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+}
+
+function zoneNameFor(tz: TzSpec): string {
+  if (tz?.kind === "iana") return tz.zone;
+  return STORE_UTC_ZONE;
+}
+
+const PARTS_CACHE = new Map<string, Intl.DateTimeFormat>();
+
+function partsFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = PARTS_CACHE.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    PARTS_CACHE.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
+function partsFromFormatter(
+  formatter: Intl.DateTimeFormat,
+  date: Date
+): ZonedDateParts {
+  const parts: Record<string, string> = {};
+  for (const part of formatter.formatToParts(date)) parts[part.type] = part.value;
+  return {
+    year: Number(parts.year),
+    month: Number(parts.month),
+    day: Number(parts.day),
+    hour: Number(parts.hour),
+    minute: Number(parts.minute),
+    second: Number(parts.second),
+  };
+}
+
+export function isValidIanaZone(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const zone = value.trim();
+  if (!zone || zone.length > 64) return false;
+  if (!/^[A-Za-z0-9_+\-/]+$/.test(zone)) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeTzOffsetMinutes(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string" && !value.trim()) return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || !Number.isInteger(n)) return null;
+  if (n < UTC_OFFSET_MIN_MINUTES || n > UTC_OFFSET_MAX_MINUTES) return null;
+  return n;
+}
+
+export function resolveTzSpec(options: {
+  tzOffsetMinutes?: number | null;
+  cookieZone?: string | null;
+}): TzSpec {
+  const offset = normalizeTzOffsetMinutes(options.tzOffsetMinutes);
+  if (offset !== null) return { kind: "offset", minutes: offset };
+  if (isValidIanaZone(options.cookieZone)) {
+    return { kind: "iana", zone: options.cookieZone.trim() };
+  }
+  return null;
+}
+
+export function zonedDateParts(ts: number, tz: TzSpec): ZonedDateParts {
+  if (tz?.kind === "offset") {
+    const shifted = new Date((ts + tz.minutes * 60) * 1000);
+    return {
+      year: shifted.getUTCFullYear(),
+      month: shifted.getUTCMonth() + 1,
+      day: shifted.getUTCDate(),
+      hour: shifted.getUTCHours(),
+      minute: shifted.getUTCMinutes(),
+      second: shifted.getUTCSeconds(),
+    };
+  }
+  return partsFromFormatter(partsFormatter(zoneNameFor(tz)), new Date(ts * 1000));
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+export function localDateFromTs(ts: number, tz: TzSpec): string {
+  const parts = zonedDateParts(ts, tz);
+  return `${pad2(parts.year).padStart(4, "0")}-${pad2(parts.month)}-${pad2(parts.day)}`;
+}
+
+export function localTimeFromTs(ts: number, tz: TzSpec, withSeconds = false): string {
+  const parts = zonedDateParts(ts, tz);
+  const base = `${pad2(parts.hour)}:${pad2(parts.minute)}`;
+  return withSeconds ? `${base}:${pad2(parts.second)}` : base;
+}
+
+export function shiftReleaseDatesToLocal(
+  games: readonly UpcomingGame[],
+  tz: TzSpec
+): UpcomingGame[] {
+  if (!tz) return [...games];
+  return games.map((game) => {
+    const ts = game.releaseTs;
+    if (typeof ts !== "number" || !game.releaseDate) return game;
+    const localDate = localDateFromTs(ts, tz);
+    if (localDate === game.releaseDate) return game;
+    return { ...game, releaseDate: localDate, releaseYear: Number(localDate.slice(0, 4)) };
+  });
+}
+
+export interface CountdownParts {
+  days: number;
+  hours: number;
+  minutes: number;
+}
+
+export function countdownParts(targetTs: number, nowMs: number): CountdownParts | null {
+  const diffMs = targetTs * 1000 - nowMs;
+  if (!Number.isFinite(diffMs) || diffMs <= 0) return null;
+  const totalMinutes = Math.floor(diffMs / 60_000);
+  return {
+    days: Math.floor(totalMinutes / 1440),
+    hours: Math.floor((totalMinutes % 1440) / 60),
+    minutes: totalMinutes % 60,
+  };
+}
+
+export function formatCountdown(parts: CountdownParts): string {
+  return `${String(parts.days).padStart(2, "0")}:${pad2(parts.hours)}:${pad2(parts.minutes)}`;
+}

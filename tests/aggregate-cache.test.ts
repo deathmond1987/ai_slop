@@ -76,7 +76,7 @@ test("aggregate cache key uses stable short hashes and today", () => {
   assert.ok(key.startsWith(UPCOMING_CACHE_PREFIX));
   assert.equal(
     key,
-    `upcoming:v7:${steamId}:${apiKeyHash}:${today}`
+    `upcoming:v8:${steamId}:${apiKeyHash}:${today}`
   );
 });
 

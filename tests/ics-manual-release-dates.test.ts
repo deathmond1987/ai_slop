@@ -53,3 +53,22 @@ test("manual release dates replace Steam dates and add missing games to the ICS"
   assert.ok(unfolded.includes("Date source: Manual"));
   assert.ok(ics.endsWith("END:VCALENDAR\r\n"));
 });
+test("a manual release date overrides drop the exact release timestamp", () => {
+  const collected: UpcomingGame[] = [
+    {
+      appid: 101,
+      name: "Wishlist Game",
+      sources: ["wishlist"],
+      releaseDate: "2026-12-03",
+      releaseTs: 1796346000,
+      dateSource: "steam",
+      steamUrl: "https://store.steampowered.com/app/101/",
+    },
+  ];
+  const [merged] = mergeManualReleaseDates(collected, [
+    { appid: 101, releaseDate: "2027-06-01", name: "Wishlist Game", createdAt: 1 },
+  ]);
+  assert.equal(merged?.releaseDate, "2027-06-01");
+  assert.equal(merged?.dateSource, "manual");
+  assert.equal(merged?.releaseTs, undefined);
+});

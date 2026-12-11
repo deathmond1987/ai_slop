@@ -13,6 +13,7 @@ import { calendarSideQueryValue, type CalendarSide } from "@/lib/display-mode";
 import { formatMonthYear, formatTemplate, tFor, weekdayNames } from "@/lib/i18n";
 import { loadCalendarFeedData } from "@/lib/calendar-feed-data";
 import type { CalendarView } from "@/lib/display-mode";
+import { shiftReleaseDatesToLocal, type TzSpec } from "@/lib/release-time-core";
 import type { IdentifiedSession, Lang, UpcomingGame } from "@/lib/types";
 import { CalendarGrid } from "./CalendarGrid";
 import { CalendarSidePanel } from "./CalendarSidePanel";
@@ -66,6 +67,7 @@ export async function CalendarFeed({
   year,
   month1,
   bgExperimental,
+  tz,
 }: {
   session: IdentifiedSession;
   lang: Lang;
@@ -74,15 +76,17 @@ export async function CalendarFeed({
   year: number;
   month1: number;
   bgExperimental?: boolean;
+  tz?: TzSpec | null;
 }) {
   const { manualEntries, result } = await loadCalendarFeedData(session);
+  const games = shiftReleaseDatesToLocal(result.games, tz ?? null);
   logDebug("calendar.manualDates.merged", { entries: manualEntries.length });
   logDebug("calendarFeed.render", {
     view,
     side,
     year,
     month1,
-    gameCount: result.games.length,
+    gameCount: games.length,
     warningCount: result.warnings.length,
     wishlistPrivate: result.wishlistPrivate,
   });
@@ -90,14 +94,14 @@ export async function CalendarFeed({
 
   const today = todayISO();
   const tbd: UpcomingGame[] = [];
-  for (const g of result.games) {
+  for (const g of games) {
     if (!g.releaseDate && typeof g.releaseYear !== "number") tbd.push(g);
   }
 
-  const yearGroups = buildYearGroups(buildByYearMap(result.games));
+  const yearGroups = buildYearGroups(buildByYearMap(games));
   const yearOnlyForSelectedYear =
     view === "grid" ? yearGroups.find((group) => group.year === year)?.games ?? [] : [];
-  const byDate = buildByDateMap(result.games);
+  const byDate = buildByDateMap(games);
   const dateGroups = buildDateGroups(byDate);
   const allListSections: ReleaseMonthGroup[] =
     view === "list"
@@ -121,7 +125,7 @@ export async function CalendarFeed({
       : [];
   const monthValue = `${year}-${String(month1).padStart(2, "0")}`;
   const bgImage = bgExperimental
-    ? pickRandomMonthBackgroundImage(result.games, monthValue, today, session.steamId)
+    ? pickRandomMonthBackgroundImage(games, monthValue, today, session.steamId)
     : undefined;
   const query: Record<string, string | number> = {
     month: monthValue,
@@ -169,6 +173,7 @@ export async function CalendarFeed({
                 lang={lang}
                 grid={grid}
                 byDate={byDate}
+                tz={tz ?? null}
                 monthLabel={formatMonthYear(lang, month1, year)}
                 weekdays={weekdayNames(lang)}
                 nav={{
@@ -180,7 +185,7 @@ export async function CalendarFeed({
             </div>
           ) : (
             <ScrollableReleaseList>
-              <ReleaseDateList lang={lang} groups={allListSections} />
+              <ReleaseDateList lang={lang} groups={allListSections} tz={tz ?? null} />
             </ScrollableReleaseList>
           )}
 

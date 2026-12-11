@@ -21,7 +21,11 @@ import {
   selectDetailCandidates,
   toUpcomingResult,
   type CandidateBuildResult,
+  type ScratchGame,
 } from "./upcoming-candidates.ts";
+import { getEarlyAccessStatusBatch } from "./early-access-getitems";
+import { earlyAccessStoreCc } from "./early-access-core.ts";
+import { releaseTsMatchingDate } from "./early-access-getitems-core.ts";
 
 export interface UpcomingResult {
   games: UpcomingGame[];
@@ -73,6 +77,37 @@ export async function collectUpcoming(
       });
     },
   });
+}
+
+async function attachReleaseTimestamps(
+  map: Map<number, ScratchGame>,
+  storeCc: string | null | undefined
+): Promise<void> {
+  const targets: ScratchGame[] = [];
+  for (const game of map.values()) {
+    if (game.releaseDate && game.dateSource === "steam") targets.push(game);
+  }
+  if (!targets.length) return;
+  try {
+    const statuses = await getEarlyAccessStatusBatch(
+      targets.map((game) => game.appid),
+      earlyAccessStoreCc(storeCc)
+    );
+    let attached = 0;
+    for (const game of targets) {
+      const ts = releaseTsMatchingDate(statuses.get(game.appid), game.releaseDate);
+      if (ts !== undefined) {
+        game.releaseTs = ts;
+        attached += 1;
+      }
+    }
+    logDebug("upcoming.releaseTs", { targets: targets.length, attached });
+  } catch (error) {
+    logDebug("upcoming.releaseTs.failed", {
+      targets: targets.length,
+      error: sanitizeDebugError(error),
+    });
+  }
 }
 
 async function collectUpcomingUncached(
@@ -224,6 +259,7 @@ async function collectUpcomingUncached(
   applyKnownWishlistDatesAfterDetails(candidates.map.values());
   applyReleaseFilters(candidates.map, today);
   removeUnknownLibraryOnly(candidates.map);
+  await attachReleaseTimestamps(candidates.map, normalizedStoreCc);
 
   const finalResult = toUpcomingResult(candidates, buildUpcomingList(candidates.map));
   logDebug("upcoming.phase.total", {

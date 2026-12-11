@@ -3,10 +3,10 @@ import Image from "next/image";
 import { proxyImageUrl } from "@/lib/image-url";
 import { tFor, formatDateWithYear, formatPlaytime, formatTemplate } from "@/lib/i18n-core";
 import { steamAppUrl } from "@/lib/steam-app";
-import { localTodayISO, releaseCountdownText } from "@/lib/release-countdown-core";
 import type { Lang, UpcomingGame } from "@/lib/types";
 import { PriceText } from "./GamePriceText";
 import { ModalOverlay } from "./ModalOverlay";
+import { ReleaseCountdown } from "./ReleaseCountdown";
 
 export function GameModal({
   game,
@@ -46,9 +46,6 @@ export function GameModal({
     : typeof game.releaseYear === "number"
       ? String(game.releaseYear)
       : t("modal.dateUnknown");
-  const countdown = game.releaseDate
-    ? releaseCountdownText(game.releaseDate, localTodayISO(), lang, t)
-    : null;
   const typeText = game.steamType === "game"
     ? t("modal.typeGame")
     : game.steamType === "dlc"
@@ -95,10 +92,11 @@ export function GameModal({
             <span className="rounded bg-zinc-200 dark:bg-zinc-800 px-2 py-0.5">
               {dateText}
             </span>
-            {countdown ? (
-              <span className="rounded bg-amber-200 text-amber-900 dark:bg-amber-950 dark:text-amber-100 px-2 py-0.5 font-medium">
-                {countdown}
-              </span>
+            {typeof game.releaseTs === "number" ? (
+              <ReleaseCountdown
+                releaseTs={game.releaseTs}
+                className="rounded bg-amber-200 text-amber-900 dark:bg-amber-950 dark:text-amber-100 px-2 py-0.5 font-medium"
+              />
             ) : null}
             {game.dateSource === "steam" || game.dateSource === "steamYear" ? (
               <span className="rounded bg-emerald-200 text-emerald-900 px-2 py-0.5">

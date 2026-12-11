@@ -3,7 +3,7 @@ import type { CacheGet, CacheSet } from "./cached-dedupe";
 import { normalizeSteamStoreCc } from "./store-cc.ts";
 import type { IdentifiedSession } from "./types";
 
-export const UPCOMING_CACHE_PREFIX = "upcoming:v7:";
+export const UPCOMING_CACHE_PREFIX = "upcoming:v8:";
 export const UPCOMING_CACHE_TTL_MS = 300_000;
 export const UPCOMING_STALE_HARD_TTL_MS = 26 * 60 * 60 * 1000;
 

@@ -5,10 +5,12 @@ import { memo, useCallback, useState, useSyncExternalStore } from "react";
 import { DRAG_MIME } from "./DayDropZone";
 import { consumeDropHandled, resetDropHandled } from "./drag-drop-state";
 import { tFor, formatDateWithYear } from "@/lib/i18n-core";
-import { localTodayISO, releaseCountdownText } from "@/lib/release-countdown-core";
+import type { TzSpec } from "@/lib/release-time-core";
 import type { Lang, UpcomingGame } from "@/lib/types";
 import { PriceText } from "./GamePriceText";
 import { GameModal } from "./GameModal";
+import { ReleaseCountdown } from "./ReleaseCountdown";
+import { ReleaseTimeBadge } from "./ReleaseTimeBadge";
 import {
   GameCardShell,
   GameCardMedia,
@@ -19,8 +21,6 @@ import {
 const subscribeToNothing = () => () => {};
 const desktopSnapshot = () => Boolean(window.__TAURI__);
 const serverSnapshot = () => false;
-const localTodaySnapshot = () => localTodayISO();
-const serverTodaySnapshot = () => null;
 
 function useIsDesktop() {
   return useSyncExternalStore(subscribeToNothing, desktopSnapshot, serverSnapshot);
@@ -35,6 +35,7 @@ function GameCardBase({
   onBlacklist,
   onSetReleaseDate,
   removableFromCalendar = false,
+  tz,
 }: {
   game: UpcomingGame;
   lang: Lang;
@@ -47,10 +48,11 @@ function GameCardBase({
   onSetReleaseDate?: (game: UpcomingGame, date: string) => Promise<boolean>;
   /** Calendar cards with a manual date can be dragged out of the calendar to remove them. */
   removableFromCalendar?: boolean;
+  /** Resolved display time zone; null falls back to the store PT zone. */
+  tz?: TzSpec | null;
 }) {
   const t = tFor(lang);
   const [open, setOpen] = useState(false);
-  const today = useSyncExternalStore(subscribeToNothing, localTodaySnapshot, serverTodaySnapshot);
   const desktop = useIsDesktop();
   const desktopCard = desktop && !disableNestedModal;
   const cardHref = desktopCard ? undefined : game.steamUrl;
@@ -144,10 +146,6 @@ function GameCardBase({
     : typeof game.releaseYear === "number"
       ? String(game.releaseYear)
       : t("modal.dateUnknown");
-  const rowCountdown =
-    showReleaseCountdown && game.releaseDate && today
-      ? releaseCountdownText(game.releaseDate, today, lang, t)
-      : null;
 
   if (variant === "row") {
     return (
@@ -173,10 +171,11 @@ function GameCardBase({
           <div className="release-game-info">
             <div className="release-game-title font-medium leading-tight line-clamp-1">{game.name}</div>
             <div className="release-game-date opacity-80">{dateText}</div>
-            {rowCountdown ? (
-              <div className="release-game-countdown text-scale-9 font-medium text-amber-700 dark:text-amber-400">
-                {rowCountdown}
-              </div>
+            {showReleaseCountdown && typeof game.releaseTs === "number" ? (
+              <ReleaseCountdown
+                releaseTs={game.releaseTs}
+                className="release-game-countdown text-scale-9 font-medium text-amber-700 dark:text-amber-400"
+              />
             ) : null}
             <PriceText game={game} t={t} className="release-game-price justify-end" />
             {sourceBadges.length ? (
@@ -254,6 +253,13 @@ function GameCardBase({
           <div className="font-medium leading-tight line-clamp-1 min-w-0">{game.name}</div>
           <PriceText game={game} t={t} className="calendar-game-price text-scale-9" />
           <div className="calendar-game-badges">
+            {typeof game.releaseTs === "number" ? (
+              <ReleaseTimeBadge
+                releaseTs={game.releaseTs}
+                tz={tz}
+                className="rounded bg-amber-200 text-amber-900 dark:bg-amber-950 dark:text-amber-100 px-1.5 py-0.5 font-medium"
+              />
+            ) : null}
             <SourceBadgeList badges={sourceBadges} />
           </div>
         </div>

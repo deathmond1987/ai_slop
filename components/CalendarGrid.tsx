@@ -9,6 +9,7 @@ import {
   computeCalendarRowsMinWidth,
 } from "@/lib/calendar-layout";
 import { formatTemplate, tFor } from "@/lib/i18n-core";
+import type { TzSpec } from "@/lib/release-time-core";
 import type { Lang, UpcomingGame } from "@/lib/types";
 import { DayDropZone } from "./DayDropZone";
 import { GameCard } from "./GameCard";
@@ -17,6 +18,7 @@ export function CalendarGrid({
   lang,
   grid,
   byDate,
+  tz,
   monthLabel,
   weekdays,
   nav,
@@ -24,6 +26,7 @@ export function CalendarGrid({
   lang: Lang;
   grid: CalendarDay[];
   byDate: Map<string, UpcomingGame[]>;
+  tz?: TzSpec | null;
   monthLabel: string;
   weekdays: string[];
   nav?: { prev: ReactNode; next: ReactNode; today?: ReactNode };
@@ -127,6 +130,7 @@ export function CalendarGrid({
                               key={`${cell.iso}-${game.appid}`}
                               game={game}
                               lang={lang}
+                              tz={tz}
                               removableFromCalendar
                             />
                           ))}
@@ -146,6 +150,7 @@ export function CalendarGrid({
                                   game={game}
                                   lang={lang}
                                   variant="compact"
+                                  tz={tz}
                                   removableFromCalendar
                                 />
                               ))}

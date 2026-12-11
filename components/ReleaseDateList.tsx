@@ -1,5 +1,6 @@
 import { tFor } from "@/lib/i18n-core";
 import type { ReleaseDateGroup } from "@/lib/calendar";
+import type { TzSpec } from "@/lib/release-time-core";
 import type { Lang, UpcomingGame } from "@/lib/types";
 import { GameCard } from "./GameCard";
 
@@ -13,9 +14,11 @@ export interface ReleaseMonthGroup {
 export function ReleaseDateList({
   lang,
   groups,
+  tz,
 }: {
   lang: Lang;
   groups: ReleaseMonthGroup[];
+  tz?: TzSpec | null;
 }) {
   const t = tFor(lang);
 
@@ -48,7 +51,14 @@ export function ReleaseDateList({
             <h2 className="text-base font-semibold">{month.label}</h2>
             <div className="release-month-cards">
               {games.map(({ key, game }) => (
-                <GameCard key={key} game={game} lang={lang} variant="row" showReleaseCountdown />
+                <GameCard
+                  key={key}
+                  game={game}
+                  lang={lang}
+                  variant="row"
+                  showReleaseCountdown
+                  tz={tz}
+                />
               ))}
             </div>
           </section>

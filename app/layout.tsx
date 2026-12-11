@@ -9,6 +9,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { HeaderSkeleton } from "@/components/HeaderSkeleton";
 import { ViewportMetrics } from "@/components/ViewportMetrics";
 import { DesktopExternalLinks } from "@/components/DesktopExternalLinks";
+import { TimezoneSync } from "@/components/TimezoneSync";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin", "cyrillic"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin", "cyrillic"] });
@@ -39,6 +40,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col">
         <ViewportMetrics />
+        <TimezoneSync />
         <DesktopExternalLinks />
         <Suspense fallback={<HeaderSkeleton lang={lang} theme={theme} />}>
           <AppHeader theme={theme} />

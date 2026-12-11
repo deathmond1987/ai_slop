@@ -10,6 +10,7 @@ import {
 } from "@/lib/calendar-card-scale";
 import { getLang } from "@/lib/i18n";
 import { runWithProxyContext } from "@/lib/proxy";
+import { resolveRequestTz } from "@/lib/request-tz";
 import { getSteamSession } from "@/lib/session";
 import type { ThemePreference } from "@/lib/theme-mode";
 import { getWishlistTotalForSession } from "@/lib/wishlist-total-cache";
@@ -33,6 +34,7 @@ export async function AppHeader({ theme }: { theme: ThemePreference }) {
   const bgBlurScale = calendarBgBlurScaleFactor(
     resolveCalendarBgBlurPct(prefs?.calendarBgBlurPct)
   );
+  const tz = await resolveRequestTz(prefs?.tzOffsetMinutes);
 
   return (
     <>
@@ -45,6 +47,7 @@ export async function AppHeader({ theme }: { theme: ThemePreference }) {
         avatar={session?.avatar}
         storeCc={session?.storeCc}
         initialTotal={wishlistTotal}
+        tz={tz}
       />
     </>
   );

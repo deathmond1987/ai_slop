@@ -386,6 +386,7 @@ export function buildUpcomingList(map: Map<number, ScratchGame>): UpcomingGame[]
     releaseDate: g.releaseDate,
     releaseYear: g.releaseYear,
     dateSource: g.dateSource,
+    releaseTs: g.releaseTs,
     steamUrl: g.steamUrl,
     steamType: g.steamType,
     isFree: g.isFree,

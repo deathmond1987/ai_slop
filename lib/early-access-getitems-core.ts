@@ -121,6 +121,32 @@ export function parseGetItemsEarlyAccess(
   return requested.map((appid) => byAppid.get(appid) ?? { appid, earlyAccess: null });
 }
 
+const PACIFIC_DATE_FORMATTER = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Los_Angeles",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function pacificDateFromTs(ts: number): string {
+  const parts = PACIFIC_DATE_FORMATTER.formatToParts(new Date(ts * 1000));
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+export function releaseTsMatchingDate(
+  item: { releaseTs?: number; fullReleaseTs?: number } | undefined,
+  releaseDate: string | null | undefined
+): number | undefined {
+  if (!item || !releaseDate) return undefined;
+  for (const ts of [item.fullReleaseTs, item.releaseTs]) {
+    if (typeof ts !== "number" || !Number.isFinite(ts) || ts <= 0) continue;
+    if (pacificDateFromTs(ts) === releaseDate) return ts;
+  }
+  return undefined;
+}
+
 export function applyGetItemsToGame(game: EarlyAccessGame, item: GetItemsEarlyAccessItem): EarlyAccessGame {
   return {
     ...game,

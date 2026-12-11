@@ -98,7 +98,13 @@ export function mergeManualReleaseDates(
     const entry = byAppid.get(game.appid);
     if (!entry) return game;
     byAppid.delete(game.appid);
-    return { ...game, releaseDate: entry.releaseDate, dateSource: "manual" as const, fromEarlyAccess: true };
+    return {
+      ...game,
+      releaseDate: entry.releaseDate,
+      dateSource: "manual" as const,
+      fromEarlyAccess: true,
+      releaseTs: undefined,
+    };
   });
   for (const entry of byAppid.values()) merged.push(manualEntryToUpcoming(entry));
   return merged;
