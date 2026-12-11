@@ -138,6 +138,9 @@ export function shiftReleaseDatesToLocal(
 ): UpcomingGame[] {
   if (!tz) return [...games];
   return games.map((game) => {
+    // Manual dates are user-placed calendar cells: they win over the
+    // timezone-derived date (a shifted game keeps the cell it was dropped on).
+    if (game.dateSource === "manual") return game;
     const ts = game.releaseTs;
     if (typeof ts !== "number" || !game.releaseDate) return game;
     const localDate = localDateFromTs(ts, tz);

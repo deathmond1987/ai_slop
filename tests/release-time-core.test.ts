@@ -146,6 +146,27 @@ test("shiftReleaseDatesToLocal moves exact-release games and keeps the rest", ()
   assert.equal(unchanged[0].releaseDate, "2027-01-14");
 });
 
+test("shiftReleaseDatesToLocal never moves manual dates, even with a releaseTs", () => {
+  const games: UpcomingGame[] = [
+    {
+      appid: 4,
+      name: "Shifted",
+      sources: ["library"],
+      releaseDate: "2027-01-12",
+      releaseYear: 2027,
+      dateSource: "manual",
+      fromEarlyAccess: true,
+      // 2027-01-12 16:00 UTC becomes 2027-01-13 in UTC+14 — without the
+      // manual guard the card would leave the cell it was dropped on.
+      releaseTs: Math.floor(Date.parse("2027-01-12T16:00:00.000Z") / 1000),
+      steamUrl: "https://store.steampowered.com/app/4/",
+    },
+  ];
+  const shifted = shiftReleaseDatesToLocal(games, { kind: "offset", minutes: 840 });
+  assert.equal(shifted[0].releaseDate, "2027-01-12");
+  assert.equal(shifted[0].releaseTs, games[0].releaseTs);
+});
+
 test("countdownParts breaks the remaining time into DD:HH:MM", () => {
   assert.deepEqual(countdownParts(STVH_TS, FIXED_NOW_MS), {
     days: 4,
