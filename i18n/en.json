@@ -61,7 +61,7 @@
   "settings.cardScale.current": "Current size",
   "settings.cardScale.save": "Save card size",
   "settings.tz.label": "Release time zone",
-  "settings.tz.help": "Overrides the time zone used for release dates and times across the calendar. Auto follows your browser time zone; a fixed UTC offset updates every card at once.",
+  "settings.tz.help": "Overrides the time zone used for release dates and times across the calendar. Auto follows your browser time zone; a fixed UTC offset updates every card at once. A saved offset also applies to the Google Calendar feed: custom release times there are resolved with it, while Auto falls back to Pacific Time for subscribers.",
   "settings.tz.auto": "Auto (browser)",
   "settings.tz.autoOption": "Auto (browser)",
   "settings.tz.current": "Current",
