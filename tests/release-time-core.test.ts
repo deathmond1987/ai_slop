@@ -5,6 +5,8 @@ import {
   UTC_OFFSET_MIN_MINUTES,
   countdownParts,
   formatCountdown,
+  formatCountdownCompact,
+  formatReleaseTimeAt,
   isValidIanaZone,
   localDateFromTs,
   localTimeFromTs,
@@ -163,4 +165,22 @@ test("formatCountdown zero-pads days, hours and minutes", () => {
   assert.equal(formatCountdown({ days: 4, hours: 17, minutes: 0 }), "04:17:00");
   assert.equal(formatCountdown({ days: 34, hours: 21, minutes: 5 }), "34:21:05");
   assert.equal(formatCountdown({ days: 100, hours: 0, minutes: 0 }), "100:00:00");
+});
+
+test("formatCountdownCompact renders localized units and drops leading zeros", () => {
+  assert.equal(formatCountdownCompact({ days: 63, hours: 20, minutes: 40 }, "ru"), "63д 20ч 40м");
+  assert.equal(formatCountdownCompact({ days: 63, hours: 20, minutes: 40 }, "en"), "63d 20h 40m");
+  assert.equal(formatCountdownCompact({ days: 0, hours: 17, minutes: 0 }, "ru"), "17ч 00м");
+  assert.equal(formatCountdownCompact({ days: 0, hours: 0, minutes: 5 }, "en"), "05m");
+  assert.equal(formatCountdownCompact({ days: 63, hours: 0, minutes: 40 }, "ru"), "63д 00ч 40м");
+  assert.equal(formatCountdownCompact({ days: 0, hours: 0, minutes: 0 }, "ru"), "00м");
+});
+
+test("formatReleaseTimeAt renders the localized release time", () => {
+  const utc = { kind: "offset" as const, minutes: 0 };
+  const la = { kind: "iana" as const, zone: "America/Los_Angeles" };
+  assert.equal(formatReleaseTimeAt(STVH_TS, utc, "ru"), "в 05ч 00м");
+  assert.equal(formatReleaseTimeAt(STVH_TS, utc, "en"), "at 05:00");
+  assert.equal(formatReleaseTimeAt(STVH_TS, la, "ru"), "в 21ч 00м");
+  assert.equal(formatReleaseTimeAt(STVH_TS, null, "en"), "at 21:00");
 });

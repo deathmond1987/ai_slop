@@ -1,4 +1,4 @@
-import type { UpcomingGame } from "./types";
+import type { Lang, UpcomingGame } from "./types";
 
 export interface TzOffsetSpec {
   kind: "offset";
@@ -165,4 +165,25 @@ export function countdownParts(targetTs: number, nowMs: number): CountdownParts 
 
 export function formatCountdown(parts: CountdownParts): string {
   return `${String(parts.days).padStart(2, "0")}:${pad2(parts.hours)}:${pad2(parts.minutes)}`;
+}
+
+export function formatCountdownCompact(parts: CountdownParts, lang: Lang): string {
+  const ru = lang === "ru";
+  const items = [
+    { value: parts.days, unit: ru ? "д" : "d", pad: false },
+    { value: parts.hours, unit: ru ? "ч" : "h", pad: true },
+    { value: parts.minutes, unit: ru ? "м" : "m", pad: true },
+  ];
+  let start = 0;
+  while (start < items.length - 1 && items[start].value === 0) start += 1;
+  return items
+    .slice(start)
+    .map((item) => `${item.pad ? pad2(item.value) : String(item.value)}${item.unit}`)
+    .join(" ");
+}
+
+export function formatReleaseTimeAt(ts: number, tz: TzSpec, lang: Lang): string {
+  const parts = zonedDateParts(ts, tz);
+  if (lang === "ru") return `в ${pad2(parts.hour)}ч ${pad2(parts.minute)}м`;
+  return `at ${pad2(parts.hour)}:${pad2(parts.minute)}`;
 }

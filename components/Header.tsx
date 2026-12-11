@@ -42,7 +42,7 @@ export function Header({
     initialTotal?.items?.length ?? 0,
   ].join("|");
   return (
-    <header className="app-shell flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-zinc-200 dark:border-zinc-800 px-3 py-2">
+    <header className="app-shell relative flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-zinc-200 dark:border-zinc-800 px-3 py-2">
       <Link href="/" className="flex items-baseline gap-2 font-semibold tracking-tight text-base">
         <span>{t("app.title")}</span>
         <span className="text-xs font-mono text-zinc-500 dark:text-zinc-400">
@@ -60,7 +60,7 @@ export function Header({
       <div className="ml-auto flex items-center gap-2 text-xs">
         <LocalTimeClock
           tz={tz}
-          className="hidden md:inline-flex font-mono tabular-nums opacity-80"
+          className="hidden font-mono tabular-nums opacity-80 md:absolute md:left-1/2 md:top-1/2 md:inline-flex md:-translate-x-1/2 md:-translate-y-1/2"
         />
         <WishlistPriceCounter
           key={counterKey}

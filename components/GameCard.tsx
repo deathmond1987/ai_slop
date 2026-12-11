@@ -174,6 +174,8 @@ function GameCardBase({
             {showReleaseCountdown && typeof game.releaseTs === "number" ? (
               <ReleaseCountdown
                 releaseTs={game.releaseTs}
+                lang={lang}
+                format="compact"
                 className="release-game-countdown text-scale-9 font-medium text-amber-700 dark:text-amber-400"
               />
             ) : null}
@@ -252,15 +254,16 @@ function GameCardBase({
         <div className="calendar-game-info">
           <div className="font-medium leading-tight line-clamp-1 min-w-0">{game.name}</div>
           <PriceText game={game} t={t} className="calendar-game-price text-scale-9" />
-          <div className="calendar-game-badges">
+          <div className={`calendar-game-badges${removeButton ? " has-remove" : ""}`}>
+            <SourceBadgeList badges={sourceBadges} />
             {typeof game.releaseTs === "number" ? (
               <ReleaseTimeBadge
                 releaseTs={game.releaseTs}
                 tz={tz}
-                className="rounded bg-amber-200 text-amber-900 dark:bg-amber-950 dark:text-amber-100 px-1.5 py-0.5 font-medium"
+                lang={lang}
+                className="calendar-game-time ml-auto text-scale-9 text-yellow-500 dark:text-yellow-400"
               />
             ) : null}
-            <SourceBadgeList badges={sourceBadges} />
           </div>
         </div>
       </GameCardShell>

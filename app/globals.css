@@ -1106,6 +1106,10 @@ body:has(.calendar-bg-layer) .calendar-week-row:not(:last-child) .calendar-day-c
   white-space: nowrap;
 }
 
+.calendar-game-badges.has-remove {
+  padding-right: calc(1.4rem * var(--ui-scale));
+}
+
 .calendar-day-date {
   position: absolute;
   top: calc(0.2rem * var(--ui-scale));

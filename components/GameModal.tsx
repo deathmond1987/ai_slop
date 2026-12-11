@@ -95,6 +95,8 @@ export function GameModal({
             {typeof game.releaseTs === "number" ? (
               <ReleaseCountdown
                 releaseTs={game.releaseTs}
+                lang={lang}
+                format="compact"
                 className="rounded bg-amber-200 text-amber-900 dark:bg-amber-950 dark:text-amber-100 px-2 py-0.5 font-medium"
               />
             ) : null}
