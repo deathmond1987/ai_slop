@@ -128,7 +128,7 @@ test("early access side section mirrors the no-date compact grid and compact car
   assert.doesNotMatch(tbd, /t\("calendar\.tbd\.title"\)/);
   assert.match(yearOnly, /keyPrefix="year-only-"/);
   assert.match(yearOnly, /gridClassName="compact-grid year-grid fit capped h-full"/);
-  assert.match(yearOnly, /maxHeightVar="--compact-card-height"/);
+  assert.match(yearOnly, /maxHeightVar="--year-card-height"/);
 
   assert.match(
     read("components/CalendarSidePanel.tsx"),

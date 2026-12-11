@@ -227,7 +227,7 @@ function GameCardBase({
           }
         >
           <div className="compact-game-info">
-            <div className="font-medium leading-tight line-clamp-2 min-w-0">{game.name}</div>
+            <div className="compact-game-title font-medium leading-tight line-clamp-2 min-w-0">{game.name}</div>
             <PriceText game={game} t={t} className="compact-game-price text-scale-9" />
             {game.fromEarlyAccess ? (
               <span className="game-card-ea-badge">{t("modal.fromEarlyAccess")}</span>

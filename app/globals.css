@@ -24,6 +24,9 @@
   --fit-bottom-offset: 53px;
   --compact-card-height: calc(96px * var(--ui-scale) * var(--compact-scale));
   --compact-image-height: calc(48px * var(--ui-scale) * var(--compact-scale));
+  --year-card-scale: calc(var(--compact-grid-scale) * 0.8);
+  --year-card-height: calc(var(--compact-card-height) * 0.8);
+  --year-card-image-height: calc(var(--compact-image-height) * 0.8);
   --text-scale-10: calc(10px * var(--ui-scale));
   --text-scale-11: calc(11px * var(--ui-scale));
   --text-scale-9: calc(9px * var(--ui-scale));
@@ -774,6 +777,9 @@ body:has(.onboarding-page) .settings-remove-btn {
   box-sizing: border-box;
   width: 100%;
   max-width: var(--calendar-shell-width);
+  --compact-scale: var(--year-card-scale);
+  --compact-card-height: var(--year-card-height);
+  --compact-image-height: var(--year-card-image-height);
 }
 
 .calendar-grid-rows {
@@ -1272,7 +1278,12 @@ body:has(.calendar-bg-layer) .calendar-week-row:not(:last-child) .calendar-day-c
 }
 
 .compact-grid.year-grid {
+  --compact-scale: var(--year-card-scale);
   grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.compact-grid.year-grid .compact-game-title {
+  font-size: var(--text-scale-10);
 }
 
 .compact-grid .compact-game-card,
