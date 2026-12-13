@@ -203,7 +203,7 @@ test("background route saves the toggle and the blur percentage together", () =>
   assert.ok(routeSource.includes('normalizeCalendarBgBlurPct(form.get("blur"))'));
   assert.ok(routeSource.includes("saveUserExperimentalCalendarBg(session.steamId, enabled)"));
   assert.ok(routeSource.includes("saveUserCalendarBgBlur(session.steamId, blurPct)"));
-  assert.ok(routeSource.includes("/settings?saved=calendar-bg"));
+  assert.ok(routeSource.includes('target.search = "?saved=calendar-bg"'));
 });
 
 test("saved targets whitelist keeps only the shared calendar-bg target", () => {

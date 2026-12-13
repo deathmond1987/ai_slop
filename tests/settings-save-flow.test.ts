@@ -80,7 +80,7 @@ test("settings cards anchor save and remove controls with transient applied feed
   assert.ok(actionSource.includes('savedTarget = "steam-save"'));
   assert.ok(actionSource.includes('savedTarget = "store-save"'));
   assert.ok(actionSource.includes("redirect(`/settings?saved=${encodeURIComponent(savedTarget)}`)"));
-  assert.ok(langRouteSource.includes("/settings?saved=lang"));
+  assert.ok(langRouteSource.includes('target.search = "?saved=lang"'));
   assert.ok(themeRouteSource.includes('url.searchParams.set("saved", "theme")'));
 });
 

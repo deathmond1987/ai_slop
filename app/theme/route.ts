@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { logDebug } from "@/lib/debug";
 import { setThemePreferenceCookie } from "@/lib/preference-cookies";
 import { getExternalOrigin } from "@/lib/requestOrigin";
+import { safeBackUrl } from "@/lib/safe-back-url";
 
 function withSettingsSavedTarget(target: string): string {
   try {
@@ -16,22 +17,6 @@ function withSettingsSavedTarget(target: string): string {
   }
 }
 
-function safeBackUrl(req: NextRequest, referer: string | null): string | null {
-  if (!referer) return null;
-
-  try {
-    const target = new URL(referer);
-    const expected = new URL(getExternalOrigin(req));
-    if (target.origin !== expected.origin) return null;
-    if (target.pathname === "/theme") return null;
-
-    target.hash = "";
-    return `${expected.origin}${target.pathname}${target.search}`;
-  } catch {
-    return null;
-  }
-}
-
 export async function POST(req: NextRequest) {
   const form = await req.formData();
   const preference = await setThemePreferenceCookie(String(form.get("theme") ?? ""));
@@ -42,6 +27,7 @@ export async function POST(req: NextRequest) {
   });
 
   const target =
-    safeBackUrl(req, req.headers.get("referer")) ?? `${getExternalOrigin(req)}/`;
+    safeBackUrl(req.headers.get("referer"), getExternalOrigin(req), "/theme") ??
+    `${getExternalOrigin(req)}/`;
   return NextResponse.redirect(withSettingsSavedTarget(target), 303);
 }

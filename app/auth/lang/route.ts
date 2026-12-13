@@ -6,6 +6,7 @@ import { setLangPreferenceCookie } from "@/lib/preference-cookies";
 import { requireSteamSession } from "@/lib/session";
 import type { Lang } from "@/lib/types";
 import { getExternalOrigin } from "@/lib/requestOrigin";
+import { safeBackUrl } from "@/lib/safe-back-url";
 
 export async function POST(req: NextRequest) {
   const form = await req.formData();
@@ -17,18 +18,13 @@ export async function POST(req: NextRequest) {
   if (session) {
     await saveUserLang(session.steamId, lang);
   }
-  const referer = req.headers.get("referer");
-  if (referer) {
-    try {
-      const target = new URL(referer);
-      if (target.pathname === "/settings") {
-        return NextResponse.redirect(`${target.origin}/settings?saved=lang`);
-      }
-    } catch {
-      // Fall back to the original referer behavior for malformed values.
-    }
-    return NextResponse.redirect(referer);
+  const origin = getExternalOrigin(req);
+  const back = safeBackUrl(req.headers.get("referer"), origin, "/auth/lang");
+  if (back) {
+    const target = new URL(back);
+    if (target.pathname === "/settings") target.search = "?saved=lang";
+    return NextResponse.redirect(target.toString());
   }
 
-  return NextResponse.redirect(`${getExternalOrigin(req)}/`);
+  return NextResponse.redirect(`${origin}/`);
 }
