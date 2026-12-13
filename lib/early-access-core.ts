@@ -8,6 +8,10 @@ export const EARLY_ACCESS_MAX_TIMEOUT_MS = 60000;
 export const EARLY_ACCESS_NEGATIVE_TTL_MS = 60 * 1000;
 export const EARLY_ACCESS_OWNED_CACHE_PREFIX = "earlyaccess:owned:details:v4:";
 
+export function earlyAccessOwnedCachePrefix(steamId: string): string {
+  return `${EARLY_ACCESS_OWNED_CACHE_PREFIX}getitems2:${steamId}`;
+}
+
 export const EARLY_ACCESS_BLACKLIST_TABLE_SQL = `
 CREATE TABLE IF NOT EXISTS early_access_blacklist (
   steam_id TEXT NOT NULL REFERENCES users(steam_id) ON DELETE CASCADE,

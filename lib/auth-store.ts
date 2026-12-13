@@ -17,7 +17,7 @@ import {
   STEAM_PROFILE_CACHE_PREFIX,
 } from "./steam-core";
 import { WISHLIST_CACHE_PREFIX } from "./wishlist-cache-core";
-import { EARLY_ACCESS_OWNED_CACHE_PREFIX } from "./early-access-core.ts";
+import { earlyAccessOwnedCachePrefix } from "./early-access-core.ts";
 import { getStatementRow, runStatement } from "./sqlite";
 import { normalizeCalendarBgBlurPct } from "./calendar-bg-blur";
 import { normalizeCalendarCardScalePct } from "./calendar-card-scale";
@@ -457,7 +457,7 @@ async function invalidateUserSteamCaches(steamId: string): Promise<void> {
     deleteCacheByExactOrPrefix(`${OWNED_CACHE_PREFIX}${steamId}`),
     deleteCacheByExactOrPrefix(`${STEAM_PROFILE_CACHE_PREFIX}${steamId}`),
     deleteCacheByExactOrPrefix(`${WISHLIST_CACHE_PREFIX}${steamId}`),
-    deleteCacheByExactOrPrefix(`${EARLY_ACCESS_OWNED_CACHE_PREFIX}${steamId}`),
+    deleteCacheByExactOrPrefix(earlyAccessOwnedCachePrefix(steamId)),
   ]);
 }
 

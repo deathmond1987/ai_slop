@@ -3,7 +3,7 @@ import "server-only";
 import { cacheGet, cacheSet } from "./cache-store";
 import {
   EARLY_ACCESS_NEGATIVE_TTL_MS,
-  EARLY_ACCESS_OWNED_CACHE_PREFIX,
+  earlyAccessOwnedCachePrefix,
   applyEarlyAccessDetails,
   earlyAccessStoreCc,
   normalizeEarlyAccessGame,
@@ -25,7 +25,7 @@ export interface EarlyAccessFetchOptions {
 }
 
 function earlyAccessSessionCacheKey(steamId: string, apiKey: string, storeCc: string): string {
-  return `${EARLY_ACCESS_OWNED_CACHE_PREFIX}getitems2:${steamId}:${keyHash(apiKey)}:${storeCc}`;
+  return `${earlyAccessOwnedCachePrefix(steamId)}:${keyHash(apiKey)}:${storeCc}`;
 }
 
 function sortEarlyAccessGames(games: EarlyAccessGame[]): EarlyAccessGame[] {
