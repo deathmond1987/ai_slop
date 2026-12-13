@@ -308,7 +308,7 @@ function createSsh2Session(conn: Ssh2Client): BridgeSshSession {
           }
           sftp.writeFile(remotePath, Buffer.from(content, "utf8"), { mode }, (writeError) => {
             if (writeError) {
-              sftp.chmod(remotePath, mode, () => resolve());
+              reject(writeError);
               return;
             }
             sftp.chmod(remotePath, mode, () => resolve());
