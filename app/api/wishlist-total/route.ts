@@ -5,6 +5,10 @@ import { getWishlistTotalForSession } from "@/lib/wishlist-total-cache";
 
 export const dynamic = "force-dynamic";
 
+function statusForWishlistBody(body: { reason?: string }): number {
+  return body.reason === "signed_out" ? 401 : 200;
+}
+
 export async function GET(request: Request): Promise<NextResponse> {
   const searchParams = new URL(request.url).searchParams;
   const refreshRequested =
@@ -18,16 +22,16 @@ export async function GET(request: Request): Promise<NextResponse> {
         refresh: true,
         force: true,
       });
-      return NextResponse.json(forced);
+      return NextResponse.json(forced, { status: statusForWishlistBody(forced) });
     }
 
     const cached = await getWishlistTotalForSession(session, { refresh: false });
 
     if (cached.ready || cached.reason !== "not_cached") {
-      return NextResponse.json(cached);
+      return NextResponse.json(cached, { status: statusForWishlistBody(cached) });
     }
 
     const refreshed = await getWishlistTotalForSession(session, { refresh: true });
-    return NextResponse.json(refreshed);
+    return NextResponse.json(refreshed, { status: statusForWishlistBody(refreshed) });
   });
 }

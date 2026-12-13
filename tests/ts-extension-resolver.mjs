@@ -20,7 +20,7 @@ export async function resolve(specifier, context, nextResolve) {
 
   if (specifier === "@/lib/session") {
     return {
-      url: new URL("./session-stub.mjs", import.meta.url).href,
+      url: new URL("./session-stub.ts", import.meta.url).href,
       shortCircuit: true,
     };
   }
