@@ -64,7 +64,7 @@ export function DayDropZone({
       onDrop={(e) => {
         const game = readDragGame(e.dataTransfer);
         setOver(false);
-        if (!game || saving) return;
+        if (!game) return;
         e.preventDefault();
         markDropHandled(game.appid);
         // Dropped onto its own cell: the date is unchanged, so this is not a move.
