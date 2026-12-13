@@ -10,6 +10,7 @@ import { HeaderSkeleton } from "@/components/HeaderSkeleton";
 import { ViewportMetrics } from "@/components/ViewportMetrics";
 import { DesktopExternalLinks } from "@/components/DesktopExternalLinks";
 import { TimezoneSync } from "@/components/TimezoneSync";
+import { SystemThemeSync } from "@/components/SystemThemeSync";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin", "cyrillic"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin", "cyrillic"] });
@@ -42,6 +43,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <ViewportMetrics />
         <TimezoneSync />
         <DesktopExternalLinks />
+        <SystemThemeSync theme={theme} />
         <Suspense fallback={<HeaderSkeleton lang={lang} theme={theme} />}>
           <AppHeader theme={theme} />
         </Suspense>
