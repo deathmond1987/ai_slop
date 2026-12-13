@@ -53,6 +53,28 @@ function deriveEncryptionKey(secret) {
   return scryptSync(secret, Buffer.from(CIPHER_SALT, "utf8"), 32);
 }
 
+// The launchers (docker-compose.yml, scripts/docker-run.sh) pass the published
+// host port as PUBLIC_PORT. AUTH_BASE_URL is the browser-facing origin, so a
+// mismatch means Steam login will redirect to a port nothing listens on.
+function warnOnPublishedPortMismatch() {
+  const baseUrl = process.env.AUTH_BASE_URL?.trim();
+  const published = process.env.PUBLIC_PORT?.trim();
+  if (!baseUrl || !published) return;
+
+  let url;
+  try {
+    url = new URL(baseUrl);
+  } catch {
+    return;
+  }
+
+  if (!url.port || url.port === published) return;
+  process.stdout.write(
+    `WARNING: AUTH_BASE_URL points at port ${url.port}, but the container publishes port ${published} (PUBLIC_PORT). ` +
+      `Steam login will send the browser to port ${url.port}. Align AUTH_BASE_URL with the published port or unset it so it is derived automatically.\n`
+  );
+}
+
 async function prepareKeys() {
   const dir = path.dirname(DB_FILE);
   if (dir) mkdirSync(dir, { recursive: true });
@@ -87,6 +109,8 @@ async function prepareKeys() {
 }
 
 async function main() {
+  warnOnPublishedPortMismatch();
+
   try {
     await prepareKeys();
     process.stdout.write(`Prepared keys for ${DB_FILE}\n`);

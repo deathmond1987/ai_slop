@@ -4,6 +4,12 @@ export function getExternalOriginFromHeaders(headers: Headers): string {
   const configured = process.env.AUTH_BASE_URL?.trim();
   if (configured) return configured.replace(/\/+$/, "");
 
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "AUTH_BASE_URL must be set to the public browser-facing origin in production (Host/X-Forwarded-Host headers are not trusted there)"
+    );
+  }
+
   const fwdHost = headers.get("x-forwarded-host");
   const host = (fwdHost ?? headers.get("host") ?? "").split(",")[0]!.trim();
   if (!host) return "";

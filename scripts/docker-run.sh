@@ -9,6 +9,7 @@ VOLUME="${VOLUME:-steam-calendar-data}"
 
 docker_env=(
   --env "AUTH_BASE_URL=${AUTH_BASE_URL:-http://localhost:$PORT}"
+  --env "PUBLIC_PORT=$PORT"
   --env "DB_SQLITE_PATH=/app/data/steam-calendar.sqlite"
 )
 

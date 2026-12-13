@@ -480,7 +480,9 @@ AUTH_BASE_URL="http://localhost:3000"
 AUTH_BASE_URL="https://calendar.example.com"
 ```
 
-Нужен для Steam OpenID `return_to` / `realm`. Без него приложение пытается определить origin из request headers, поэтому за публичным доменом или reverse proxy лучше указать явно. В `docker-compose.yml` значение по умолчанию — `http://localhost:5000`, оно совпадает с host port `PORT` по умолчанию.
+Нужен для Steam OpenID `return_to` / `realm`. **Обязателен в production**: без него приложение отказывается строить origin из request headers (fail fast) — заголовки `Host` / `X-Forwarded-Host` там не доверяются, иначе return_to можно подменить чужим origin. В development необязателен: origin выводится из `Host` / `X-Forwarded-Host` / `X-Forwarded-Proto`.
+
+Указывайте **внешний** origin так, как его видит браузер пользователя: опубликованные host и порт, а не внутренний порт контейнера (`3000`). В `docker-compose.yml` значение по умолчанию выводится из host port: `http://localhost:${PORT:-5000}` — при смене `PORT` `AUTH_BASE_URL` следует за ним автоматически. За публичным доменом или reverse proxy укажите публичный `https`-origin явно.
 
 ### `COOKIE_SECURE`
 
@@ -576,6 +578,8 @@ IMAGE=ghcr.io/yourname/steam-calendar:latest
 Переменная для `scripts/dev.sh`, `scripts/start.sh`, `scripts/docker-run.sh` и `docker-compose.yml`.
 
 В Docker это host port. Container внутри себя слушает `3000`. В `docker-compose.yml` host port по умолчанию `5000` (`"${PORT:-5000}:3000"`).
+
+Опубликованный порт передаётся в контейнер как `PUBLIC_PORT` (`docker-compose.yml` и `scripts/docker-run.sh`). Если у `AUTH_BASE_URL` задан явный порт и он не совпадает с `PUBLIC_PORT`, entrypoint пишет предупреждение в stdout контейнера (видно через `docker logs`) — это типовая причина логина-лупа после Steam-авторизации.
 
 ```bash
 PORT=8080 bash scripts/docker-run.sh
