@@ -54,7 +54,8 @@ function upcomingResultCacheTtl(value: UpcomingResult): number {
 }
 
 export async function collectUpcoming(
-  session: IdentifiedSession
+  session: IdentifiedSession,
+  options: { force?: boolean } = {}
 ): Promise<UpcomingResult> {
   const today = todayISO();
 
@@ -68,6 +69,7 @@ export async function collectUpcoming(
     cacheGet,
     cacheSet,
     pending: pendingUpcoming,
+    force: options.force === true,
     factory: (_cacheKey, apiKeyHash) =>
       collectUpcomingUncached(session, today, apiKeyHash),
     ttlMs: upcomingResultCacheTtl,

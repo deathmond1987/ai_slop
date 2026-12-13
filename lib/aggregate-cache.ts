@@ -91,6 +91,7 @@ export interface LoadUpcomingWithCacheOptions<T> {
   pending?: Map<string, Promise<T>>;
   ttlMs?: number | ((value: T) => number);
   onRefreshError?: (error: unknown) => void;
+  force?: boolean;
 }
 
 export function shortHash(value?: string | null): string {
@@ -142,6 +143,7 @@ export async function loadUpcomingWithCache<T>({
   pending,
   ttlMs,
   onRefreshError,
+  force = false,
 }: LoadUpcomingWithCacheOptions<T>): Promise<T> {
   const apiKeyHash = shortHash(context.apiKey);
   const storeCcHash = upcomingStoreCcHash(context.storeCc);
@@ -153,7 +155,7 @@ export async function loadUpcomingWithCache<T>({
   );
 
   const cached = await readUpcomingCache<T>(cacheGet, cacheKey);
-  if (cached?.state === "fresh") return cached.value;
+  if (cached?.state === "fresh" && !force) return cached.value;
 
   const resolveTtl = (value: T): number => {
     if (typeof ttlMs === "function") return ttlMs(value);
@@ -171,7 +173,7 @@ export async function loadUpcomingWithCache<T>({
   };
 
   if (!pending) {
-    if (!cached) return run();
+    if (!cached || force) return run();
     void run().catch((error) => {
       onRefreshError?.(error);
     });
@@ -180,11 +182,11 @@ export async function loadUpcomingWithCache<T>({
 
   const inflight = pending.get(cacheKey);
   if (inflight) {
-    if (cached) return cached.value;
+    if (cached && !force) return cached.value;
     return inflight;
   }
 
-  if (cached) {
+  if (cached && !force) {
     const refresh = run();
     pending.set(cacheKey, refresh);
     void refresh

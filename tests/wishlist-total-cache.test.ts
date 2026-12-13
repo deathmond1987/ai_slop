@@ -141,7 +141,10 @@ test("refreshing wishlist total removes stale wishlist candidates removed from S
     assert.equal(result.currency, "eur");
     assert.equal(result.items?.some((item) => item.appid === 100), false);
     assert.deepEqual(result.items?.map((item) => item.appid), [200]);
-    assert.equal(await cacheGet(`${APP_DETAILS_CACHE_PREFIX}100`), undefined);
+    assert.ok(
+      await cacheGet(`${APP_DETAILS_CACHE_PREFIX}100`),
+      "a forced refresh must no longer delete app-details caches as a side effect"
+    );
     assert.ok(await cacheGet(`${APP_DETAILS_CACHE_PREFIX}300`));
   } finally {
     globalThis.fetch = originalFetch;

@@ -1,27 +1,15 @@
 import "server-only";
 
-import {
-  UPCOMING_CACHE_PREFIX,
-  readUpcomingCache,
-  unwrapUpcomingCacheEntry,
-  upcomingCacheKey,
-} from "./aggregate-cache";
-import { cacheGet, deleteCacheByExactOrPrefix, listCacheEntriesByExactOrPrefix } from "./cache-store";
+import { readUpcomingCache, upcomingCacheKey } from "./aggregate-cache";
+import { cacheGet } from "./cache-store";
 import { todayISO } from "./calendar";
 import { logDebug } from "./debug";
 import { getOwnedGames } from "./steam";
-import {
-  APP_DETAILS_CACHE_PREFIX,
-  OWNED_CACHE_PREFIX,
-  STEAM_PROFILE_CACHE_PREFIX,
-  ownedCacheKey,
-} from "./steam-core";
+import { ownedCacheKey } from "./steam-core";
 import { normalizeSteamStoreCc } from "./store-cc";
-import { parseAppid } from "./steam-app";
 import { collectUpcoming, type UpcomingResult } from "./upcoming";
 import type { IdentifiedSession, SteamSession } from "./types";
 import {
-  WISHLIST_CACHE_PREFIX,
   wishlistCacheKey,
   wishlistStoreCcHash,
 } from "./wishlist-cache-core";
@@ -56,51 +44,6 @@ function emptyTotal(items: WishlistTotalResponse["items"] = []): WishlistTotalRe
   };
 }
 
-
-function addCachedAppid(appids: Set<number>, value: unknown): void {
-  const appid = parseAppid(value);
-  if (appid !== undefined) appids.add(appid);
-}
-
-function addUpcomingAppids(appids: Set<number>, result: UpcomingResult): void {
-  for (const game of result.games ?? []) {
-    addCachedAppid(appids, game.appid);
-    addCachedAppid(appids, game.fullgame?.appid);
-  }
-}
-
-function addWishlistAppids(appids: Set<number>, result: WishlistResult): void {
-  for (const item of result.items ?? []) {
-    addCachedAppid(appids, item.appid);
-  }
-  for (const entry of result.details ?? []) {
-    addCachedAppid(appids, entry.appid);
-  }
-}
-
-async function clearWishlistTotalCaches(steamId: string): Promise<void> {
-  const [aggregateEntries, wishlistEntries] = await Promise.all([
-    listCacheEntriesByExactOrPrefix<unknown>(`${UPCOMING_CACHE_PREFIX}${steamId}`),
-    listCacheEntriesByExactOrPrefix<WishlistResult>(`${WISHLIST_CACHE_PREFIX}${steamId}`),
-  ]);
-
-  const appids = new Set<number>();
-  for (const entry of aggregateEntries) {
-    const envelope = unwrapUpcomingCacheEntry<UpcomingResult>(entry.value);
-    if (envelope) addUpcomingAppids(appids, envelope.value);
-  }
-  for (const entry of wishlistEntries) {
-    addWishlistAppids(appids, entry.value);
-  }
-
-  await Promise.all([
-    deleteCacheByExactOrPrefix(`${UPCOMING_CACHE_PREFIX}${steamId}`),
-    ...[...appids].map((appid) => deleteCacheByExactOrPrefix(`${APP_DETAILS_CACHE_PREFIX}${appid}`)),
-    deleteCacheByExactOrPrefix(`${OWNED_CACHE_PREFIX}${steamId}`),
-    deleteCacheByExactOrPrefix(`${STEAM_PROFILE_CACHE_PREFIX}${steamId}`),
-    deleteCacheByExactOrPrefix(`${WISHLIST_CACHE_PREFIX}${steamId}`),
-  ]);
-}
 
 async function ownedAppIdsForSession(
   steamId: string,
@@ -159,9 +102,6 @@ export async function getWishlistTotalForSession(
   }
 
   const refresh = options.refresh === true || options.force === true;
-  if (options.force === true) {
-    await clearWishlistTotalCaches(steamId);
-  }
   const normalizedStoreCc = normalizeSteamStoreCc(session.storeCc);
   const identifiedSession: IdentifiedSession = { ...session, steamId };
   const aggregateKey = upcomingCacheKey(
@@ -180,7 +120,27 @@ export async function getWishlistTotalForSession(
     let wishlist = await cacheGet<WishlistResult>(wishlistKey);
     let wishlistCheckedForRefresh = false;
 
-    if (!aggregate && !wishlist) {
+    if (options.force === true) {
+      try {
+        aggregate = await collectUpcoming(identifiedSession, { force: true });
+        wishlist = await cacheGet<WishlistResult>(wishlistKey);
+      } catch (error) {
+        logDebug("wishlistTotal.forceRefresh.failed", {
+          steamId,
+          storeCc: normalizedStoreCc,
+          error: String(error),
+        });
+        if (!aggregate && !wishlist) {
+          logDebug("wishlistTotal.not_cached", {
+            steamId,
+            storeCc: normalizedStoreCc,
+            hasAggregate: false,
+            hasWishlist: false,
+          });
+          return { ready: false, reason: "not_cached" };
+        }
+      }
+    } else if (!aggregate && !wishlist) {
       if (!refresh) {
         logDebug("wishlistTotal.not_cached", {
           steamId,
@@ -205,7 +165,8 @@ export async function getWishlistTotalForSession(
       }
     }
 
-    const shouldRefreshCaches = refresh && !wishlistCheckedForRefresh && !wishlist;
+    const shouldRefreshCaches =
+      refresh && !wishlistCheckedForRefresh && (!wishlist || options.force === true);
 
     if (shouldRefreshCaches) {
       try {
@@ -216,7 +177,9 @@ export async function getWishlistTotalForSession(
           storeCc: normalizedStoreCc,
           error: String(error),
         });
-        return { ready: false, reason: "wishlist_failed" };
+        if (!wishlist) {
+          return { ready: false, reason: "wishlist_failed" };
+        }
       }
     }
 
