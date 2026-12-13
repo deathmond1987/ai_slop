@@ -10,6 +10,7 @@ import { getBridgeDeployment, updateBridgePushState } from "./bridge-store";
 import { loadCalendarFeedDataUncached } from "./calendar-feed-data";
 import { logDebug, sanitizeDebugError } from "./debug";
 import { buildIcsCalendar } from "./ical";
+import { LruMap } from "./lru-map";
 import { proxiedFetch, runWithProxyContext } from "./proxy";
 import { resolveTzSpec } from "./release-time-core";
 
@@ -18,10 +19,13 @@ const HEALTH_TIMEOUT_MS = 2_500;
 const HEALTH_CACHE_TTL_MS = 30_000;
 const FEED_STATS_TIMEOUT_MS = 2_500;
 const FEED_STATS_CACHE_TTL_MS = 30_000;
+const BRIDGE_CACHE_CAP = 256;
 
 export type BridgeHealth = "online" | "offline" | "unknown";
 
-const healthCache = new Map<string, { at: number; health: BridgeHealth }>();
+const healthCache = new LruMap<string, { at: number; health: BridgeHealth }>({
+  cap: BRIDGE_CACHE_CAP,
+});
 
 export async function checkBridgeHealth(
   bridgeUrl: string | undefined,
@@ -59,7 +63,9 @@ export interface BridgeFeedStats {
   lastGoogleFetchedAt?: number;
 }
 
-const feedStatsCache = new Map<string, { at: number; stats?: BridgeFeedStats }>();
+const feedStatsCache = new LruMap<string, { at: number; stats?: BridgeFeedStats }>({
+  cap: BRIDGE_CACHE_CAP,
+});
 
 export async function fetchBridgeFeedStats(steamId: string): Promise<BridgeFeedStats | undefined> {
   const deployment = await getBridgeDeployment(steamId);
