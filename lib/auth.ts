@@ -3,9 +3,11 @@ export const STEAM_OPENID_ENDPOINT = "https://steamcommunity.com/openid/login";
 export const STEAM_OPENID_NS = "http://specs.openid.net/auth/2.0";
 export const STEAM_OPENID_IDENTIFIER_SELECT = "http://specs.openid.net/auth/2.0/identifier_select";
 
-export function buildSteamOpenIdLoginUrl(origin: string): string {
+export const LOGIN_STATE_COOKIE = "steam_login_state";
+
+export function buildSteamOpenIdLoginUrl(origin: string, loginState: string): string {
   const normalizedOrigin = origin.replace(/\/+$/, "");
-  const returnTo = `${normalizedOrigin}/auth/callback`;
+  const returnTo = `${normalizedOrigin}/auth/callback?state=${encodeURIComponent(loginState)}`;
   const params = new URLSearchParams({
     "openid.ns": STEAM_OPENID_NS,
     "openid.mode": "checkid_setup",
@@ -16,6 +18,15 @@ export function buildSteamOpenIdLoginUrl(origin: string): string {
   });
 
   return `${STEAM_OPENID_ENDPOINT}?${params.toString()}`;
+}
+
+export function extractLoginState(returnTo: string | null): string | null {
+  if (!returnTo) return null;
+  try {
+    return new URL(returnTo).searchParams.get("state");
+  } catch {
+    return null;
+  }
 }
 
 export function collectSignedOpenIdParams(params: URLSearchParams): URLSearchParams {

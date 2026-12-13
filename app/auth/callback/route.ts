@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { collectSignedOpenIdParams } from "@/lib/auth";
+import { collectSignedOpenIdParams, extractLoginState, LOGIN_STATE_COOKIE } from "@/lib/auth";
 import { logDebug, sanitizeDebugError } from "@/lib/debug";
 import { verifySteamOpenId } from "@/lib/openid-verify";
 import {
@@ -50,6 +50,16 @@ export async function GET(req: NextRequest) {
     return redirectNoStore(`${origin}/auth/error?reason=${verified.failure}`);
   }
 
+  const expectedState = req.cookies.get(LOGIN_STATE_COOKIE)?.value;
+  const returnState = extractLoginState(params.get("openid.return_to"));
+  if (!expectedState || !returnState || expectedState !== returnState) {
+    logDebug("auth.callback.bad_state", {
+      hasStateCookie: Boolean(expectedState),
+      hasReturnState: Boolean(returnState),
+    });
+    return redirectNoStore(`${origin}/auth/error?reason=bad_state`);
+  }
+
   const firstEntry = !current?.steamId;
   const sameUser = current?.steamId === steamId;
   const known = sameUser ? current : undefined;
@@ -97,5 +107,7 @@ export async function GET(req: NextRequest) {
     redirectOnboarding: firstEntry,
     cookieSecure: shouldUseSecureSessionCookie(req.headers),
   });
-  return redirectNoStore(firstEntry ? `${origin}/?entry=1` : `${origin}/calendar`);
+  const response = redirectNoStore(firstEntry ? `${origin}/?entry=1` : `${origin}/calendar`);
+  response.cookies.delete(LOGIN_STATE_COOKIE);
+  return response;
 }

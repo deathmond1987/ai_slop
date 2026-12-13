@@ -233,8 +233,8 @@ function resolveChromiumExecutable() {
   );
 }
 
-function buildCallbackUrl(nextOrigin, steamId, signedKeys) {
-  const returnTo = `${nextOrigin}/auth/callback`;
+function buildCallbackUrl(nextOrigin, steamId, signedKeys, loginState) {
+  const returnTo = `${nextOrigin}/auth/callback?state=${encodeURIComponent(loginState)}`;
   const identity = `https://steamcommunity.com/openid/id/${steamId}`;
   const params = new URLSearchParams({
     "openid.mode": "id_res",
@@ -248,7 +248,7 @@ function buildCallbackUrl(nextOrigin, steamId, signedKeys) {
     "openid.response_nonce": `2026-01-01T00:00:00Z${randomUUID()}`,
     "openid.assoc_handle": "test-assoc",
   });
-  return `${returnTo}?${params.toString()}`;
+  return `${returnTo}&${params.toString()}`;
 }
 
 function dateRange(today) {
@@ -514,20 +514,32 @@ async function assertRedirectToCalendar(response, label, nextOrigin, getLogText)
   }
 }
 
-async function assertLoginRedirect(nextOrigin) {
-  const response = await fetchManual(`${nextOrigin}/auth/login?next=${encodeURIComponent("/calendar")}`, new Map(), 15000);
-  const location = response.headers.get("location");
+async function captureLoginState(nextOrigin) {
+  const cookieMap = new Map();
+  const response = await fetchManual(`${nextOrigin}/auth/login?next=${encodeURIComponent("/calendar")}`, cookieMap, 15000);
   if (!(response.status >= 300 && response.status < 400)) {
     const body = await response.text().catch(() => "");
     throw new Error(`/auth/login should redirect to Steam OpenID, got ${response.status}\nresponse body:\n${textSnippet(body)}`);
   }
+  const location = response.headers.get("location");
+  setCookiesFromResponse(response, cookieMap);
+  await cancelBody(response);
   if (!location?.startsWith("https://steamcommunity.com/openid/login?")) {
     throw new Error(`/auth/login redirected to ${location}`);
   }
-  await cancelBody(response);
+  const returnTo = new URL(location).searchParams.get("openid.return_to");
+  const loginState = returnTo ? new URL(returnTo).searchParams.get("state") : null;
+  if (!loginState) {
+    throw new Error("/auth/login did not embed a state nonce in openid.return_to");
+  }
+  const stateCookie = cookieMap.get("steam_login_state");
+  if (stateCookie !== loginState) {
+    throw new Error("steam_login_state cookie does not match the return_to nonce");
+  }
+  return { loginState, stateCookie };
 }
 
-async function runBrowserFlow({ browser, nextOrigin, fakeVerifier, callbackUrl, sessionToken, getLogText }) {
+async function runBrowserFlow({ browser, nextOrigin, fakeVerifier, callbackUrl, sessionToken, loginState, stateCookie, getLogText }) {
   const viewport = {
     width: Number(process.env.AUTH_RENDER_VIEWPORT_WIDTH ?? 1440),
     height: Number(process.env.AUTH_RENDER_VIEWPORT_HEIGHT ?? 900),
@@ -557,10 +569,15 @@ async function runBrowserFlow({ browser, nextOrigin, fakeVerifier, callbackUrl, 
         value: sessionToken,
         url: nextOrigin,
       },
+      {
+        name: "steam_login_state",
+        value: stateCookie,
+        url: nextOrigin,
+      },
     ]);
 
     const page = await context.newPage();
-    const verificationPromise = fakeVerifier.waitForVerification(`${nextOrigin}/auth/callback`);
+    const verificationPromise = fakeVerifier.waitForVerification(`${nextOrigin}/auth/callback?state=${loginState}`);
     const callbackResponse = await page.goto(callbackUrl, { waitUntil: "load", timeout: 60000 });
     await verificationPromise;
 
@@ -594,10 +611,13 @@ async function runBrowserFlow({ browser, nextOrigin, fakeVerifier, callbackUrl, 
   }
 }
 
-async function runHttpFlow({ nextOrigin, fakeVerifier, callbackUrl, sessionToken, getLogText }) {
-  const cookieMap = new Map([[SESSION_COOKIE, sessionToken]]);
+async function runHttpFlow({ nextOrigin, fakeVerifier, callbackUrl, sessionToken, loginState, stateCookie, getLogText }) {
+  const cookieMap = new Map([
+    [SESSION_COOKIE, sessionToken],
+    ["steam_login_state", stateCookie],
+  ]);
 
-  const verificationPromise = fakeVerifier.waitForVerification(`${nextOrigin}/auth/callback`);
+  const verificationPromise = fakeVerifier.waitForVerification(`${nextOrigin}/auth/callback?state=${loginState}`);
   const callbackResponse = await fetchManual(callbackUrl, cookieMap, 60000);
   try {
     await verificationPromise;
@@ -699,7 +719,6 @@ async function main() {
     "response_nonce",
     "assoc_handle",
   ];
-  const callbackUrl = buildCallbackUrl(nextOrigin, steamId, signedKeys);
   const nextEnv = { ...process.env };
   delete nextEnv.STEAM_API_KEY;
   delete nextEnv.SESSION_PASSWORD;
@@ -749,7 +768,8 @@ async function main() {
   let browser;
   try {
     await waitForNextDev(child, nextOrigin, nextOutput);
-    await assertLoginRedirect(nextOrigin);
+    const { loginState, stateCookie } = await captureLoginState(nextOrigin);
+    const callbackUrl = buildCallbackUrl(nextOrigin, steamId, signedKeys, loginState);
 
     browser = await launchBrowser();
     const flowContext = {
@@ -757,6 +777,8 @@ async function main() {
       fakeVerifier,
       callbackUrl,
       sessionToken,
+      loginState,
+      stateCookie,
       getLogText: () => nextOutput,
     };
 

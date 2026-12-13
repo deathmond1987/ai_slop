@@ -26,6 +26,7 @@
   "auth.reason.openid_timeout": "Steam did not confirm the sign-in before the timeout.",
   "auth.reason.invalid_sig": "Steam returned an invalid sign-in signature.",
   "auth.reason.no_steam_id": "Steam ID could not be extracted.",
+  "auth.reason.bad_state": "Sign-in state did not match this browser. Start the sign-in again from this browser.",
   "auth.reason.unknown": "Unknown sign-in error.",
   "settings.title": "Settings",
   "settings.language.label": "Interface language",

@@ -16,6 +16,7 @@ export default async function AuthError({
     openid_timeout: t("auth.reason.openid_timeout"),
     invalid_sig: t("auth.reason.invalid_sig"),
     no_steam_id: t("auth.reason.no_steam_id"),
+    bad_state: t("auth.reason.bad_state"),
   };
   const reasonLabel = reasonLabels[reason] ?? t("auth.reason.unknown");
   return (

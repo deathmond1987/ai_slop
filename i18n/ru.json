@@ -25,6 +25,7 @@
   "auth.reason.bad_mode": "Некорректный openid.mode.",
   "auth.reason.openid_timeout": "Steam не подтвердил вход за отведённое время.",
   "auth.reason.invalid_sig": "Steam вернул некорректную подпись входа.",
+  "auth.reason.bad_state": "Состояние входа не совпадает с этим браузером. Начните вход заново в этом браузере.",
   "auth.reason.no_steam_id": "Не удалось получить Steam ID.",
   "auth.reason.unknown": "Неизвестная ошибка входа.",
   "settings.title": "Настройки",

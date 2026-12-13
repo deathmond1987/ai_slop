@@ -98,12 +98,15 @@ async function withVerifyServer(body: string, fn: () => Promise<void>): Promise<
 }
 
 test("buildSteamOpenIdLoginUrl creates a Steam checkid_setup request", () => {
-  const url = new URL(buildSteamOpenIdLoginUrl("https://calendar.example/"));
+  const url = new URL(buildSteamOpenIdLoginUrl("https://calendar.example/", "nonce-abc"));
 
   assert.equal(`${url.origin}${url.pathname}`, STEAM_OPENID_ENDPOINT);
   assert.equal(url.searchParams.get("openid.ns"), STEAM_OPENID_NS);
   assert.equal(url.searchParams.get("openid.mode"), "checkid_setup");
-  assert.equal(url.searchParams.get("openid.return_to"), "https://calendar.example/auth/callback");
+  assert.equal(
+    url.searchParams.get("openid.return_to"),
+    "https://calendar.example/auth/callback?state=nonce-abc"
+  );
   assert.equal(url.searchParams.get("openid.realm"), "https://calendar.example");
   assert.equal(url.searchParams.get("openid.identity"), STEAM_OPENID_IDENTIFIER_SELECT);
   assert.equal(url.searchParams.get("openid.claimed_id"), STEAM_OPENID_IDENTIFIER_SELECT);
