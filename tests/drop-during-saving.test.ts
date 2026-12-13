@@ -6,6 +6,7 @@ const read = (path: string) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 const dropZoneSource = read("components/DayDropZone.tsx");
+const dayDropSaveSource = read("components/day-drop-save.ts");
 const gameCardSource = read("components/GameCard.tsx");
 
 test("H-01 closed: a drop during an in-flight save registers the drop intent", () => {
@@ -25,12 +26,14 @@ test("H-01 patch keeps the drop side effects intact", () => {
   assert.ok(dropZoneSource.includes('saving ? "is-drop-saving" : ""'));
   assert.ok(dropZoneSource.includes("setSaving(true);"));
   assert.ok(dropZoneSource.includes("if (mountedRef.current) setSaving(false);"));
-  // The POST and the self-cell no-op ordering are unchanged.
-  assert.ok(dropZoneSource.includes('fetch("/api/release-date"'));
+  // The POST and the self-cell no-op ordering are unchanged; since L-09 the
+  // fetch itself lives in the extracted day-drop-save helper.
+  assert.ok(dayDropSaveSource.includes('fetch("/api/release-date"'));
+  assert.ok(dropZoneSource.includes("postDroppedReleaseDate(game, iso)"));
   const guard = "if (game.releaseDate === iso) return;";
   const markIndex = dropZoneSource.indexOf("markDropHandled(game.appid);");
   assert.ok(markIndex < dropZoneSource.indexOf(guard));
-  assert.ok(dropZoneSource.indexOf(guard) < dropZoneSource.indexOf('fetch("/api/release-date"'));
+  assert.ok(dropZoneSource.indexOf(guard) < dropZoneSource.indexOf("postDroppedReleaseDate(game, iso)"));
   // GameCard still removes on drag-out only when no drop zone took the card.
   assert.ok(gameCardSource.includes("consumeDropHandled(appid)"));
   assert.ok(gameCardSource.includes('game.dateSource !== "manual"'));

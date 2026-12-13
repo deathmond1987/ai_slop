@@ -97,6 +97,7 @@
 
   "calendar.title": "Календарь релизов",
   "calendar.today": "Сегодня",
+  "calendar.dropFailed": "Дата не сохранена. Попробуйте ещё раз.",
   "calendar.prev": "←",
   "calendar.next": "→",
   "calendar.export.ics": "Экспорт .ics",

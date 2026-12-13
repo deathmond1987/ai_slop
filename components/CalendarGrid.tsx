@@ -111,6 +111,7 @@ export function CalendarGrid({
                       <DayDropZone
                         key={cell.iso}
                         iso={cell.iso}
+                        lang={lang}
                         className={[
                           "calendar-day-cell bg-zinc-100 dark:bg-zinc-950",
                           cell.inMonth ? "" : "calendar-day-cell-out",

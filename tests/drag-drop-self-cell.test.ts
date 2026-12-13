@@ -6,10 +6,11 @@ const read = (path: string) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 const dropZoneSource = read("components/DayDropZone.tsx");
+const dayDropSaveSource = read("components/day-drop-save.ts");
 const gameCardSource = read("components/GameCard.tsx");
 
 test("the drag payload carries the card's current release date", () => {
-  assert.ok(dropZoneSource.includes("releaseDate?: string;"));
+  assert.ok(dayDropSaveSource.includes("releaseDate?: string;"));
   assert.ok(gameCardSource.includes("releaseDate: game.releaseDate,"));
 });
 
@@ -21,8 +22,10 @@ test("dropping a card onto its own cell is a no-op", () => {
   assert.ok(
     dropZoneSource.indexOf("markDropHandled(game.appid);") < dropZoneSource.indexOf(guard)
   );
-  // And before any save request, so no manual entry is created.
+  // And before any save request, so no manual entry is created; since L-09 the
+  // request itself lives in the extracted day-drop-save helper.
+  assert.ok(dayDropSaveSource.includes('fetch("/api/release-date"'));
   assert.ok(
-    dropZoneSource.indexOf(guard) < dropZoneSource.indexOf('fetch("/api/release-date"')
+    dropZoneSource.indexOf(guard) < dropZoneSource.indexOf("postDroppedReleaseDate(game, iso)")
   );
 });

@@ -97,6 +97,7 @@
 
   "calendar.title": "Release calendar",
   "calendar.today": "Today",
+  "calendar.dropFailed": "Date not saved. Try again.",
   "calendar.prev": "←",
   "calendar.next": "→",
   "calendar.export.ics": "Export .ics",
