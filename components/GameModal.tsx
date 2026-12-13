@@ -206,7 +206,7 @@ export function GameModal({
                 disabled={!dateValue || dateState === "pending"}
                 className="rounded bg-blue-600 px-3 py-1 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
               >
-                {dateState === "failed" ? t("modal.blacklistFailed") : t("modal.saveReleaseDate")}
+                {dateState === "failed" ? t("modal.dateSaveFailed") : t("modal.saveReleaseDate")}
               </button>
             </div>
           ) : null}

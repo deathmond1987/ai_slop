@@ -202,6 +202,7 @@
   "error.wishlistPartial": "Steam exposes only the first 30 wishlist items publicly without authentication (shown {shown} of {total}); a Steam API key does not remove this limitation.",
   "modal.blacklist": "Blacklist",
   "modal.blacklistFailed": "Failed",
+  "modal.dateSaveFailed": "Date not saved",
   "settings.blacklist.open": "Blocked games",
   "settings.blacklist.title": "Blocked games",
   "settings.blacklist.help": "These games are hidden from the Early Access list. Select games to unblock them.",

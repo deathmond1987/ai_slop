@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 function readDict(lang: "en" | "ru"): Record<string, string> {
   return JSON.parse(
@@ -40,4 +42,50 @@ test("every dictionary entry is a non-empty string with matching template params
       `template params differ for ${key}`
     );
   }
+});
+
+function componentSources(dir: string): { file: string; source: string }[] {
+  const out: { file: string; source: string }[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...componentSources(full));
+    } else if (entry.name.endsWith(".tsx")) {
+      out.push({ file: entry.name, source: readFileSync(full, "utf8") });
+    }
+  }
+  return out;
+}
+
+test("every modal.* key used in components exists in both dictionaries", () => {
+  const en = readDict("en");
+  const ru = readDict("ru");
+  const dir = fileURLToPath(new URL("../components", import.meta.url));
+  const used = new Map<string, string>();
+  for (const { file, source } of componentSources(dir)) {
+    for (const match of source.matchAll(/\bt\("(modal\.[\w.]+)"\)/g)) {
+      const key = match[1];
+      if (key) used.set(key, file);
+    }
+  }
+  assert.ok(used.size > 0, "no modal.* keys found — the scan pattern is broken");
+  for (const [key, file] of used) {
+    assert.equal(typeof en[key], "string", `${file} uses a key missing from en.json: ${key}`);
+    assert.equal(typeof ru[key], "string", `${file} uses a key missing from ru.json: ${key}`);
+  }
+});
+
+test("the release-date save failure uses its own key, not the blacklist one", () => {
+  const gameModal = readFileSync(
+    new URL("../components/GameModal.tsx", import.meta.url),
+    "utf8"
+  );
+  assert.ok(
+    gameModal.includes('dateState === "failed" ? t("modal.dateSaveFailed")'),
+    "the date save button must show a date-specific failure message"
+  );
+  assert.ok(
+    !gameModal.includes('dateState === "failed" ? t("modal.blacklistFailed")'),
+    "the date save button must not borrow the blacklist failure message"
+  );
 });

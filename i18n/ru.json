@@ -202,6 +202,7 @@
   "error.wishlistPartial": "Steam отдаёт только первые 30 игр публичного вишлиста без авторизации (показано {shown} из {total}); Steam API key не устраняет это ограничение.",
   "modal.blacklist": "Блеклист",
   "modal.blacklistFailed": "Не удалось",
+  "modal.dateSaveFailed": "Дата не сохранена",
   "settings.blacklist.open": "Заблокированные игры",
   "settings.blacklist.title": "Заблокированные игры",
   "settings.blacklist.help": "Эти игры скрыты из списка раннего доступа. Отметьте нужные и разблокируйте.",
