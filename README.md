@@ -441,10 +441,6 @@ GitHub release содержит desktop packages как release assets и тек
 
 Debug-логи автоматически скрывают типичные секреты и чувствительные параметры: Steam API keys, `SESSION_PASSWORD`, `DB_ENCRYPTION_KEY`, cipher-значения, cookies, authorization headers и URL с query secrets. В production-проверках `NODE_ENV=test` debug по умолчанию выключен, если `APP_DEBUG` явно не задан.
 
-### Request ID
-
-JSON-ответы для Steam webhook ошибок содержат `requestId` и заголовок `x-request-id`. Клиент может передать `x-request-id` или alternate `request-id`; если он отсутствует или недопустим, приложение генерирует короткий идентификатор. Для `/api/steam/webhook` этот идентификатор попадает в response header, response JSON и debug-логи. Проверка есть в `tests/request-context.test.ts`.
-
 Для локального запуска debug можно выключить явно:
 
 ```bash
