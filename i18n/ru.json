@@ -17,7 +17,7 @@
   "auth.desc": "Приложение использует Steam OpenID. После входа вы получите доступ к своей библиотеке и вишлисту.",
   "auth.enterApp": "Войти в приложение",
   "onboarding.enterApp": "Проверьте необязательные поля и войдите в приложение.",
-  "onboarding.steamAccount": "Steam-аккаунт",
+
   "onboarding.steamAccountHelp": "Войдите через Steam или откройте приложение, если уже вошли.",
   "auth.retry": "Повторить вход",
   "auth.errorTitle": "Ошибка входа",
@@ -98,8 +98,7 @@
   "calendar.title": "Календарь релизов",
   "calendar.today": "Сегодня",
   "calendar.dropFailed": "Дата не сохранена. Попробуйте ещё раз.",
-  "calendar.prev": "←",
-  "calendar.next": "→",
+
   "calendar.export.ics": "Экспорт .ics",
   "calendar.subscribe.menu": "Подписка на календарь",
   "calendar.subscribe.create": "Создать ссылку подписки",
@@ -114,7 +113,7 @@
   "calendar.feed.flash.created": "Ссылка для подписки создана.",
   "calendar.feed.flash.revoked": "Ссылка для подписки отозвана.",
   "calendar.feed.flash.create_failed": "Не удалось создать ссылку подписки.",
-  "calendar.bridge.status.title": "Мост Google Calendar",
+
   "calendar.bridge.status.connection": "Подключение",
   "calendar.bridge.status.online": "подключено",
   "calendar.bridge.status.offline": "недоступно",
@@ -122,7 +121,7 @@
   "calendar.bridge.status.lastSync": "Последняя синхронизация",
   "calendar.bridge.status.never": "ещё не было",
   "calendar.bridge.status.googleSync": "Синхронизация Google",
-  "calendar.bridge.status.error": "Последняя ошибка",
+
   "calendar.bridge.status.syncNow": "Синхронизировать сейчас",
   "calendar.bridge.status.redeploy": "Переразвернуть",
   "calendar.bridge.status.disconnect": "Отключить",

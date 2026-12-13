@@ -17,7 +17,7 @@
   "auth.desc": "The app uses Steam OpenID. After signing in you get access to your library and wishlist.",
   "auth.enterApp": "Enter app",
   "onboarding.enterApp": "Review optional fields, then enter the app.",
-  "onboarding.steamAccount": "Steam account",
+
   "onboarding.steamAccountHelp": "Sign in with Steam, or enter the app if already signed in.",
   "auth.retry": "Retry sign-in",
   "auth.errorTitle": "Sign-in error",
@@ -98,8 +98,7 @@
   "calendar.title": "Release calendar",
   "calendar.today": "Today",
   "calendar.dropFailed": "Date not saved. Try again.",
-  "calendar.prev": "←",
-  "calendar.next": "→",
+
   "calendar.export.ics": "Export .ics",
   "calendar.subscribe.menu": "Calendar subscription",
   "calendar.subscribe.create": "Create subscription link",
@@ -114,7 +113,7 @@
   "calendar.feed.flash.created": "Subscription link created.",
   "calendar.feed.flash.revoked": "Subscription link revoked.",
   "calendar.feed.flash.create_failed": "Failed to create the subscription link.",
-  "calendar.bridge.status.title": "Google Calendar bridge",
+
   "calendar.bridge.status.connection": "Connection",
   "calendar.bridge.status.online": "connected",
   "calendar.bridge.status.offline": "unavailable",
@@ -122,7 +121,7 @@
   "calendar.bridge.status.lastSync": "Last sync",
   "calendar.bridge.status.never": "not yet",
   "calendar.bridge.status.googleSync": "Google sync",
-  "calendar.bridge.status.error": "Last error",
+
   "calendar.bridge.status.syncNow": "Sync now",
   "calendar.bridge.status.redeploy": "Redeploy",
   "calendar.bridge.status.disconnect": "Disconnect",

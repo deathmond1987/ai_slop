@@ -89,3 +89,36 @@ test("the release-date save failure uses its own key, not the blacklist one", ()
     "the date save button must not borrow the blacklist failure message"
   );
 });
+
+function productionSources(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...productionSources(full));
+    } else if (/\.tsx?$/.test(entry.name)) {
+      out.push(readFileSync(full, "utf8"));
+    }
+  }
+  return out;
+}
+
+test("no dictionary key is dead in production code", () => {
+  const en = readDict("en");
+  const all = ["components", "app", "lib"]
+    .flatMap((dir) =>
+      productionSources(fileURLToPath(new URL(`../${dir}`, import.meta.url)))
+    )
+    .join("\n");
+  const dynamicPrefixes = new Set<string>();
+  for (const match of all.matchAll(/`([A-Za-z][\w.]*?)\$\{/g)) {
+    const prefix = match[1];
+    if (prefix) dynamicPrefixes.add(prefix);
+  }
+  const dead = Object.keys(en).filter(
+    (key) =>
+      !all.includes(`"${key}"`) &&
+      ![...dynamicPrefixes].some((prefix) => key.startsWith(prefix))
+  );
+  assert.deepEqual(dead, [], `dead i18n keys: ${dead.join(", ")}`);
+});
