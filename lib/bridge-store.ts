@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { decryptString, encryptString } from "./auth-store";
 import { getStatementRow, prepare, runStatement, withTransaction } from "./sqlite";
+import { normalizeBridgeUrl } from "./bridge-url";
 
 const GET_DEPLOYMENT_SQL = `SELECT bridge_url, key_cipher, ssh_host, ssh_port, ssh_user,
   ssh_key_cipher, host_key_fingerprint, remote_dir, image_tag, deployed_at,
@@ -199,7 +200,7 @@ export async function saveBridgeDeployment(input: BridgeDeploymentInput): Promis
   return runStatement(
     UPSERT_DEPLOYMENT_SQL,
     input.steamId,
-    input.bridgeUrl,
+    normalizeBridgeUrl(input.bridgeUrl),
     keyCipher,
     input.sshHost,
     input.sshPort,

@@ -7,6 +7,7 @@ import {
   identifiedSessionFromProfile,
 } from "./auth-store";
 import { getBridgeDeployment, updateBridgePushState } from "./bridge-store";
+import { bridgeEndpointUrl } from "./bridge-url";
 import { loadCalendarFeedDataUncached } from "./calendar-feed-data";
 import { logDebug, sanitizeDebugError } from "./debug";
 import { buildIcsCalendar } from "./ical";
@@ -38,7 +39,7 @@ export async function checkBridgeHealth(
   let health: BridgeHealth = "offline";
   try {
     const response = await runWithProxyContext(proxyUrl, () =>
-      proxiedFetch(`${bridgeUrl.replace(/\/+$/, "")}/healthz`, {
+      proxiedFetch(bridgeEndpointUrl(bridgeUrl, "/healthz"), {
         signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
         cache: "no-store",
       })
@@ -82,7 +83,10 @@ export async function fetchBridgeFeedStats(steamId: string): Promise<BridgeFeedS
   try {
     const response = await runWithProxyContext(profile?.proxyUrl, () =>
       proxiedFetch(
-        `${deployment.bridgeUrl.replace(/\/+$/, "")}/ingest/stats?token=${encodeURIComponent(feedToken)}`,
+        bridgeEndpointUrl(
+          deployment.bridgeUrl,
+          `/ingest/stats?token=${encodeURIComponent(feedToken)}`
+        ),
         {
           headers: { authorization: `Bearer ${deployment.ingestKey}` },
           signal: AbortSignal.timeout(FEED_STATS_TIMEOUT_MS),
@@ -164,7 +168,7 @@ export async function pushCalendarSnapshot(
 
   try {
     const response = await runWithProxyContext(profile.proxyUrl, () =>
-      proxiedFetch(`${deployment.bridgeUrl}/ingest`, {
+      proxiedFetch(bridgeEndpointUrl(deployment.bridgeUrl, "/ingest"), {
         method: "POST",
         headers: {
           authorization: `Bearer ${deployment.ingestKey}`,
@@ -211,7 +215,7 @@ export async function notifyBridgeRevocation(
   const profile = await getSteamSessionData(steamId);
   try {
     const response = await runWithProxyContext(profile?.proxyUrl, () =>
-      proxiedFetch(`${deployment.bridgeUrl}/ingest`, {
+      proxiedFetch(bridgeEndpointUrl(deployment.bridgeUrl, "/ingest"), {
         method: "DELETE",
         headers: {
           authorization: `Bearer ${deployment.ingestKey}`,
