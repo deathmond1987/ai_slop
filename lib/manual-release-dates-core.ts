@@ -1,4 +1,9 @@
-import { epochFromWallClock, type TzSpec } from "./release-time-core.ts";
+import {
+  epochFromWallClock,
+  localDateFromTs,
+  STORE_UTC_ZONE,
+  type TzSpec,
+} from "./release-time-core.ts";
 import { steamAppUrl } from "./steam-app.ts";
 import type { UpcomingGame } from "./types.ts";
 
@@ -60,8 +65,7 @@ export function realReleaseDateFor(
   if (!item || item.earlyAccess !== false) return undefined;
   const ts = item.fullReleaseTs ?? item.releaseTs;
   if (typeof ts !== "number" || !Number.isFinite(ts) || ts <= 0 || ts > nowTs) return undefined;
-  const date = new Date(ts * 1000);
-  return Number.isNaN(date.getTime()) ? undefined : date.toISOString().slice(0, 10);
+  return localDateFromTs(ts, { kind: "iana", zone: STORE_UTC_ZONE });
 }
 
 export interface ManualReleaseDateEntry {
