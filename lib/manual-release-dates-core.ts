@@ -87,7 +87,7 @@ export function isValidReleaseTime(value: unknown): value is string {
   return typeof value === "string" && HH_MM.test(value);
 }
 
-/** Release-day games the user placed on the calendar from the Early Access panel. */
+/** Games the user placed on the calendar by hand with a manual release date. */
 function manualEntryToUpcoming(entry: ManualReleaseDateEntry, tz: TzSpec | null): UpcomingGame {
   return {
     appid: entry.appid,
@@ -99,7 +99,6 @@ function manualEntryToUpcoming(entry: ManualReleaseDateEntry, tz: TzSpec | null)
     dateSource: "manual",
     steamUrl: steamAppUrl(entry.appid),
     steamType: "game",
-    fromEarlyAccess: true,
     releaseTs: customReleaseTs(entry, tz),
   };
 }
@@ -140,9 +139,8 @@ function shiftedReleaseTs(
 
 /**
  * Adds manual release dates on top of the collected calendar: existing appids
- * get the manual date (and an Early Access marker) with the release time shifted
- * by the same whole days, or with the user's wall-clock time when one is set;
- * new appids are added.
+ * get the manual date with the release time shifted by the same whole days, or
+ * with the user's wall-clock time when one is set; new appids are added.
  */
 export function mergeManualReleaseDates(
   games: readonly UpcomingGame[],
@@ -160,7 +158,6 @@ export function mergeManualReleaseDates(
       releaseDate: entry.releaseDate,
       releaseTime: entry.releaseTime,
       dateSource: "manual" as const,
-      fromEarlyAccess: true,
       releaseTs: customReleaseTs(entry, tz) ?? shiftedReleaseTs(game, entry.releaseDate),
       releaseYear: Number(entry.releaseDate.slice(0, 4)),
     };

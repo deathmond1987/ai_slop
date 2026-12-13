@@ -108,7 +108,6 @@ test("card variant markup and calendar interactions are preserved", () => {
     "compact-game-info",
     "calendar-game-info",
     "calendar-card-remove",
-    "game-card-ea-badge",
     "release-game-countdown",
     "release-game-badges",
     "calendar-game-badges",
@@ -119,6 +118,10 @@ test("card variant markup and calendar interactions are preserved", () => {
   assert.ok(gameCardSource.includes("consumeDropHandled"));
   assert.ok(gameCardSource.includes('method: "DELETE"'));
   assert.ok(gameCardSource.includes("router.refresh()"));
+  // Manual calendar entries are recognised by their date source, not a marker flag.
+  assert.ok(gameCardSource.includes('game.dateSource === "manual"'));
+  assert.ok(gameCardSource.includes('game.dateSource !== "manual"'));
+  assert.ok(!gameCardSource.includes("fromEarlyAccess"));
 });
 
 test("existing consumers keep importing the unchanged GameCard API", () => {

@@ -50,7 +50,6 @@ test("dragging a game back keeps the release time and moves the date to the cell
   const [merged] = mergeManualReleaseDates([collectedGame()], [entry()]);
   assert.equal(merged?.releaseDate, "2027-03-12");
   assert.equal(merged?.dateSource, "manual");
-  assert.equal(merged?.fromEarlyAccess, true);
   assert.equal(merged?.releaseTs, PT_MORNING_2027_03_12);
 });
 
@@ -84,7 +83,6 @@ test("manual-only entries are appended without a timestamp", () => {
   assert.equal(games[0]?.appid, 202);
   assert.equal(games[0]?.releaseDate, "2027-03-12");
   assert.equal(games[0]?.releaseTs, undefined);
-  assert.equal(games[0]?.fromEarlyAccess, true);
 });
 
 test("games without a manual entry keep their Steam data", () => {

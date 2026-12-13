@@ -217,7 +217,7 @@ Dynamic Early Access API:
 - `GET` — список записей `{ appid, releaseDate, name, headerImage, createdAt }`.
 - `POST` — `{ appid, releaseDate: "YYYY-MM-DD", name?, headerImage? }`; дата валидируется через `isValidReleaseDate` (реальная календарная дата).
 - `DELETE` — `{ appid }` снимает дату.
-- Записи используются `components/CalendarFeed.tsx`, счётчиком, ICS-экспортом `/calendar/ics` и bridge-пушем: `mergeManualReleaseDates` подменяет дату игры и ставит `fromEarlyAccess`, новых игр добавляет в календарь.
+- Записи используются `components/CalendarFeed.tsx`, счётчиком, ICS-экспортом `/calendar/ics` и bridge-пушем: `mergeManualReleaseDates` подменяет дату игры (`dateSource: "manual"`), новых игр добавляет в календарь.
 
 ### `app/api/history/route.ts`
 GET, история библиотеки для вкладки History: купленные игры плюс `GetItems` (дата первого выхода, полный релиз, тип объекта). Результат кэшируется на 30 минут по `apiKeyHash` и `storeCc`. Без API-ключа `reason: "no_api_key"`.
@@ -588,8 +588,7 @@ Client component with no rendered output.
 Client component game card/modal renderer.
 - Props для интерактивных сценариев: `onBlacklist` (красная кнопка «Блеклист» в модалке, используется в списке Early Access), `onSetReleaseDate` (карточка становится перетаскиваемой, в модалке появляется выбор даты), `removableFromCalendar` (карточка календаря с ручной датой).
 - Перетаскивание: `dragStart` кладёт в `dataTransfer` JSON `{ appid, name, headerImage }` под `DRAG_MIME`; `dragEnd` проверяет `consumeDropHandled()` — если зона сброса не приняла карточку, дата снимается через `DELETE /api/release-date`.
-- Карточки с `removableFromCalendar` и `fromEarlyAccess` получают красную круглую кнопку «×» в правом нижнем углу (`calendar-card-remove`): на сенсорных экранах перетаскивания нет, кнопка дублирует удаление.
-- Бейдж «из раннего доступа» (`game-card-ea-badge`) показывается у игр с `fromEarlyAccess`.
+- Карточки с `removableFromCalendar` и `dateSource: "manual"` получают красную круглую кнопку «×» в правом нижнем углу (`calendar-card-remove`): на сенсорных экранах перетаскивания нет, кнопка дублирует удаление.
 - Счётчик дней до выхода: prop `showReleaseCountdown` (включается только `ReleaseDateList` на странице календаря) добавляет в `row`-карточку строку «N дней до выхода» / «Релиз сегодня» между датой релиза и ценой; карточки месяца в `.release-month-cards` поэтому стали auto-height с min-height. `GameModal` для любой игры с будущей датой показывает янтарный бейдж обратного отсчёта (`releaseCountdownText` из `lib/release-countdown-core.ts`); «сегодня» берётся через `useSyncExternalStore`, чтобы SSR и клиент не расходились.
 - Variants:
   - `grid`: default calendar cell card with media area, title, price, badges;
@@ -746,7 +745,7 @@ Client component game card/modal renderer.
 
 ### `lib/manual-release-dates-core.ts`
 - Чистый слой ручных дат релиза: SQL для таблицы `manual_release_dates`, тип `ManualReleaseDateEntry`, `isValidReleaseDate`, `manualEntryToUpcoming`, `mergeManualReleaseDates`, `realReleaseDateFor`.
-- `mergeManualReleaseDates` накладывает ручную дату на собранный календарь: существующие игры получают дату, `dateSource: "manual"` и `fromEarlyAccess`, отсутствующие добавляются.
+- `mergeManualReleaseDates` накладывает ручную дату на собранный календарь: существующие игры получают дату и `dateSource: "manual"`, отсутствующие добавляются.
 - `realReleaseDateFor` отдаёт настоящую дату релиза только когда игра уже вышла из раннего доступа (`earlyAccess === false`), беря `fullReleaseTs`, иначе `releaseTs`. Пока игра в раннем доступе, дата пользователя остаётся в силе.
 
 ### `lib/manual-release-dates.ts`
@@ -822,7 +821,7 @@ Client component game card/modal renderer.
 - Экспортирует `Lang`, `GameSource`, `DateSource`, `SteamFullGameRef`, `SteamPriceOverview`, `UpcomingGame`, `SteamSession`, `IdentifiedSession`.
 - Чистый файл без runtime-кода; `UpcomingGame` содержит `sources[]`, `releaseDate`, `dateSource`, цену и `priceCc`.
 - `DateSource` включает `manual` — дату, заданную пользователем.
-- `UpcomingGame.fromEarlyAccess` помечает игру, дата которой пришла из раннего доступа; по этому флагу карточка показывает бейдж «из раннего доступа» и кнопку удаления из календаря.
+- Ручные записи календаря определяются по `dateSource: "manual"`: такие карточки можно снять с календаря кнопкой «×» или перетаскиванием вне сетки (`DELETE /api/release-date`).
 
 ### `lib/upcoming-candidates.ts`
 - Чистый конвейер кандидатов upcoming: wishlist + owned games + appdetails + filters.

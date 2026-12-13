@@ -98,7 +98,7 @@ function GameCardBase({
     }
   };
   // Touch and mouse users cannot drag out of the calendar, so show an explicit button.
-  const removeButton = removableFromCalendar && game.fromEarlyAccess ? (
+  const removeButton = removableFromCalendar && game.dateSource === "manual" ? (
     <button
       type="button"
       className="calendar-card-remove"
@@ -136,7 +136,7 @@ function GameCardBase({
           const removesOnDragOut = removableFromCalendar;
           const appid = game.appid;
           window.setTimeout(() => {
-            if (consumeDropHandled(appid) || !removesOnDragOut || !game.fromEarlyAccess) return;
+            if (consumeDropHandled(appid) || !removesOnDragOut || game.dateSource !== "manual") return;
             void clearReleaseDate();
           }, 0);
         },
@@ -229,9 +229,6 @@ function GameCardBase({
           <div className="compact-game-info">
             <div className="compact-game-title font-medium leading-tight line-clamp-2 min-w-0">{game.name}</div>
             <PriceText game={game} t={t} className="compact-game-price text-scale-9" />
-            {game.fromEarlyAccess ? (
-              <span className="game-card-ea-badge">{t("modal.fromEarlyAccess")}</span>
-            ) : null}
           </div>
         </GameCardShell>
 

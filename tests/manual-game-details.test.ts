@@ -14,7 +14,6 @@ function manualGame(overrides: Partial<UpcomingGame> = {}): UpcomingGame {
     dateSource: "manual",
     steamUrl: "https://store.steampowered.com/app/1154030/",
     steamType: "game",
-    fromEarlyAccess: true,
     ...overrides,
   };
 }
@@ -60,7 +59,6 @@ test("applyManualGameDetails fills store metadata without touching the manual da
   assert.equal(next.releaseDate, "2027-01-19");
   assert.equal(next.dateSource, "manual");
   assert.equal(next.releaseTs, 123);
-  assert.equal(next.fromEarlyAccess, true);
   assert.equal(next.sources[0], "library");
 
   // The input object is not mutated.

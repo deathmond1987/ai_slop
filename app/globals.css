@@ -1860,22 +1860,6 @@ body:has(.calendar-bg-layer) .calendar-week-row:not(:last-child) .calendar-day-c
   cursor: grab;
 }
 
-.game-card-ea-badge {
-  display: inline-block;
-  margin-top: 0.15rem;
-  padding: 0 0.25rem;
-  border-radius: 0.25rem;
-  background: rgb(251 191 36 / 0.35);
-  color: #78350f;
-  font-size: calc(var(--text-scale-10) * 0.85);
-  line-height: 1.35;
-}
-
-.dark .game-card-ea-badge {
-  background: rgb(120 53 15 / 0.6);
-  color: #fde68a;
-}
-
 /* Account statistics modal. */
 .stats-grid {
   display: grid;

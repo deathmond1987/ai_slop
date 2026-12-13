@@ -162,7 +162,6 @@ test("shiftReleaseDatesToLocal moves exact-release games and keeps the rest", ()
       sources: ["library"],
       releaseDate: "2027-06-01",
       dateSource: "manual",
-      fromEarlyAccess: true,
       steamUrl: "https://store.steampowered.com/app/2/",
     },
     {
@@ -194,7 +193,6 @@ test("shiftReleaseDatesToLocal never moves manual dates, even with a releaseTs",
       releaseDate: "2027-01-12",
       releaseYear: 2027,
       dateSource: "manual",
-      fromEarlyAccess: true,
       // 2027-01-12 16:00 UTC becomes 2027-01-13 in UTC+14 — without the
       // manual guard the card would leave the cell it was dropped on.
       releaseTs: Math.floor(Date.parse("2027-01-12T16:00:00.000Z") / 1000),
