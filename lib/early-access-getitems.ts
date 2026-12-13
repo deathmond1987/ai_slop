@@ -1,7 +1,7 @@
 import "server-only";
 import { logDebug, sanitizeDebugError } from "./debug";
 import { proxiedFetch } from "./proxy.ts";
-import { cacheGetMany, cacheSetMany } from "./cache-store";
+import { cacheGetMany, cacheSetMany, deleteCacheByExactOrPrefix } from "./cache-store";
 import {
   buildGetItemsUrl,
   chunkAppids,
@@ -16,6 +16,13 @@ const GET_ITEMS_UNKNOWN_TTL_MS = 10 * 60 * 1000;
 
 function cacheKey(storeCc: string, appid: number): string {
   return `${GET_ITEMS_CACHE_PREFIX}${storeCc}:${appid}`;
+}
+
+export async function invalidateEarlyAccessStatusCache(
+  storeCc: string,
+  appid: number
+): Promise<void> {
+  await deleteCacheByExactOrPrefix(cacheKey(storeCc, appid));
 }
 
 async function fetchBatch(appids: number[], storeCc: string): Promise<GetItemsEarlyAccessItem[]> {

@@ -1,4 +1,4 @@
-type SessionStub = { steamId: string } | null;
+type SessionStub = { steamId: string; storeCc?: string | null } | null;
 
 let currentSession: SessionStub = { steamId: "76561198000000001" };
 
