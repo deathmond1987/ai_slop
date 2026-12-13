@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useState, useSyncExternalStore } from "react";
 import { DRAG_MIME } from "./DayDropZone";
-import { consumeDropHandled, resetDropHandled } from "./drag-drop-state";
+import { consumeDragCancelled, consumeDropHandled, markDragCancelled, resetDropHandled } from "./drag-drop-state";
 import { tFor, formatDateWithYear } from "@/lib/i18n-core";
 import type { TzSpec } from "@/lib/release-time-core";
 import type { Lang, UpcomingGame } from "@/lib/types";
@@ -131,11 +131,15 @@ function GameCardBase({
           );
           e.dataTransfer.effectAllowed = "copyMove";
         },
+        onDragCancel: () => {
+          markDragCancelled(game.appid);
+        },
         onDragEnd: () => {
           // No drop zone took the card: the user dragged it out of the calendar.
           const removesOnDragOut = removableFromCalendar;
           const appid = game.appid;
           window.setTimeout(() => {
+            if (consumeDragCancelled(appid)) return;
             if (consumeDropHandled(appid) || !removesOnDragOut || game.dateSource !== "manual") return;
             void clearReleaseDate();
           }, 0);
