@@ -47,5 +47,5 @@ export async function DELETE(request: Request): Promise<NextResponse> {
   if (!steamId) return NextResponse.json({ ok: false, error: "signed_out" }, { status: 401 });
   const body = (await request.json().catch(() => null)) as { appid?: unknown } | null;
   const ok = await removeManualReleaseDate(steamId, Number(body?.appid));
-  return NextResponse.json({ ok });
+  return NextResponse.json({ ok }, { status: ok ? 200 : 400 });
 }

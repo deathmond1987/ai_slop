@@ -18,6 +18,31 @@ export async function resolve(specifier, context, nextResolve) {
     };
   }
 
+  if (specifier === "@/lib/session") {
+    return {
+      url: new URL("./session-stub.mjs", import.meta.url).href,
+      shortCircuit: true,
+    };
+  }
+
+  if (specifier.startsWith("@/")) {
+    const rootUrl = new URL("../", import.meta.url);
+    const relative = specifier.slice(2);
+    const candidates = extensions.map((ext) => new URL(relative + ext, rootUrl));
+    for (const candidate of candidates) {
+      try {
+        if (existsSync(fileURLToPath(candidate))) {
+          return {
+            url: candidate.href,
+            shortCircuit: true,
+          };
+        }
+      } catch {
+        // Fall through to the default resolver.
+      }
+    }
+  }
+
   if (
     (specifier.startsWith("./") || specifier.startsWith("../")) &&
     !/\.[a-z0-9]+$/i.test(specifier)
