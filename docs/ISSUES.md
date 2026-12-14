@@ -1004,7 +1004,17 @@ Force-путь перезагружает aggregate и wishlist, но owned-мн
 
 Рекомендация: A.
 
-### N-06 ⬜ — [MEDIUM-LOW] Transient-провал appdetails пиннится как `null` на 24 ч для manual-игр
+### N-06 ✅ — [MEDIUM-LOW] Transient-провал appdetails пиннится как `null` на 24 ч для manual-игр
+
+> Закрыто 14.12.2026, коммит `226294d`. Решение: A + C (по рекомендации, выбор владельца).
+> A: `enrichManualOnlyGames` кэширует в `manualDetails:v1:` только confirmed-null — для каждого
+> null-appid проверяется appdetails-кэш (`cacheGetMany(appDetailsCacheKey(...))`: транзиентный
+> miss там не хранится, TTL 0, а confirmed-негатив лежит 5 мин), транзиентный провал не пиннится
+> и карточка долечивается на следующем рендере (`lib/manual-game-details.ts:56-73`).
+> C: `onAppDetailsRetrySucceeded` инвалидирует ещё и `manualDetails:v1:<steamId>`
+> (`lib/steam.ts:500-504`); префикс вынесен в `MANUAL_DETAILS_CACHE_PREFIX` (`lib/steam-core.ts:16`).
+> Тест: `tests/manual-details-transient.test.ts` (оба красные до патча: null пиннился, после
+> успешного retry запись выживала; зелёные после; полный `npm run check` exit 0: 491/491 TS + 41/41 bridge).
 
 **Пример на практике:** manual EA-карточка без collected-противовеса; appdetails для её appid
 транзиентно падает (429/5xx) → `fetched.get(appid) ?? null` → `null` клацается в
