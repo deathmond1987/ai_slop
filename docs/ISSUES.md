@@ -3,18 +3,23 @@
 Создан: 13.12.2026. База: свежий ре-ревью HEAD `dc5aa0b` (v1.2.13).
 Каждая находка проверена вручную по коду (файл:line актуальны на момент создания).
 Старый список проблем из предыдущей сессии оказался недостоверен — см. раздел «Отклонено при перепроверке».
+Добавлено 14.12.2026: ре-ревью HEAD `2678170` (v1.2.14) — секция «Ревью 14.12.2026» в конце файла, находки N-01…N-24 (бекенд в приоритете).
 
 ## Порядок работы (обязателен для каждой проблемы, строго по шагам)
 
-1. Пользователь выбирает проблему (по списку).
-2. Я пишу подтверждающий тест и гоняю его — проблема подтверждена (до патча тест демонстрирует баг).
-3. Я предлагаю варианты решения (предзаполнены в карточке проблемы).
-4. Пользователь выбирает решение.
-5. Я делаю патч.
-6. Я пишу тест на патч: подтверждает, что проблема закрыта и нет аффектов; прогоняю полный `npm run check`.
+> Директива обновлена 14.12.2026; действует для всех новых задач, начиная с находок
+> N-01…N-24 (секция «Ревью 14.12.2026»).
+
+1. Беру следующую задачу со списка (⬜).
+2. Описываю проблему на практике: конкретный пример проблемного поведения
+   (сценарий: действие пользователя → состояние системы → неверный результат) со ссылками file:line.
+3. Предлагаю варианты решения (предзаполнены в карточке проблемы).
+4. Жду выбора варианта от пользователя — без выбора не чиню.
+5. Чиню выбранный вариант.
+6. Подтверждаю починку тестами: тест на патч + полный `npm run check`.
 7. Коммичу.
-8. Закрываю задачу в этом файле (статус ✅).
-9. Иду к следующей задаче по списку.
+8. Помечаю проблему в этом файле как done (✅).
+9. перехожу к следующей задаче по списку.
 
 ## Замечание по тестам
 
@@ -842,3 +847,468 @@ mount-conditional rendering требует DOM.
 - i18n parity: 244/244 ключа, наборы identical (подтверждено `tests/i18n-parity.test.ts`).
 - Порядок пайплайна release-date (collect → reconcile → merge → enrich) верифицирован
   корректным (`lib/calendar-feed-data.ts:12-24`); сама проблема M-02 — в сдвиге для ICS, не в порядке.
+
+---
+
+## Ревью 14.12.2026 (HEAD `2678170`, v1.2.14) — новые находки
+
+Четыре параллельных прохода (данные/кэши; auth/API/actions; календарь/bridge/SQLite;
+фронтенд) + ручная верификация ключевых находок по коду. Дедуп против секций H/M/L выше,
+«Отклонено при перепроверке» и «Проверено и признано корректным» сделан. Находка агента
+про `BridgeDeployDraftCleanup` не монтируется после успешного деплоя — это M-08
+(wont-fix владельцем), не дублируется. Статусы: все карточки проверены вручную по коду,
+кроме N-16 (агентный репорт, line-рефы консистентны, глубоко не прогонялся).
+Порядок: бекенд (логика) → фронтенд. HIGH не найдено.
+
+### N-01 ⬜ — [MEDIUM] Bridge-purge удаляет фиды, которые активно читаются Google
+
+**Пример на практике:** 1 января пользователь подключил Google Calendar к bridge-фиду
+`/f/<token>`. Google ходит в фид почасово — `last_fetched_at` свежий, но `updated_at`
+пишется ТОЛЬКО при ingest-пуше с веб-стороны, а пуши бывают лишь по действию пользователя
+(деплой/регенерация фида), cron нет. 2 марта purge (`DELETE FROM feeds WHERE updated_at <
+now − 60d`; TTL по умолчанию 60 дней) удаляет строку: Google получает 404 и после серии
+ошибок обычно отключает подписку. Календарь пользователя тихо перестаёт обновляться.
+
+- Код: `bridge/lib/store.mjs:37` (purge по `updated_at`), `:26-31` (`updated_at` — только upsertFeed),
+  `:40-43` (markFeedFetched/markGoogleFeedFetched — отдельные колонки), `bridge/server.mjs:21-30`
+  (purge на старте + каждые 6 ч), `bridge/lib/config.mjs:17` (`feedTtlMs`, default 60 дней),
+  `bridge/lib/handler.mjs` (`handleFeed`: только markFeedFetched).
+
+Решения:
+- A) Purge по последней активности: `WHERE COALESCE(last_fetched_at, last_google_fetched_at, updated_at) < ?`.
+- B) Бампить `updated_at` в markFeedFetched — ломает семантику `last-modified`/ETag (не рекомендов.).
+- C) Оставить `updated_at`, но удалить purge и чистить только по `/ingest/stats`-активности.
+
+Рекомендация: A.
+
+### N-02 ⬜ — [MEDIUM] Кэш `history:v1` без steamId — межкаacc-утечка истории
+
+**Пример на практике:** два пользователя одного деплоя используют один и тот же Steam API
+ключ (ключ скопировали/разделяют). Пользователь A открывает History — история строится и
+клацается в `history:v1:<keyHash>:<storeCc>`. Пользователь B (другой steamId, тот же ключ и
+storeCc) открывает History — cacheGet попадает в тот же ключ → B видит СПИСОК ИГР И PLAYTIME
+пользователя A. Все прочие per-user кэши включают steamId (`accountstats:v1:<steamId>:…`,
+`ownedCacheKey(steamId,…)`, `manualDetails:v1:<steamId>:…`) — history исключение.
+
+- Код: `lib/history.ts:10-11` (cacheKey), `:22`;对比 `lib/account-stats.ts:36`, `lib/steam.ts:281`.
+
+Решения:
+- A) Включить steamId в ключ: `history:v1:${steamId}:${apiKeyHash}:${storeCc}`.
+- B) Убрать кэш истории совсем (пересчёт из library-кэшей дешёв) — проще, но дороже по CPU.
+
+Рекомендация: A.
+
+### N-03 ⬜ — [MEDIUM] Pending-onboarding cookie мержится в ЧУЖОЙ аккаунт и не чистится logout'ом
+
+**Пример на практике:** общий браузер. Пользователь A (не залогинен) заполнил в onboarding
+Steam API ключ + proxy URL и нажал «Sign in» → pending-cookie (TTL 15 мин) сохранена, редирект
+на `/auth/login`, но Steam-логин НЕ завершён (закрыл вкладку / `bad_state` / `bad_mode`).
+В течение 15 минут B логинится под своим аккаунтом: в callback `known = sameUser ? current :
+undefined` → `undefined`, поэтому `steamApiKey/storeCc/proxyUrl` берутся из pending'а (ЗНАЧЕНИЯ A)
+и `saveSteamSession` персистит их в user_settings строку B. Трафик B теперь идёт через proxy A
+(A может перехватывать), B-запросы расходуют ключ A. Logout (`destroySteamSession`) чистит
+только session-cookie — pending переживает. Нонс из M-05 не помогает: pending-cookie
+привязана к браузеру, а не к инициатору логина.
+
+- Код: `app/actions/onboarding.ts:121-128` (запись pending для signed-out),
+  `app/auth/callback/route.ts:44,63-68,94-102` (мерж pending в новую сессию),
+  `lib/session.ts:168-177` (logout), `lib/onboarding.ts` (TTL 15 мин).
+
+Решения:
+- A) Не мержить автоматически: если при логине есть pending — после callback показать
+  подтверждение («найдены настройки, введённые до логина — применить?»), применять только по яв action.
+- B) Сократить TTL pending до ~2 мин и чистить его при любом завершённом логине (частично снижает окно).
+- C) Wont-fix + документ (личный календарь; общий браузер — нетипичный сценарий).
+
+Рекомендация: A.
+
+### N-04 ⬜ — [MEDIUM] `activeDeploys` и proxy-ALS не обёрнуты в `processSingleton`
+
+**Пример на практике:** `activeDeploys` — plain module-level `Set` (данные «кто сейчас деплоится»).
+`lib/process-singleton.ts:1-6` прямо документирует опасность: Next бандлит модуль в несколько
+серверных чанков → state дублируется → in-flight dedupe молча ломается. Если это случится:
+два параллельных деплоя на один хост/remoteDir проходят各自的 guard → конкурентные SSH-записи
+гонятся (`deploy_in_progress`-редирект не срабатывает). Аналогично `lib/proxy.ts:33-40`:
+ALS `proxyContext` + `dispatcherCache` plain — при дубляже чанков `runWithProxyContext` в одном
+чанке и `proxiedFetch` в другом видят разные store'ы → proxy молча НЕ применяется (запросы
+уходят напрямую; связано с N-10). Весь остальной in-flight state репо singleton-из
+(`steam.ts:95,98-99,168`, `upcoming.ts:41`, `wishlist.ts:238`, `early-access.ts:21`,
+`app-details-retry.ts:65`, `steam-rate-limit.ts:24`).
+
+- Код: `app/actions/bridge.ts:60,69-77,166-174`; `lib/proxy.ts:33-40`; `lib/process-singleton.ts:1-6`.
+
+Решения:
+- A) Обернуть в processSingleton по конвенции: `processSingleton("bridge.activeDeploys", () => new Set<string>())`,
+  то же для proxyContext/dispatcherCache (проверить и остальные plain-state).
+- B) Сначала проверить фактически: `next build` + подсчёт вхождений `activeDeploys`/`new AsyncLocalStorage`
+  по `.next/server/chunks/*`; дубляжа нет — wont-fix.
+
+Рекомендация: A (однострочники, конвенция уже есть; проверку из B можно сделать Alongside).
+
+### N-05 ⬜ — [MEDIUM-LOW] Force-refresh wishlist total не перезагружает owned-игры
+
+**Пример на практике:** пользователь купил игру из вишлиста и нажал «Refresh» у счётчика.
+Force-путь перезагружает aggregate и wishlist, но owned-множество идёт через
+`getOwnedGames(steamId, apiKey)` → `loadWithCacheAndDedupe` с fresh-кэшем 10 мин → owned НЕ
+обновляется. Купленная игра всё ещё считается не-owned и остаётся в сумме — счётчик показывает
+старую цифру, пользователь думает, что refresh сломан. До 10 минут.
+
+- Код: `lib/wishlist-total-cache.ts:48-66` (ownedAppIdsForSession), `:213`;
+  `lib/steam.ts:275-288` (getOwnedGames → loadWithCacheAndDedupe, refresh-параметра нет);
+  `lib/cached-dedupe.ts:26` (cache hit первым).
+
+Решения:
+- A) В ownedAppIdsForSession при refresh=true: прямой fetchOwnedGames + cacheSet (bypass чтения кэша).
+- B) Перед force-обновлением удалять owned cache key (`deleteCacheByExactOrPrefix`).
+- C) Принять устаревание до 10 мин (задокументировать).
+
+Рекомендация: A.
+
+### N-06 ⬜ — [MEDIUM-LOW] Transient-провал appdetails пиннится как `null` на 24 ч для manual-игр
+
+**Пример на практике:** manual EA-карточка без collected-противовеса; appdetails для её appid
+транзиентно падает (429/5xx) → `fetched.get(appid) ?? null` → `null` клацается в
+`manualDetails:v1:<steamId>:<appid>` на 24 ч. Retry-queue позже успешно добирает appdetails и
+инвалидирует `upcoming:`/`wishlist:` (onAppDetailsRetrySucceeded) — но НЕ `manualDetails:v1:`,
+поэтому карточка остаётся пустой до 24 ч даже после успешного ретрая.
+
+- Код: `lib/manual-game-details.ts:49-71` (`?? null`, TTL `MANUAL_DETAILS_TTL_MS = 24ч`, `:9`);
+  `lib/steam.ts` (onAppDetailsRetrySucceeded — инвалидирует только UPCOMING/WISHLIST-префиксы).
+
+Решения:
+- A) Не кэшировать transient-провалы (кэшировать только confirmed null); transient → пропуск, дождаться retry queue.
+- B) Кэшировать transient-null с коротким TTL (~60 с).
+- C) Добавить `manualDetails:v1:<steamId>:` в список инвалидации onAppDetailsRetrySucceeded.
+
+Рекомендация: A + C.
+
+### N-07 ⬜ — [MEDIUM-LOW] Reconcile протекает устаревшим `releaseTime` в текущий рендер и ICS
+
+**Пример на практике:** manual-дата 2026-06-01 с временем 20:00 (EA-игра). Steam сообщает
+реальный релиз 2026-06-03 10:00 PT (earlyAccess=false, ts в прошлом). reconcile персистит
+`releaseDate=2026-06-03, releaseTime=NULL` — но возвращает `{ ...entry, releaseDate: real }`
+СО СТАРЫМ `releaseTime: "20:00"`. Этот проход рендера и первый ICS-фид после reconcile
+считают `epochFromWallClock("2026-06-03", "20:00", tz)`: карточка и событие в Google показывают
+20:00 вместо реальных 10:00 PT. Следующая загрузка страницы (из DB) — уже правильно, т.е.
+ошибка живёт ровно один проход. Дополнительно: при `ok === false` (DB-запись упала) entry всё
+равно пушится в результат — UI показывает новую дату, DB хранит старую, при перезагрузке дата
+«откатывается».
+
+- Код: `lib/manual-release-dates.ts:131-142` (`:138` персистит null; `:140-141` return spread
+  со старым releaseTime + push даже при `!ok`).
+
+Решения:
+- A) Возвращать `{ ...entry, releaseDate: real, releaseTime: undefined }`; пушить entry только при `ok`,
+  иначе — исходный entry.
+- B) Минимально: только `releaseTime: undefined` в возврате.
+
+Рекомендация: A.
+
+### N-08 ⬜ — [MEDIUM-LOW] `shiftedReleaseTs` — сдвиг на целые сутки ломает wall-clock через DST
+
+**Пример на практике:** реальный релиз 2026-03-07 08:00 America/Los_Angeles (PST = 16:00Z).
+Пользователь тащит карточку в ячейку 2026-03-09 (DST в США начался 8 марта).
+`shiftedReleaseTs`: `ts + 2 * 86_400` = 2026-03-09T16:00Z — это 09:00 PDT, а не обещанные
+08:00 (комментарий `manual-release-dates-core.ts:129-131`: «08:00 stays 08:00»). Обратное
+направление (осень→зима): 2026-10-31 08:00 PDT (15:00Z) + 2 дня = 2026-11-02T15:00Z = 07:00 PST.
+Drift уходит в timed DTSTART (ICS → Google), ReleaseCountdown и отображение.
+
+- Код: `lib/manual-release-dates-core.ts:129-142` (комментарий + `ts + shift * 86_400`), применение `:165`.
+
+Решения:
+- A) Сдвигать wall-clock дату+время и ре-резолвить через `epochFromWallClock(newDate, timeHHMM, tz)`
+  (функция уже есть в `lib/release-time-core.ts`).
+- B) Принять ±1ч drift дважды в год, поправить комментарий (документировать).
+
+Рекомендация: A.
+
+### N-09 ⬜ — [MEDIUM-LOW] «Today» считается в UTC, а карточки расставлены в таймзоне пользователя
+
+**Пример на практике:** пользователь Auckland (UTC+12/13). Момент 2026-05-31T13:00Z =
+2026-06-01 01:00 local. `todayISO()` = «2026-05-31» (UTC): today-ring подсвечивает 31 мая,
+дефолтный месяц в `parseMonth` — май, «Today»-ссылка MonthNav — май. Но карточка игры,
+выходящей в этот момент, размещается через `shiftReleaseDatesToLocal` в ячейку 1 ИЮНЯ.
+Реальный «сегодня» пользователя (1 июня) не помечено и может быть даже не видимым месяцем.
+Симметрично для UTC−X вечером. У границы месяца расхождение на целые сутки.
+
+- Код: `lib/calendar.ts:156-158` (`todayISO`); `lib/display-mode-core.ts:37-40` (`getUTCFullYear/getUTCMonth`);
+  потребители: `components/CalendarFeed.tsx:95`, `components/MonthNav.tsx:72-76`, `lib/upcoming.ts:60`,
+  `lib/home-stats.ts:20`, `lib/wishlist-total-cache.ts:113`; размещение — `lib/release-time-core.ts` (shiftReleaseDatesToLocal).
+
+Решения:
+- A) Локализовать today/дефолтный месяц по tz пользователя (cookie `ui_tz` / saved offset) во всех перечисленных потребителях.
+- B) Частично: только today-ring + MonthNav «Today» (визуально заметная часть).
+- C) Принять UTC-«сегодня» как системное константу, задокументировать.
+
+Рекомендация: B (A — инвазивный рефактор нескольких call sites).
+
+### N-10 ⬜ — [MEDIUM-LOW] `proxiedFetch` fail-open: прокси-настройка есть, запросы уходят напрямую
+
+**Пример на практике:** пользователь настроил proxy специально, чтобы скрыть IP/регион от Steam.
+`new ProxyAgent(...)`/`Socks5ProxyAgent(...)` бросает исключение (edge-case URI, исчерпание
+ресурсов) → `getProxyDispatcher` ловит, пишет только logDebug (выключен без APP_DEBUG) и
+возвращает undefined → `proxiedFetch` делает fallthrough в обычный `fetch(input, init)`:
+ВСЕ Steam-запросы сессии уходят с реальным IP пользователя, без единого сигнала. Провал не
+кэшируется → rebuild на каждый запрос.
+
+- Код: `lib/proxy.ts:113-136` (build + catch), `:139-149` (`:146-147`: `if (!dispatcher) return fetch(input, init)`).
+
+Решения:
+- A) Fail-closed: proxy настроен, dispatcher не построен → throw (запрос видимo падает, IP не течёт).
+- B) Оставить fail-open, но сигнализировать пользователю (баннер/flash «Proxy недоступен — запросы идут напрямую»).
+- C) Fail-open + кэшировать провал на короткий TTL + warn-лог.
+
+Рекомендация: A (proxy настраивают именно ради приватности).
+
+### N-11 ⬜ — [MEDIUM-LOW] `shouldUseSecureSessionCookie` верит `x-forwarded-proto` раньше fail-closed проверки AUTH_BASE_URL
+
+**Пример на практике:** prod-деплой без `AUTH_BASE_URL`, напрямую доступный (ровно тот случай,
+который ограждает throw в `getExternalOriginFromHeaders`). Запрос с заголовком
+`x-forwarded-proto: http` (при прямом экспозиции его ставит сам атакующий): функция возвращает
+`false` до того, как дойдёт до throw → proxy ре-сетит session-cookie на КАЖДОМ запросе без
+флага `Secure` → cookie едет по plain HTTP. Без заголовка — throw внутри proxy → 500 на всех
+запросах с session-cookie (app-wide crash вместо per-route деградации). Требует мисконфигурации,
+но порядок явно неверный.
+
+- Код: `lib/requestOrigin.ts:47-61` (порядок: COOKIE_SECURE → AUTH_BASE_URL → x-forwarded-proto `:55-56` → throw `:58`); потребитель `lib/proxy.ts:20`.
+
+Решения:
+- A) Поменять порядок: в production решать только по AUTH_BASE_URL/COOKIE_SECURE; x-forwarded-proto — лишь вне production.
+- B) Оставить + задокументировать сценарий мисконфигурации.
+
+Рекомендация: A.
+
+### N-12 ⬜ — [LOW] Регенерация feed/homepage токенов неатомарна (DELETE+INSERT без транзакции)
+
+**Пример на практике:** пользователь жмёт «Create feed token», когда запись в DB временно
+недоступна (disk full, SQLITE_BUSY сверх ретраев): `DELETE_FEED_SQL` проходит (старый токен
+стёрт), `INSERT_FEED_SQL` падает → функция возвращает undefined. Раньше работавший ICS URL
+пользователя отозван НАВСЕГДА, экшен рапортит общую неудачу; bridge-деплой теряет initial
+snapshot push без ошибки. Тот же паттерн у homepage-токена.
+
+- Код: `lib/auth-store.ts:585-604` (createCalendarFeedToken), `:620-640` (createHomepageApiToken);
+  `withTransaction` уже есть в `lib/sqlite.ts`.
+
+Решения:
+- A) Обернуть delete+insert в `withTransaction`.
+- B) Сначала insert нового, потом delete старого — возможен только если схема не запрещает две строки
+  (уникальность steam_id); проверить схему.
+
+Рекомендация: A.
+
+### N-13 ⬜ — [LOW] Settings-POST роуты: 500 на не-форме и ложный «saved» при отвергнутом значении
+
+**Пример на практике:** (a) POST с не-форм content-type (бот/криволиент) на `/auth/tz-offset` →
+`await req.formData()` бросает необработанный TypeError → 500 + stack в логах вместо 400.
+(b) POST с `tzOffset=abc` и referer `/settings` → normalize вернул undefined, ничего не
+сохранено, но редирект на `?saved=tz-offset` → на /settings зелёный flash «Applied» — ложный
+успех. Тот же паттерн в lang / calendar-bg / calendar-card-scale / theme. Из UI недостижимо
+(fixed `<select>`), поэтому LOW; в `app/actions/settings.ts` уже есть паттерн `-failed`-таргетов.
+
+- Код: `app/auth/tz-offset/route.ts:11` (formData), `:18-26` (безусловный saved-редирект);
+  `app/auth/lang/route.ts:12`; `app/auth/calendar-bg/route.ts:11`;
+  `app/auth/calendar-card-scale/route.ts:11,18-26`; `app/theme/route.ts:21`;
+  контраст: `app/actions/settings.ts:10-17,95-98` (FAILED_SETTINGS_TARGETS).
+
+Решения:
+- A) try/catch formData → 400; `?saved=` только при успешном сохранении, иначе `?saved=<target>-failed` (по образцу settings-экшенов).
+- B) Минимально: 400 на ошибке formData, редиректы не трогать.
+
+Рекомендация: A.
+
+### N-14 ⬜ — [LOW] `/api/debug/download-params` без аутентификации при `APP_DEBUG=1` (в т.ч. в prod)
+
+**Пример на практике:** оператор ставит `APP_DEBUG=1` в prod для отладки логов (APP_DEBUG
+питает logDebug везде) → эндпоинт становится публично доступным без сессии/bearer: отдаёт
+внутренние tuning-параметры (concurrency, timeouts, retry caps) и живую статистику retry-queue —
+единственный `/api/*` роут без аутентификации. GET имеет side effect: `configureSteamAppDetailsRetry()`.
+
+- Код: `app/api/debug/download-params/route.ts:8-19`; `lib/steam-core.ts:166-168`
+  (`DOWNLOAD_PARAMS_DEBUG` → fallback `APP_DEBUG`).
+
+Решения:
+- A) Требовать сессию (`requireSteamSession`) даже когда debug включён.
+- B)额外 gate: вне production только (NODE_ENV check поверх env).
+- C) И A, и B.
+
+Рекомендация: C.
+
+### N-15 ⬜ — [LOW] `accountstats:v1` никогда не инвалидируется — счётчики устаревают до 30 мин
+
+**Пример на практике:** пользователь добавил игру в EA-blacklist (или поменял manual-дату) →
+счётчики AccountStatsButton (blacklisted/manualDates) остаются старыми до 30 минут:
+`accountstats:v1:<steamId>:…` не инвалидируется ни на одном пути редактирования (в отличие от
+`upcoming:`/`wishlist:`, которым инвалидацию добавили в L-07).
+
+- Код: `lib/account-stats.ts:10` (STATS_TTL_MS = 30 мин), `:36-53` (cache без инвалидации;
+  grep `deleteCache.*accountstats` — пусто); инвалидация есть только в onAppDetailsRetrySucceeded.
+
+Решения:
+- A) `deleteCacheByExactOrPrefix("accountstats:v1:<steamId>:")` на add/remove blacklist и add/remove manual date.
+- B) Сократить TTL до ~5 мин.
+- C) Принять (косметические счётчики).
+
+Рекомендация: A.
+
+### N-16 ⬜ — [LOW] EA-session: возвращённый `steam_api`-результат кэшируется на полный OWNED_TTL вместо negative TTL (агентный репорт)
+
+**Пример на практике:** билд EA-сессии возвращает результат `ready:false` c reason
+`steam_api`/partial (не throw) → он кэшируется на полный `EARLY_ACCESS_OWNED_TTL_MS` (~10 мин),
+тогда как thrown error кэшируется на ~60-секундный `EARLY_ACCESS_NEGATIVE_TTL_MS`.
+Транзиентный сбой Steam → EA-панель пустая/устаревшая на 10 мин вместо 1.
+ВНИМАНИЕ: находка агентная, line-рефы при беглом просмотре консистентны, глубоко не прогонялась —
+при взятии в работу сначала подтвердить поведение тестом.
+
+- Код: `lib/early-access.ts:193-215` (`:196` cacheSet(result, OWNED_TTL) — включая non-ready;
+  `:208` cacheSet(failed, NEGATIVE_TTL)), `:230-244` (snapshot отдаёт cached non-ready).
+
+Решения:
+- A) Унифицировать: все `ready:false` результаты кэшировать с NEGATIVE_TTL.
+- B) Оставить как есть (после подтверждения, что так задумано).
+
+Рекомендация: A (после подтверждения).
+
+### N-17 ⬜ — [LOW] Русское «мая» (и «мае») не парсится — день теряется, игра деградирует в year-only
+
+**Пример на практике:** русская витрина Steam: wishlist `custom_release_date_message` =
+«5 мая 2026». `DAY_MONTH_YEAR_RE` матчится (кириллица в диапазоне), но
+`monthNumber("мая")` → `slice(0,3)` = «мая» ≠ «май» (ключ map) → undefined; `MONTH_YEAR_RE`
+не матчится (начинается с цифры) → fallbackYear → `{ date: null, year: 2026 }`: игра уходит из
+ячейки календаря в year-only/TBD, конкретный день потерян. Предложный падеж «мае» («в мае 2026»)
+— аналогично. Все остальные месяцы genitive проходят (января→янв, июня→июн, сентября→сен,
+декабря→дек…) — проверено node-арифметикой: май — единственный сбой.
+
+- Код: `lib/release-dates.ts:30-56` (MONTH_BY_PREFIX — только именительный «май»), `:57-58`
+  (monthNumber slice(0,3)); цепочка fallback'ов в `parseSteamDateInfo`.
+
+Решения:
+- A) Добавить в map «мая»/«мае» → 5 (при желании — все genitive/prepositional варианты для полноты).
+- B) Матчить по первым 2 символам («ма» уникально для мая) — короче, но хруплее.
+
+Рекомендация: A.
+
+### N-18 ⬜ — [LOW] Reconciled manual-дата = календарный день PT и пропускает локальный сдвиг
+
+**Пример на практике:** реальный релиз 2026-06-01 01:00 UTC = 2026-05-31 18:00 PT. reconcile
+сохраняет 2026-05-31 (PT-день через `realReleaseDateFor`, `STORE_UTC_ZONE =
+America/Los_Angeles`). Пользователь UTC+3 видит карточку 31 мая, хотя для него момент релиза —
+1 июня 04:00; не-manual игра с тем же ts была бы сдвинута `shiftReleaseDatesToLocal` на 1 июня
+(manual-записи с `dateSource:"manual"` пропускются). Пограничная inconsистентность для релизов
+в окне 00:00–07:00 UTC у восточных пользователей.
+
+- Код: `lib/manual-release-dates-core.ts:61-69` (realReleaseDateFor), `:164` (dateSource manual);
+  `lib/release-time-core.ts:15` (STORE_UTC_ZONE), `:143` (пропуск manual в сдвиге).
+
+Решения:
+- A) Принять: PT-день — канонический «день релиза» (конвенция Steam); задокументировать в CODE_OVERVIEW/комментарии.
+- B) Реconcile в tz пользователя — серверный reconcile без пользовательского контекста; потребует per-user-кэша, сложно.
+
+Рекомендация: A.
+
+### N-19 ⬜ — [LOW, латентно] Dedupe bridge-пуша мёртв: DTSTAMP меняется на каждом билде
+
+**Пример на практике:** каждый `buildIcsCalendar` вставляет `DTSTAMP` с точностью до секунды
+от `new Date()` → SHA-256 всего ICS отличается всегда →短路 `if (!force && deployment.lastHash ===
+hash) return "unchanged"` недостижим (кроме совпадения в пределах секунды). Сейчас все 4 вызова
+и так передают `force: true` — ветка мёртвая. Латентный баг: если кто-то уберёт force, dedupe
+не будет работать, и Google будет re-download'ить полный ICS после каждого пуша.
+
+- Код: `lib/ical.ts:45,124,163` (icsStamp/DTSTAMP); `lib/calendar-bridge.ts:152` (`new Date()`),
+  `:162-167` (hash + unchanged-ветка); вызовы: `app/actions/bridge.ts:148,245,266`, `app/actions/calendar-feed.ts:40`.
+
+Решения:
+- A) Хэшировать ICS без строки DTSTAMP (исключить её при хэшировании) — dedupe заработает.
+- B) Удалить мёртвую ветку + комментарий (упрощение).
+- C) Оставить как есть.
+
+Рекомендация: A (если dedupe нужен) или B (если нет).
+
+### N-20 ⬜ — [LOW-MEDIUM] GameCard: × и drag-out глотают провал DELETE без фидбека
+
+**Пример на практике:** пользователь жмёт × на manual-карточке (или тащит её из календаря):
+`DELETE /api/release-date` возвращает 400 (store-ошибка — роут намеренно 400-ит, коммит `5205e25`)
+или 401 → `if (response.ok) router.refresh()` не срабатывает, catch игнорирует → карточка
+остаётся как была, без ошибки и Refresh: неотличимо от «в процессе»/«игнорируется». Путь дропа
+получил inline-ошибку в L-09 — пути ×/drag-out не покрыты.
+
+- Код: `components/GameCard.tsx:82-98` (clearReleaseDate), `:108-112` (× кнопка), `:141-145` (drag-out).
+
+Решения:
+- A) По образцу дропа: состояние `removeFailed` + inline-ошибка на карточке (состояние `removing` уже есть).
+- B) Глобальный flash/toast.
+- C) Всегда делать router.refresh() (юзер увидит, что карта не исчезла — слабый фидбек).
+
+Рекомендация: A.
+
+### N-21 ⬜ — [LOW] Escape игнорирует IME-композицию вне ModalOverlay (use-dismiss + HistoryView)
+
+**Пример на практике:** (a) пользователь вводит SSH host в deploy-форме внутри popover
+подписки через IME и жмёт Escape отменить композицию → handler `use-dismiss`
+(`if (event.key === "Escape") onClose()`) закрывает ВЕСЬ popover — interaction уничтожен
+(черновик жив в sessionStorage, но контекст потерян). (b) В поиске HistoryView Escape во время
+IME-композиции → `setQuery(""); setSearchOpen(false)` — введённый запрос стирается. Тот же класс,
+что починенный L-10, но `isComposing`-проверка есть только в `ModalOverlay.tsx:38`.
+
+- Код: `components/use-dismiss.ts:9-11`; `components/HistoryView.tsx:184-190`; контраст `components/ModalOverlay.tsx:38`.
+
+Решения:
+- A) Добавить `if (event.isComposing) return;` в оба места (однострочники, по образцу L-10).
+- B) Оставить как есть.
+
+Рекомендация: A.
+
+### N-22 ⬜ — [LOW] Focus trap ModalOverlay течёт на Shift+Tab, когда фокус на самом dialog-контейнере
+
+**Пример на практике:** пользователь открывает GameModal — фокус ставится на dialog-контейнер
+(`dialogRef`, `tabIndex=-1`). Сразу жмёт Shift+Tab: в handler `active === dialog` →
+`dialog.contains(active)` true (contains включает себя) → «outside»-ветка пропускается; active
+не равен first/last → preventDefault не вызывается → браузерный backward-nav от portal-узла (в
+конце `<body>`) уводит фокус на контент ЗА оверлеем. Клавиатурный юзер вне trap'а, пока не нажмёт
+Tab (следующий press возвращает фокус). Recoverable, но течь реальна.
+
+- Код: `components/ModalOverlay.tsx:34` (dialog.focus()), `:44-66` (Tab handler), `:58-62` (contains-ветка).
+
+Решения:
+- A) Intercept-ить Shift+Tab при `active === dialog` → `last.focus()` (и Tab при active===dialog → `first.focus()`).
+- B) Оставить (самолечится следующим нажатием; a11y-минор).
+
+Рекомендация: A.
+
+### N-23 ⬜ — [LOW] Clear-href флэша теряет параметр `side` — сайд-панель отскакивает на TBD
+
+**Пример на практике:** пользователь на вкладке Early Access (`/calendar?month=…&view=…&side=early-access`).
+Появился bridge/feed-флэш (деплой, создание токена). Закрытие popover'а (X / клик вне) →
+`closeSubscription`/`closeStatus` делают `router.replace(calendarBackPath)`, а он собран как
+`/calendar?month=…&view=…` БЕЗ `side` → панель прыгает на дефолтную вкладку TBD, EA-список
+remeuntится и re-fetch'ится. `side` — URL-only state (дефолт «tbd», cookie нет, в отличие от `view`).
+Серверные редиректы экшенов тоже теряют `side` (вкладка теряется ещё на шаг раньше) — подтверждена
+клиентская половина.
+
+- Код: `components/CalendarSubscriptionMenu.tsx:78` (calendarBackPath), `:207` (clearHref);
+  `components/CalendarSubscriptionModalTrigger.tsx:37-47` (replace); `lib/display-mode-core.ts:12-16`;
+  серверная половина: `app/actions/calendar-feed.ts:19-26`, `app/actions/bridge.ts:29-36`.
+
+Решения:
+- A) Протащить `side` в clearHref и в редиректы экшенов (читать из текущих searchParams).
+- B) Хранить `side` в cookie (как `view`) — устойчиво к любым редиректам.
+- C) Оставить как есть.
+
+Рекомендация: A (или B, если нужна устойчивость ко всем редиректам).
+
+### N-24 ⬜ — [LOW] Кнопка Refresh wishlist — silent no-op, пока идёт фоновый polling
+
+**Пример на практике:** total ещё считается: фоновый polling каждые 2.5 с
+(`inFlightRef=true`), кнопка активна (disabled только по `refreshing`). Пользователь жмёт
+«Refresh» → `loadTotal({force:true})` мгновенно выходит на guard
+`if (!signedIn || inFlightRef.current) return;` → `refreshing` не ставится, спиннера нет, ошибки
+нет — кнопка выглядит сломанной/игнорирующей. Повторные клики без эффекта, пока фоновый polling
+не завершится.
+
+- Код: `components/WishlistPriceCounter.tsx:47-56` (guard), `:143-155` (кнопка), polling-effect.
+
+Решения:
+- A) Очередь force: `pendingForceRef` — после завершения текущего запроса автоматически выполнить force-refresh.
+- B) Disable кнопки на время inFlightRef (визуальный фидбек вместо тихого игнора).
+- C) Оставить как есть.
+
+Рекомендация: A.
