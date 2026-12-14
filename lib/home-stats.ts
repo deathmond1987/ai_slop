@@ -1,6 +1,7 @@
 import "server-only";
 import { collectUpcoming } from "./upcoming";
 import { todayISO } from "./calendar";
+import type { TzSpec } from "./release-time-core";
 import { releaseCountdownDays } from "./release-countdown-core";
 import type { IdentifiedSession } from "./types";
 
@@ -16,10 +17,13 @@ export interface HomeStats {
   wishlistUnreleased: number;
 }
 
-export async function getHomeStats(session: IdentifiedSession): Promise<HomeStats> {
-  const today = todayISO();
+export async function getHomeStats(
+  session: IdentifiedSession,
+  tz?: TzSpec | null
+): Promise<HomeStats> {
+  const today = todayISO(tz);
   const monthPrefix = today.slice(0, 7);
-  const { games } = await collectUpcoming(session);
+  const { games } = await collectUpcoming(session, { tz });
 
   let releasesThisMonth = 0;
   let wishlistUnreleased = 0;

@@ -1,4 +1,5 @@
 import type { UpcomingGame } from "./types";
+import { localDateFromTs, type TzSpec } from "./release-time-core.ts";
 
 export interface CalendarDay {
   iso: string;
@@ -153,7 +154,8 @@ export function buildCombinedReleaseGroups(
   return groups;
 }
 
-export function todayISO(): string {
+export function todayISO(tz?: TzSpec | null): string {
+  if (tz) return localDateFromTs(Date.now() / 1000, tz);
   return new Date().toISOString().slice(0, 10);
 }
 

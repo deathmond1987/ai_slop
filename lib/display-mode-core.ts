@@ -1,3 +1,5 @@
+import { localDateFromTs, type TzSpec } from "./release-time-core.ts";
+
 export type CalendarView = "grid" | "list" | "history";
 export type CalendarSide = "tbd" | "earlyAccess";
 
@@ -34,9 +36,20 @@ export function viewFromFormData(formData: FormData): CalendarView {
 const MONTH_MIN_YEAR = 1970;
 const MONTH_MAX_YEARS_AHEAD = 50;
 
-export function parseMonth(raw: string | string[] | undefined): { year: number; month1: number } {
+function defaultMonth(tz?: TzSpec | null): { year: number; month1: number } {
+  if (tz) {
+    const iso = localDateFromTs(Date.now() / 1000, tz);
+    return { year: Number(iso.slice(0, 4)), month1: Number(iso.slice(5, 7)) };
+  }
   const today = new Date();
-  const def = { year: today.getUTCFullYear(), month1: today.getUTCMonth() + 1 };
+  return { year: today.getUTCFullYear(), month1: today.getUTCMonth() + 1 };
+}
+
+export function parseMonth(
+  raw: string | string[] | undefined,
+  tz?: TzSpec | null
+): { year: number; month1: number } {
+  const def = defaultMonth(tz);
   if (!raw) return def;
   const s = Array.isArray(raw) ? raw[0] : raw;
   const m = /^(\d{4})-(\d{2})$/.exec(s ?? "");
@@ -44,6 +57,6 @@ export function parseMonth(raw: string | string[] | undefined): { year: number; 
   const y = Number(m[1]);
   const mm = Number(m[2]);
   if (mm < 1 || mm > 12) return def;
-  if (y < MONTH_MIN_YEAR || y > today.getUTCFullYear() + MONTH_MAX_YEARS_AHEAD) return def;
+  if (y < MONTH_MIN_YEAR || y > def.year + MONTH_MAX_YEARS_AHEAD) return def;
   return { year: y, month1: mm };
 }

@@ -44,7 +44,6 @@ export default async function CalendarPage({
   }
 
   const sp = await searchParams;
-  const { year, month1 } = parseMonth(sp.month);
   const [lang, t, cookieView, prefs] = await Promise.all([
     getLang(session.steamId),
     getT(session.steamId),
@@ -54,6 +53,7 @@ export default async function CalendarPage({
   const view = parseView(sp.view) ?? cookieView;
   const side = parseCalendarSide(sp.side);
   const tz = await resolveRequestTz(prefs?.tzOffsetMinutes);
+  const { year, month1 } = parseMonth(sp.month, tz);
   const requestHeaders = await headers();
   const origin = getExternalOriginFromHeaders(requestHeaders);
   const [feedToken, bridgeStatus] = await Promise.all([

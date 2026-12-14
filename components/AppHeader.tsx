@@ -23,9 +23,10 @@ export async function AppHeader({ theme }: { theme: ThemePreference }) {
   const prefs = session?.steamId
     ? await getUserPreferences(session.steamId)
     : undefined;
+  const tz = await resolveRequestTz(prefs?.tzOffsetMinutes);
   const wishlistTotal = signedIn
     ? await runWithProxyContext(session?.proxyUrl, () =>
-        getWishlistTotalForSession(session, { refresh: false })
+        getWishlistTotalForSession(session, { refresh: false, tz })
       )
     : undefined;
   const cardScale = calendarCardScaleFactor(
@@ -34,7 +35,6 @@ export async function AppHeader({ theme }: { theme: ThemePreference }) {
   const bgBlurScale = calendarBgBlurScaleFactor(
     resolveCalendarBgBlurPct(prefs?.calendarBgBlurPct)
   );
-  const tz = await resolveRequestTz(prefs?.tzOffsetMinutes);
 
   return (
     <>

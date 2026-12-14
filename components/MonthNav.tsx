@@ -2,6 +2,7 @@ import Link from "next/link";
 import { tFor, formatMonthYear } from "@/lib/i18n";
 import { shiftMonth } from "@/lib/calendar";
 import { buildQuery } from "@/lib/pagination";
+import { localDateFromTs, type TzSpec } from "@/lib/release-time-core";
 import type { Lang } from "@/lib/types";
 
 function monthHref(year: number, month1: number, query?: Record<string, unknown>) {
@@ -62,16 +63,19 @@ export function MonthTodayLink({
   year,
   month1,
   query,
+  tz,
 }: {
   lang: Lang;
   year: number;
   month1: number;
   query?: Record<string, unknown>;
+  tz?: TzSpec | null;
 }) {
   const t = tFor(lang);
-  const today = new Date();
-  const todayYear = today.getUTCFullYear();
-  const todayMonth1 = today.getUTCMonth() + 1;
+  const now = new Date();
+  const localToday = tz ? localDateFromTs(now.getTime() / 1000, tz) : null;
+  const todayYear = localToday ? Number(localToday.slice(0, 4)) : now.getUTCFullYear();
+  const todayMonth1 = localToday ? Number(localToday.slice(5, 7)) : now.getUTCMonth() + 1;
   const current = `${year}-${String(month1).padStart(2, "0")}`;
   const todayStr = `${todayYear}-${String(todayMonth1).padStart(2, "0")}`;
 

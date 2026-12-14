@@ -18,6 +18,13 @@ export async function resolve(specifier, context, nextResolve) {
     };
   }
 
+  if (specifier === "next/headers") {
+    return {
+      url: new URL("./next-headers-stub.mjs", import.meta.url).href,
+      shortCircuit: true,
+    };
+  }
+
   if (specifier === "@/lib/session") {
     return {
       url: new URL("./session-stub.ts", import.meta.url).href,

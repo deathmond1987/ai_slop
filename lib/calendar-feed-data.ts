@@ -10,7 +10,7 @@ import { collectUpcoming } from "./upcoming";
 import type { IdentifiedSession } from "./types";
 
 async function collectCalendarFeed(session: IdentifiedSession, tz?: TzSpec | null) {
-  const collected = await collectUpcoming(session);
+  const collected = await collectUpcoming(session, { tz });
   const manualEntries = await reconcileManualReleaseDates(
     session.steamId,
     earlyAccessStoreCc(session.storeCc)

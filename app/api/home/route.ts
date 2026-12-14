@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
-import { getSteamIdFromHomepageApiToken, getSteamSessionData } from "@/lib/auth-store";
+import {
+  getSteamIdFromHomepageApiToken,
+  getSteamSessionData,
+  getUserPreferences,
+} from "@/lib/auth-store";
 import { getHomeStats } from "@/lib/home-stats";
 import { logDebug, sanitizeDebugError } from "@/lib/debug";
 import { runWithProxyContext } from "@/lib/proxy";
+import { resolveRequestTz } from "@/lib/request-tz";
 import type { IdentifiedSession } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -40,8 +45,10 @@ export async function GET(request: Request): Promise<NextResponse> {
     proxyUrl: session.proxyUrl,
   };
 
+  const prefs = await getUserPreferences(steamId);
+  const tz = await resolveRequestTz(prefs?.tzOffsetMinutes);
   try {
-    const stats = await runWithProxyContext(identified.proxyUrl, () => getHomeStats(identified));
+    const stats = await runWithProxyContext(identified.proxyUrl, () => getHomeStats(identified, tz));
     return NextResponse.json(stats);
   } catch (error) {
     logDebug("home.stats.failed", { error: sanitizeDebugError(error) });

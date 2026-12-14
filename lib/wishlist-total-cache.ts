@@ -3,6 +3,7 @@ import "server-only";
 import { readUpcomingCache, upcomingCacheKey } from "./aggregate-cache";
 import { cacheGet, deleteCacheByExactOrPrefix } from "./cache-store";
 import { todayISO } from "./calendar";
+import type { TzSpec } from "./release-time-core";
 import { logDebug } from "./debug";
 import { getOwnedGames } from "./steam";
 import { ownedCacheKey } from "./steam-core";
@@ -95,7 +96,7 @@ function candidatesFromCaches(
 
 export async function getWishlistTotalForSession(
   session: SteamSession | null,
-  options: { refresh?: boolean; force?: boolean } = {}
+  options: { refresh?: boolean; force?: boolean; tz?: TzSpec | null } = {}
 ): Promise<WishlistTotalResponse> {
   const steamId = session?.steamId;
   if (!session || !steamId) {
@@ -111,7 +112,7 @@ export async function getWishlistTotalForSession(
       apiKey: session.apiKey,
       storeCc: session.storeCc,
     },
-    todayISO()
+    todayISO(options.tz)
   );
   const wishlistKey = wishlistCacheKey(steamId, wishlistStoreCcHash(normalizedStoreCc));
 
@@ -123,7 +124,7 @@ export async function getWishlistTotalForSession(
 
     if (options.force === true) {
       try {
-        aggregate = await collectUpcoming(identifiedSession, { force: true });
+        aggregate = await collectUpcoming(identifiedSession, { force: true, tz: options.tz });
         wishlist = await cacheGet<WishlistResult>(wishlistKey);
       } catch (error) {
         logDebug("wishlistTotal.forceRefresh.failed", {
@@ -153,7 +154,7 @@ export async function getWishlistTotalForSession(
       }
 
       try {
-        aggregate = await collectUpcoming(identifiedSession);
+        aggregate = await collectUpcoming(identifiedSession, { tz: options.tz });
         wishlist = await cacheGet<WishlistResult>(wishlistKey);
         wishlistCheckedForRefresh = true;
       } catch (error) {

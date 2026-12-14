@@ -92,7 +92,7 @@ export async function CalendarFeed({
   });
   const t = tFor(lang);
 
-  const today = todayISO();
+  const today = todayISO(tz);
   const tbd: UpcomingGame[] = [];
   for (const g of games) {
     if (!g.releaseDate && typeof g.releaseYear !== "number") tbd.push(g);
@@ -179,7 +179,7 @@ export async function CalendarFeed({
                 nav={{
                   prev: <MonthSideNav lang={lang} year={year} month1={month1} direction="prev" query={query} />,
                   next: <MonthSideNav lang={lang} year={year} month1={month1} direction="next" query={query} />,
-                  today: <MonthTodayLink lang={lang} year={year} month1={month1} query={query} />,
+                  today: <MonthTodayLink lang={lang} year={year} month1={month1} query={query} tz={tz} />,
                 }}
               />
             </div>

@@ -6,6 +6,7 @@ import { logDebug, sanitizeDebugError } from "./debug";
 import { getOwnedGames, getAppDetails, type AppDetails } from "./steam";
 import { fetchWishlist } from "./wishlist";
 import { todayISO } from "./calendar";
+import type { TzSpec } from "./release-time-core";
 import { cacheGet, cacheSet } from "./cache-store";
 import { loadUpcomingWithCache, upcomingCacheTtlMs } from "./aggregate-cache";
 import type { WishlistResultStatus } from "./wishlist-core.ts";
@@ -55,9 +56,9 @@ function upcomingResultCacheTtl(value: UpcomingResult): number {
 
 export async function collectUpcoming(
   session: IdentifiedSession,
-  options: { force?: boolean } = {}
+  options: { force?: boolean; tz?: TzSpec | null } = {}
 ): Promise<UpcomingResult> {
-  const today = todayISO();
+  const today = todayISO(options.tz);
 
   return loadUpcomingWithCache<UpcomingResult>({
     context: {

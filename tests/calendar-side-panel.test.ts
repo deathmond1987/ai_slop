@@ -51,7 +51,7 @@ test("calendar feed renders without waiting for early access and lets the side p
   // manual-date reconciliation run once per render pass); early access stays client-side.
   assert.match(feed, /const \{ manualEntries, result \} = await loadCalendarFeedData\(session, tz \?\? null\);/);
   assert.match(loader, /loadCalendarFeedData = cache\(\s*async \(session: IdentifiedSession, tz\?: TzSpec \| null\)/);
-  assert.match(loader, /await collectUpcoming\(session\);/);
+  assert.match(loader, /await collectUpcoming\(session, \{ tz \}\);/);
   assert.match(loader, /await reconcileManualReleaseDates\(/);
   assert.match(loader, /mergeManualReleaseDates\(collected\.games, manualEntries, tz\)/);
   assert.doesNotMatch(loader, /getEarlyAccessSessionResult/);
