@@ -1325,7 +1325,9 @@ snapshot push без ошибки. Тот же паттерн у homepage-ток
 
 Рекомендация: A.
 
-### N-18 ⬜ — [LOW] Reconciled manual-дата = календарный день PT и пропускает локальный сдвиг
+### N-18 ✅ — [LOW] Reconciled manual-дата = календарный день PT и пропускает локальный сдвиг
+
+> Закрыто 14.12.2026, коммит `812ef39`. Решение: вариант A — PT-день принят как канонический «день релиза» (конвенция Steam), изменения поведения нет. Задокументировано: doc-комментарий `realReleaseDateFor` (`lib/manual-release-dates-core.ts`) + пункт в `docs/CODE_OVERVIEW.md`. Поведение уже закреплено тестами: PT-день — `tests/manual-release-date-reconcile.test.ts:12` (L-04 «takes the day in the store zone, not UTC»); пропуск manual в `shiftReleaseDatesToLocal` — `tests/release-time-core.test.ts:147` (manual-игры сохраняют дату). Полный `npm run check` exit 0: 519/519 TS + 41/41 bridge.
 
 **Пример на практике:** реальный релиз 2026-06-01 01:00 UTC = 2026-05-31 18:00 PT. reconcile
 сохраняет 2026-05-31 (PT-день через `realReleaseDateFor`, `STORE_UTC_ZONE =
