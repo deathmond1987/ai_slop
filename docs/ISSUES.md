@@ -1284,7 +1284,9 @@ snapshot push без ошибки. Тот же паттерн у homepage-ток
 
 Рекомендация: A.
 
-### N-16 ⬜ — [LOW] EA-session: возвращённый `steam_api`-результат кэшируется на полный OWNED_TTL вместо negative TTL (агентный репорт)
+### N-16 ✅ — [LOW] EA-session: возвращённый `steam_api`-результат кэшируется на полный OWNED_TTL вместо negative TTL (агентный репорт)
+
+> Закрыто 14.12.2026, коммит `1fb243f`. Решение: вариант A — поведение сначала подтверждено тестом (красный: `steam_api`-результат кэшировался на 600000ms вместо ~60s): `startEarlyAccessSessionBuild` теперь кэширует с `result.ready ? EARLY_ACCESS_OWNED_TTL_MS : EARLY_ACCESS_NEGATIVE_TTL_MS` — все `ready:false` результаты (включая возвращённый билдером `steam_api`, `lib/early-access.ts:124-137`) получают 60-секундный negative TTL вместо 10 минут. Тест: `tests/ea-session-ttl.test.ts` (2 теста: steam_api → negative TTL; ready:true → полный owned TTL как гард от перекоррекции). Полный `npm run check` exit 0: 518/518 TS + 41/41 bridge.
 
 **Пример на практике:** билд EA-сессии возвращает результат `ready:false` c reason
 `steam_api`/partial (не throw) → он кэшируется на полный `EARLY_ACCESS_OWNED_TTL_MS` (~10 мин),
