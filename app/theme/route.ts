@@ -18,7 +18,12 @@ function withSettingsSavedTarget(target: string): string {
 }
 
 export async function POST(req: NextRequest) {
-  const form = await req.formData();
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    return NextResponse.json({ error: "invalid_form" }, { status: 400 });
+  }
   const preference = await setThemePreferenceCookie(String(form.get("theme") ?? ""));
 
   logDebug("theme.saved", {

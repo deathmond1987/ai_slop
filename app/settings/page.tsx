@@ -200,6 +200,11 @@ export default async function SettingsPage({
                 {t("settings.applied")}
               </span>
             )}
+            {savedTarget === "card-scale-failed" && (
+              <span className="settings-applied settings-applied-save settings-applied-failed">
+                {t("settings.save.failed")}
+              </span>
+            )}
             <button type="submit" className="settings-save-btn">
               {t("settings.cardScale.save")}
             </button>
@@ -231,6 +236,11 @@ export default async function SettingsPage({
             {savedTarget === "tz-offset" && (
               <span className="settings-applied settings-applied-save">
                 {t("settings.applied")}
+              </span>
+            )}
+            {savedTarget === "tz-offset-failed" && (
+              <span className="settings-applied settings-applied-save settings-applied-failed">
+                {t("settings.save.failed")}
               </span>
             )}
             <button type="submit" className="settings-save-btn">

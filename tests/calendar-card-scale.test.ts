@@ -188,7 +188,7 @@ test("settings page offers the scale dropdown with the card-scale save target", 
 test("scale route validates input and returns to settings with the applied badge", () => {
   assert.ok(routeSource.includes('normalizeCalendarCardScalePct(form.get("scale"))'));
   assert.ok(routeSource.includes("saveUserCalendarCardScale(session.steamId, pct)"));
-  assert.ok(routeSource.includes('target.search = "?saved=card-scale"'));
+  assert.ok(routeSource.includes('saved ? "card-scale" : "card-scale-failed"'));
 });
 
 test("both dictionaries carry the card scale strings", () => {

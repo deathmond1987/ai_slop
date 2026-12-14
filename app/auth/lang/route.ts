@@ -9,7 +9,12 @@ import { getExternalOrigin } from "@/lib/requestOrigin";
 import { safeBackUrl } from "@/lib/safe-back-url";
 
 export async function POST(req: NextRequest) {
-  const form = await req.formData();
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    return NextResponse.json({ error: "invalid_form" }, { status: 400 });
+  }
   const lang: Lang = String(form.get("lang") ?? "ru") === "en" ? "en" : "ru";
   await setLangPreferenceCookie(lang);
 

@@ -96,7 +96,7 @@ test("settings save maps failed writes to per-card failure targets", () => {
   }
   assert.equal(
     (settingsPageSource.match(/settings-applied-failed/g) ?? []).length,
-    7
+    9
   );
   assert.ok(settingsPageSource.includes('savedTarget === "settings-save-failed"'));
   assert.ok(settingsPageSource.includes('t("settings.save.failed")'));

@@ -1,7 +1,15 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const extensions = [".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", ".json"];
+
+export async function load(url, context, nextLoad) {
+  if (url.startsWith("file:") && url.endsWith(".json")) {
+    const source = `export default ${readFileSync(fileURLToPath(url), "utf8")};`;
+    return { format: "module", source, shortCircuit: true };
+  }
+  return nextLoad(url, context);
+}
 
 export async function resolve(specifier, context, nextResolve) {
   if (specifier === "server-only") {
@@ -35,7 +43,10 @@ export async function resolve(specifier, context, nextResolve) {
   if (specifier.startsWith("@/")) {
     const rootUrl = new URL("../", import.meta.url);
     const relative = specifier.slice(2);
-    const candidates = extensions.map((ext) => new URL(relative + ext, rootUrl));
+    const candidates = [
+      ...extensions.map((ext) => new URL(relative + ext, rootUrl)),
+      new URL(relative, rootUrl),
+    ];
     for (const candidate of candidates) {
       try {
         if (existsSync(fileURLToPath(candidate))) {
