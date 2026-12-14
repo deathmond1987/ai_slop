@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { memo, useCallback, useState, useSyncExternalStore } from "react";
 import { DRAG_MIME } from "./DayDropZone";
 import { consumeDragCancelled, consumeDropHandled, markDragCancelled, resetDropHandled } from "./drag-drop-state";
@@ -11,6 +10,7 @@ import { PriceText } from "./GamePriceText";
 import { GameModal } from "./GameModal";
 import { ReleaseCountdown } from "./ReleaseCountdown";
 import { ReleaseTimeBadge } from "./ReleaseTimeBadge";
+import { useRemoveReleaseDate } from "./use-remove-release-date";
 import { useSetReleaseDate } from "./use-set-release-date";
 import {
   GameCardShell,
@@ -77,26 +77,7 @@ function GameCardBase({
 
   const sourceBadges = buildSourceBadges(game, t);
   const tooltip = game.name;
-  const router = useRouter();
-  const [removing, setRemoving] = useState(false);
-  const clearReleaseDate = async (event?: React.MouseEvent) => {
-    event?.preventDefault();
-    event?.stopPropagation();
-    if (removing) return;
-    setRemoving(true);
-    try {
-      const response = await fetch("/api/release-date", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ appid: game.appid }),
-      });
-      if (response.ok) router.refresh();
-    } catch {
-      // ignore: the date stays until the next successful removal
-    } finally {
-      setRemoving(false);
-    }
-  };
+  const { removing, removeFailed, clearReleaseDate } = useRemoveReleaseDate(game.appid);
   // Touch and mouse users cannot drag out of the calendar, so show an explicit button.
   const removeButton = removableFromCalendar && game.dateSource === "manual" ? (
     <button
@@ -278,6 +259,15 @@ function GameCardBase({
             ) : null}
           </div>
         </div>
+
+        {removeFailed ? (
+          <div
+            role="alert"
+            className="absolute inset-x-1 bottom-1 z-10 rounded bg-red-600 px-2 py-1 text-center text-xs text-white shadow"
+          >
+            {t("calendar.removeFailed")}
+          </div>
+        ) : null}
       </GameCardShell>
 
       {modal}

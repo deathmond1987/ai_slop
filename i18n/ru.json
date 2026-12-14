@@ -246,5 +246,6 @@
   "stats.blacklisted": "В блеклисте",
   "stats.manualDates": "Ручных дат релиза",
   "stats.byYear": "Выходы по годам",
-  "calendar.removeFromCalendar": "Убрать из календаря"
+  "calendar.removeFromCalendar": "Убрать из календаря",
+  "calendar.removeFailed": "Дата не убрана. Попробуйте ещё раз."
 }

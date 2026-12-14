@@ -246,5 +246,6 @@
   "stats.blacklisted": "Blacklisted",
   "stats.manualDates": "Manual release dates",
   "stats.byYear": "Releases by year",
-  "calendar.removeFromCalendar": "Remove from calendar"
+  "calendar.removeFromCalendar": "Remove from calendar",
+  "calendar.removeFailed": "Date not removed. Try again."
 }

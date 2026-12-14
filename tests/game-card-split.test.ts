@@ -6,6 +6,7 @@ const read = (path: string) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 const gameCardSource = read("components/GameCard.tsx");
+const removeHookSource = read("components/use-remove-release-date.ts");
 const gameModalSource = read("components/GameModal.tsx");
 const priceSource = read("components/GamePriceText.tsx");
 const shellSource = read("components/GameCardShell.tsx");
@@ -116,8 +117,15 @@ test("card variant markup and calendar interactions are preserved", () => {
   }
   assert.ok(gameCardSource.includes("DRAG_MIME"));
   assert.ok(gameCardSource.includes("consumeDropHandled"));
-  assert.ok(gameCardSource.includes('method: "DELETE"'));
-  assert.ok(gameCardSource.includes("router.refresh()"));
+  assert.ok(
+    removeHookSource.includes('method: "DELETE"'),
+    "the DELETE flow must live in the removal hook"
+  );
+  assert.ok(removeHookSource.includes("router.refresh()"), "the hook must refresh on success");
+  assert.ok(
+    !gameCardSource.includes('fetch("/api/release-date"'),
+    "the raw DELETE fetch must live in the hook"
+  );
   // Manual calendar entries are recognised by their date source, not a marker flag.
   assert.ok(gameCardSource.includes('game.dateSource === "manual"'));
   assert.ok(gameCardSource.includes('game.dateSource !== "manual"'));
