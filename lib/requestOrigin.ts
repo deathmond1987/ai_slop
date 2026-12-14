@@ -52,8 +52,13 @@ export function shouldUseSecureSessionCookie(headers: Headers): boolean {
   const configuredSecure = isHttpsOrigin(configured);
   if (configuredSecure !== null) return configuredSecure;
 
-  const forwardedProto = headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  if (forwardedProto) return forwardedProto.toLowerCase() === "https";
+  // x-forwarded-proto is attacker-settable on a directly exposed deploy, so
+  // in production the Secure flag comes only from COOKIE_SECURE/AUTH_BASE_URL
+  // above — or from the fail-closed throw in getExternalOriginFromHeaders.
+  if (process.env.NODE_ENV !== "production") {
+    const forwardedProto = headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+    if (forwardedProto) return forwardedProto.toLowerCase() === "https";
+  }
 
   const originSecure = isHttpsOrigin(getExternalOriginFromHeaders(headers));
   if (originSecure !== null) return originSecure;
