@@ -976,7 +976,16 @@ ALS `proxyContext` + `dispatcherCache` plain — при дубляже чанк�
 
 Рекомендация: A (однострочники, конвенция уже есть; проверку из B можно сделать Alongside).
 
-### N-05 ⬜ — [MEDIUM-LOW] Force-refresh wishlist total не перезагружает owned-игры
+### N-05 ✅ — [MEDIUM-LOW] Force-refresh wishlist total не перезагружает owned-игры
+
+> Закрыто 14.12.2026, коммит `c60a45c`. Решение: B (выбор владельца, не рекомендованная A) —
+> в refresh-ветке `ownedAppIdsForSession` перед `getOwnedGames` удаляется owned-ключ
+> (`deleteCacheByExactOrPrefix(ownedCacheKey(steamId, apiKey))`, `lib/wishlist-total-cache.ts:56-59`):
+> cache miss → свежая загрузка с Steam → cacheSet; dedupe (`pendingOwned`) сохранён, экспортировать
+> ничего не пришлось.
+> Тест: `tests/wishlist-total-owned-refresh.test.ts` (красный до патча: после force-refresh count=1 —
+> купленная игра остаётся в сумме, owned-кэш не тронут; зелёный после: count=0 и owned-кэш
+> перезалит со Steam; полный `npm run check` exit 0: 489/489 TS + 41/41 bridge).
 
 **Пример на практике:** пользователь купил игру из вишлиста и нажал «Refresh» у счётчика.
 Force-путь перезагружает aggregate и wishlist, но owned-множество идёт через
