@@ -113,19 +113,31 @@ export function dispatcherCacheKey(settings: ProxySettings): string {
   return createHash("sha256").update(proxySettingsToUrl(settings)).digest("hex");
 }
 
-function getProxyDispatcher(settings: ProxySettings): Dispatcher | undefined {
+function buildProxyDispatcher(settings: ProxySettings): Dispatcher {
+  const uri = proxySettingsToUrl(settings);
+  return settings.scheme === "socks5" || settings.scheme === "socks5h"
+    ? new Socks5ProxyAgent(uri)
+    : // proxyTunnel:false sends http:// targets as absolute-form requests
+      // (widely supported); https:// targets still use CONNECT tunneling.
+      new ProxyAgent({ uri, proxyTunnel: false });
+}
+
+let dispatcherBuilder: (settings: ProxySettings) => Dispatcher = buildProxyDispatcher;
+
+// test-only seam: swaps the dispatcher builder so tests can force a build failure.
+export function setProxyDispatcherBuilderForTests(
+  builder?: ((settings: ProxySettings) => Dispatcher) | null
+): void {
+  dispatcherBuilder = builder ?? buildProxyDispatcher;
+}
+
+function getProxyDispatcher(settings: ProxySettings): Dispatcher {
   const key = dispatcherCacheKey(settings);
   const cached = dispatcherCache.get(key);
   if (cached) return cached;
 
   try {
-    const uri = proxySettingsToUrl(settings);
-    const dispatcher =
-      settings.scheme === "socks5" || settings.scheme === "socks5h"
-        ? new Socks5ProxyAgent(uri)
-        : // proxyTunnel:false sends http:// targets as absolute-form requests
-          // (widely supported); https:// targets still use CONNECT tunneling.
-          new ProxyAgent({ uri, proxyTunnel: false });
+    const dispatcher = dispatcherBuilder(settings);
     dispatcherCache.set(key, dispatcher);
     logDebug("proxy.dispatcher.built", { scheme: settings.scheme, hostname: settings.hostname });
     return dispatcher;
@@ -134,11 +146,15 @@ function getProxyDispatcher(settings: ProxySettings): Dispatcher | undefined {
       scheme: settings.scheme,
       error: sanitizeDebugError(error),
     });
-    return undefined;
+    throw new Error("proxy_dispatcher_unavailable", { cause: error });
   }
 }
 
-/** fetch() with the current request's proxy dispatcher applied, when one is set. */
+/**
+ * fetch() with the current request's proxy dispatcher applied, when one is set.
+ * Fail-closed: a configured proxy whose dispatcher cannot be built throws
+ * instead of falling back to a direct fetch (the user's IP must not leak).
+ */
 export async function proxiedFetch(
   input: string | URL,
   init?: RequestInit
@@ -147,7 +163,5 @@ export async function proxiedFetch(
   if (!settings) return fetch(input, init);
 
   const dispatcher = getProxyDispatcher(settings);
-  if (!dispatcher) return fetch(input, init);
-
   return fetch(input, { ...init, dispatcher } as RequestInit);
 }

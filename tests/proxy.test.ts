@@ -8,9 +8,11 @@ register(new URL("./ts-extension-resolver.mjs", import.meta.url).href, import.me
 const {
   composeProxyUrl,
   normalizeProxyUrl,
+  proxiedFetch,
   proxySettingsToUrl,
   runWithProxyContext,
   currentProxySettings,
+  setProxyDispatcherBuilderForTests,
 } = await import("../lib/proxy.ts");
 
 test("normalizeProxyUrl parses socks5 with credentials", () => {
@@ -119,6 +121,46 @@ test("nested proxy contexts let the inner one win", async () => {
     });
     assert.equal(currentProxySettings()?.hostname, "outer");
   });
+});
+
+test("N-10: proxiedFetch fails closed when the dispatcher build fails", async () => {
+  const originalFetch = globalThis.fetch;
+  let directCalls = 0;
+  globalThis.fetch = (async () => {
+    directCalls += 1;
+    return new Response("ok");
+  }) as typeof fetch;
+  setProxyDispatcherBuilderForTests(() => {
+    throw new Error("boom");
+  });
+  try {
+    await assert.rejects(
+      runWithProxyContext("socks5://failclosed-test-host:1080", () =>
+        proxiedFetch("https://example.com/x")
+      ),
+      /proxy_dispatcher_unavailable/
+    );
+    assert.equal(directCalls, 0);
+  } finally {
+    setProxyDispatcherBuilderForTests(null);
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("N-10: proxiedFetch fetches directly when no proxy is configured", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return new Response("ok");
+  }) as typeof fetch;
+  try {
+    const response = await proxiedFetch("https://example.com/x");
+    assert.equal(calls, 1);
+    assert.equal(response.status, 200);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 const { isAllowedImageUrl, proxyImageUrl } = await import("../lib/image-url.ts");
 
