@@ -1127,7 +1127,18 @@ Drift уходит в timed DTSTART (ICS → Google), ReleaseCountdown и ото
 
 Рекомендация: B (A — инвазивный рефактор нескольких call sites).
 
-### N-10 ⬜ — [MEDIUM-LOW] `proxiedFetch` fail-open: прокси-настройка есть, запросы уходят напрямую
+### N-10 ✅ — [MEDIUM-LOW] `proxiedFetch` fail-open: прокси-настройка есть, запросы уходят напрямую
+
+> Закрыто 14.12.2026, коммит `83adb08`. Решение: A (fail-closed, выбор владельца; рекомендация
+> карточки тоже была A). `getProxyDispatcher` (`lib/proxy.ts`) при сбое построения теперь бросает
+> `proxy_dispatcher_unavailable` (с `cause`) вместо возврата undefined; fallthrough в `proxiedFetch`
+> (`if (!dispatcher) return fetch(input, init)`) удалён. Билдер вынесен в `buildProxyDispatcher` +
+> test-seam `setProxyDispatcherBuilderForTests` (помечен по конвенции репозитория). Поведение:
+> прокси настроен и диспетчер не построен → запрос видимo падает (500/ошибка экшена/лог бриджа),
+> Steam-запросы не уходят с реальным IP; без прокси — прямой fetch как раньше.
+> Тест: `tests/proxy.test.ts` — 2 теста N-10 (fail-closed: билдер бросает → rejects, мок-fetch не
+> вызван; guard без прокси: прямой fetch), красный подтверждён до фикса; полный `npm run check`
+> exit 0: 500/500 TS + 41/41 bridge.
 
 **Пример на практике:** пользователь настроил proxy специально, чтобы скрыть IP/регион от Steam.
 `new ProxyAgent(...)`/`Socks5ProxyAgent(...)` бросает исключение (edge-case URI, исчерпание
