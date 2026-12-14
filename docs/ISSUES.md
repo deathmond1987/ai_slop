@@ -1092,7 +1092,22 @@ Drift уходит в timed DTSTART (ICS → Google), ReleaseCountdown и ото
 
 Рекомендация: A.
 
-### N-09 ⬜ — [MEDIUM-LOW] «Today» считается в UTC, а карточки расставлены в таймзоне пользователя
+### N-09 ✅ — [MEDIUM-LOW] «Today» считается в UTC, а карточки расставлены в таймзоне пользователя
+
+> Закрыто 14.12.2026, коммит `84f8408`. Решение: A — полная локализация (выбор владельца;
+> рекомендация карточки была B). `todayISO(tz?)` (`lib/calendar.ts`) берёт локальную дату
+> через `localDateFromTs(Date.now()/1000, tz)`, без tz — как раньше UTC; `parseMonth(raw, tz?)`
+> + `defaultMonth` (`lib/display-mode-core.ts`) — дефолтный месяц и верхняя граница окна по
+> локальному «сегодня»; `MonthTodayLink` получил prop `tz` (`components/MonthNav.tsx`);
+> `CalendarFeed` передаёт tz в ring и в ссылку; `app/calendar/page.tsx` резолвит tz до
+> `parseMonth(sp.month, tz)`; `collectUpcoming` — `options.tz` (`lib/upcoming.ts`),
+> `collectCalendarFeed` прокидывает tz; `getHomeStats(session, tz?)` + `app/api/home/route.ts`
+> резолвит tz; `getWishlistTotalForSession` — `options.tz` (ключ агрегат-канша совпадает с
+> `collectUpcoming`), tz прокидывают `AppHeader` и `app/api/wishlist-total/route.ts`.
+> Тест: `tests/today-localized.test.ts` (todayISO: UTC без tz / Auckland offset+IANA —
+> 2026-05-31T13:00Z → «2026-06-01», симметрия LA; parseMonth: локальный дефолт + окно;
+> сквозная передача tz), `tests/next-headers-stub.mjs` + resolver для route-тестов,
+> ассерт `calendar-side-panel` обновлён; полный `npm run check` exit 0: 498/498 TS + 41/41 bridge.
 
 **Пример на практике:** пользователь Auckland (UTC+12/13). Момент 2026-05-31T13:00Z =
 2026-06-01 01:00 local. `todayISO()` = «2026-05-31» (UTC): today-ring подсвечивает 31 мая,
