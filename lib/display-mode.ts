@@ -15,6 +15,7 @@ export {
   calendarSideQueryValue,
   monthFromFormData,
   viewFromFormData,
+  sideFromFormData,
   type CalendarView,
   type CalendarSide,
 } from "./display-mode-core";

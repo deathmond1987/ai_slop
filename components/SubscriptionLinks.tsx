@@ -13,6 +13,7 @@ export function SubscriptionLinks({
   subscriptionOpenPath,
   monthValue,
   view,
+  side,
 }: {
   t: (key: string) => string;
   stackedButton: string;
@@ -22,6 +23,7 @@ export function SubscriptionLinks({
   subscriptionOpenPath?: string;
   monthValue: string;
   view: string;
+  side: string;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -57,6 +59,7 @@ export function SubscriptionLinks({
       <form action={revokeCalendarFeedLink} className="w-full">
         <input type="hidden" name="month" value={monthValue} />
         <input type="hidden" name="view" value={view} />
+        <input type="hidden" name="side" value={side} />
         <button type="submit" className={`${stackedButton} text-red-600`}>
           {t("calendar.feed.revoke")}
         </button>
@@ -70,17 +73,20 @@ export function FeedCreateActions({
   stackedButton,
   monthValue,
   view,
+  side,
 }: {
   t: (key: string) => string;
   stackedButton: string;
   monthValue: string;
   view: string;
+  side: string;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
       <form action={createCalendarFeedLink} className="w-full">
         <input type="hidden" name="month" value={monthValue} />
         <input type="hidden" name="view" value={view} />
+        <input type="hidden" name="side" value={side} />
         <button type="submit" className={stackedButton}>
           {t("calendar.subscribe.create")}
         </button>

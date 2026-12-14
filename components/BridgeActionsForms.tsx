@@ -10,10 +10,12 @@ export function BridgeActionsForms({
   t,
   monthValue,
   view,
+  side,
 }: {
   t: (key: string) => string;
   monthValue: string;
   view: string;
+  side: string;
 }) {
   const smallFormButton = borderedButtonClass;
   return (
@@ -21,6 +23,7 @@ export function BridgeActionsForms({
       <form action={syncBridgeNowAction} className="w-full">
         <input type="hidden" name="month" value={monthValue} />
         <input type="hidden" name="view" value={view} />
+        <input type="hidden" name="side" value={side} />
         <PendingSubmitButton
           label={t("calendar.bridge.status.syncNow")}
           className={`${smallFormButton} w-full inline-flex items-center justify-center gap-1 disabled:opacity-60`}
@@ -29,6 +32,7 @@ export function BridgeActionsForms({
       <form action={redeployBridgeAction} className="w-full">
         <input type="hidden" name="month" value={monthValue} />
         <input type="hidden" name="view" value={view} />
+        <input type="hidden" name="side" value={side} />
         <PendingSubmitButton
           label={t("calendar.bridge.status.redeploy")}
           className={`${smallFormButton} w-full inline-flex items-center justify-center gap-1 disabled:opacity-60`}
@@ -37,6 +41,7 @@ export function BridgeActionsForms({
       <form action={disconnectBridgeAction} className="w-full">
         <input type="hidden" name="month" value={monthValue} />
         <input type="hidden" name="view" value={view} />
+        <input type="hidden" name="side" value={side} />
         <button
           type="submit"
           className={`${smallFormButton} w-full inline-flex items-center justify-center text-red-600`}

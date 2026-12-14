@@ -87,8 +87,9 @@ test("calendar form-data helpers live in display-mode-core", () => {
   assert.ok(read("../lib/display-mode.ts").includes("monthFromFormData"));
   for (const file of ["../app/actions/bridge.ts", "../app/actions/calendar-feed.ts"]) {
     const source = read(file);
-    assert.ok(
-      source.includes('import { monthFromFormData, viewFromFormData } from "@/lib/display-mode"'),
+    assert.match(
+      source,
+      /import \{[^}]*monthFromFormData[^}]*\} from "@\/lib\/display-mode"/,
       file
     );
     assert.ok(!source.includes("function monthFromFormData"), file);

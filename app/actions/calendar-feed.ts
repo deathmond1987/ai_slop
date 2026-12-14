@@ -8,7 +8,7 @@ import {
 } from "@/lib/auth-store";
 import { notifyBridgeRevocation, pushCalendarSnapshot } from "@/lib/calendar-bridge";
 import { logDebug } from "@/lib/debug";
-import { monthFromFormData, viewFromFormData } from "@/lib/display-mode";
+import { monthFromFormData, sideFromFormData, viewFromFormData } from "@/lib/display-mode";
 import { requireSteamSession } from "@/lib/session";
 
 function redirectFeedLink(
@@ -20,6 +20,8 @@ function redirectFeedLink(
   const month = monthFromFormData(formData);
   if (month) params.set("month", month);
   params.set("view", viewFromFormData(formData));
+  const side = sideFromFormData(formData);
+  if (side) params.set("side", side);
   if (openGoogle) params.set("openGoogle", "1");
   redirect(`/calendar?${params.toString()}`);
 }

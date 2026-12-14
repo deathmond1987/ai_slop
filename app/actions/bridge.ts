@@ -22,7 +22,7 @@ import {
   saveBridgeDeployment,
 } from "@/lib/bridge-store";
 import { logDebug } from "@/lib/debug";
-import { monthFromFormData, viewFromFormData } from "@/lib/display-mode";
+import { monthFromFormData, sideFromFormData, viewFromFormData } from "@/lib/display-mode";
 import { processSingleton } from "@/lib/process-singleton";
 import { runWithProxyContext } from "@/lib/proxy";
 import { requireSteamSession } from "@/lib/session";
@@ -31,7 +31,11 @@ function redirectBridge(status: string, formData?: FormData): never {
   const params = new URLSearchParams({ bridge: status });
   const month = formData ? monthFromFormData(formData) : undefined;
   if (month) params.set("month", month);
-  if (formData) params.set("view", viewFromFormData(formData));
+  if (formData) {
+    params.set("view", viewFromFormData(formData));
+    const side = sideFromFormData(formData);
+    if (side) params.set("side", side);
+  }
   redirect(`/calendar?${params.toString()}`);
 }
 

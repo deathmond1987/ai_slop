@@ -123,6 +123,7 @@ export default async function CalendarPage({
             googleUrl={googleUrl}
             monthValue={monthValue}
             view={view}
+            side={side}
             feedStatus={feedStatus}
             bridge={bridgeStatus}
             bridgeFlash={bridgeFlash}

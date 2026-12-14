@@ -30,11 +30,13 @@ interface BridgeDeployFormLabels {
 export function BridgeDeployForm({
   monthValue,
   view,
+  side,
   labels,
   defaultOpen = false,
 }: {
   monthValue: string;
   view: string;
+  side: string;
   labels: BridgeDeployFormLabels;
   defaultOpen?: boolean;
 }) {
@@ -66,6 +68,7 @@ export function BridgeDeployForm({
         <form action={deployBridgeAction} className="flex flex-col gap-2">
           <input type="hidden" name="month" value={monthValue} />
           <input type="hidden" name="view" value={view} />
+          <input type="hidden" name="side" value={side} />
           <label className={labelClass}>
             <span className="opacity-70">{labels.domain}</span>
             <input

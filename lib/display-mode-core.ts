@@ -33,6 +33,12 @@ export function viewFromFormData(formData: FormData): CalendarView {
   return parseView(typeof raw === "string" ? raw : undefined) ?? "grid";
 }
 
+export function sideFromFormData(formData: FormData): string | undefined {
+  const raw = formData.get("side");
+  if (typeof raw !== "string") return undefined;
+  return calendarSideQueryValue(parseCalendarSide(raw));
+}
+
 const MONTH_MIN_YEAR = 1970;
 const MONTH_MAX_YEARS_AHEAD = 50;
 

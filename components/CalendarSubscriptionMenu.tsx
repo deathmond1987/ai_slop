@@ -8,6 +8,7 @@ import { buildBridgeStatusSection } from "@/components/bridge-status-section";
 import { getBridgeEvents, type BridgeEvent, type BridgeStatus } from "@/lib/bridge-store";
 import { checkBridgeHealth, fetchBridgeFeedStats } from "@/lib/calendar-bridge";
 import { webcalFeedUrl } from "@/lib/calendar-feed-link";
+import { calendarSideQueryValue, type CalendarSide } from "@/lib/display-mode";
 import { getT } from "@/lib/i18n";
 
 const BRIDGE_ERROR_STATUSES = new Set([
@@ -50,6 +51,7 @@ export async function CalendarSubscriptionMenu({
   googleUrl,
   monthValue,
   view,
+  side,
   feedStatus,
   bridge,
   bridgeFlash,
@@ -62,6 +64,7 @@ export async function CalendarSubscriptionMenu({
   googleUrl?: string;
   monthValue: string;
   view: string;
+  side: CalendarSide;
   feedStatus?: string;
   bridge?: BridgeStatus;
   bridgeFlash?: string;
@@ -75,7 +78,8 @@ export async function CalendarSubscriptionMenu({
   ]);
   const borderedLink = borderedButtonClass;
   const stackedButton = `${borderedLink} flex w-full items-center justify-center`;
-  const calendarBackPath = `/calendar?month=${encodeURIComponent(monthValue)}&view=${encodeURIComponent(view)}`;
+  const sideQuery = calendarSideQueryValue(side);
+  const calendarBackPath = `/calendar?month=${encodeURIComponent(monthValue)}&view=${encodeURIComponent(view)}&side=${encodeURIComponent(sideQuery)}`;
   const subscriptionOpenPath = feedPath ? `${feedPath}&open=1` : undefined;
   const feedFlash =
     feedStatus === "created" ? (
@@ -120,12 +124,13 @@ export async function CalendarSubscriptionMenu({
     statusInfo: bridgeStatusInfo,
   } = buildBridgeStatusSection({ bridge, bridgeHealth, bridgeFeedStats, t });
   const bridgeActionsNode = bridge?.configured ? (
-    <BridgeActionsForms t={t} monthValue={monthValue} view={view} />
+    <BridgeActionsForms t={t} monthValue={monthValue} view={view} side={sideQuery} />
   ) : null;
   const bridgeSection = bridge?.configured ? null : (
     <BridgeDeployForm
       monthValue={monthValue}
       view={view}
+      side={sideQuery}
       defaultOpen={Boolean(bridgeFlash && BRIDGE_ERROR_STATUSES.has(bridgeFlash))}
       labels={{
         title: t("calendar.bridge.deploy.title"),
@@ -180,6 +185,7 @@ export async function CalendarSubscriptionMenu({
         subscriptionOpenPath={subscriptionOpenPath}
         monthValue={monthValue}
         view={view}
+        side={sideQuery}
       />
     </>
   ) : (
@@ -193,6 +199,7 @@ export async function CalendarSubscriptionMenu({
         stackedButton={stackedButton}
         monthValue={monthValue}
         view={view}
+        side={sideQuery}
       />
     </>
   );
