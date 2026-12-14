@@ -18,7 +18,7 @@ import {
 } from "./steam-core";
 import { WISHLIST_CACHE_PREFIX } from "./wishlist-cache-core";
 import { earlyAccessOwnedCachePrefix } from "./early-access-core.ts";
-import { getStatementRow, runStatement } from "./sqlite";
+import { getStatementRow, runStatement, withTransaction } from "./sqlite";
 import { normalizeCalendarBgBlurPct } from "./calendar-bg-blur";
 import { normalizeCalendarCardScalePct } from "./calendar-card-scale";
 import { normalizeTzOffsetMinutes } from "./release-time-core";
@@ -586,20 +586,15 @@ export async function createCalendarFeedToken(steamId: string): Promise<string |
   const ok = await ensureUserRow({ steamId });
   if (!ok) return undefined;
 
-  await runStatement(DELETE_FEED_SQL, steamId);
-
   const token = randomBytes(24).toString("base64url");
   const tokenCipher = await encryptString(token);
   const now = Date.now();
 
-  const inserted = await runStatement(
-    INSERT_FEED_SQL,
-    hashToken(token),
-    steamId,
-    tokenCipher,
-    now,
-    now
-  );
+  const inserted = await withTransaction((db) => {
+    db.prepare(DELETE_FEED_SQL).run(steamId);
+    db.prepare(INSERT_FEED_SQL).run(hashToken(token), steamId, tokenCipher, now, now);
+    return true;
+  });
 
   return inserted ? token : undefined;
 }
@@ -623,20 +618,15 @@ export async function createHomepageApiToken(steamId: string): Promise<string | 
   const ok = await ensureUserRow({ steamId });
   if (!ok) return undefined;
 
-  await runStatement(DELETE_HP_SQL, steamId);
-
   const token = randomBytes(24).toString("base64url");
   const tokenCipher = await encryptString(token);
   const now = Date.now();
 
-  const inserted = await runStatement(
-    INSERT_HP_SQL,
-    hashToken(token),
-    steamId,
-    tokenCipher,
-    now,
-    now
-  );
+  const inserted = await withTransaction((db) => {
+    db.prepare(DELETE_HP_SQL).run(steamId);
+    db.prepare(INSERT_HP_SQL).run(hashToken(token), steamId, tokenCipher, now, now);
+    return true;
+  });
 
   return inserted ? token : undefined;
 }
