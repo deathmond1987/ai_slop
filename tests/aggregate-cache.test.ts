@@ -7,7 +7,7 @@ import {
   UPCOMING_CACHE_TTL_MS,
   UPCOMING_STALE_HARD_TTL_MS,
   unwrapUpcomingCacheEntry,
-  upcomingCacheKeyFromContext,
+  upcomingCacheKey,
   upcomingCacheKeyFromHashes,
   upcomingStoreCcHash,
   wrapUpcomingCacheEntry,
@@ -28,6 +28,21 @@ function fixtureFor(source: string, warnings: string[] = []): Fixture {
 
 function contextFor(overrides: Partial<UpcomingCacheContext> = {}): UpcomingCacheContext {
   return { steamId, today, ...overrides };
+}
+
+function keyFromContext(context: UpcomingCacheContext): string {
+  return upcomingCacheKey(
+    {
+      steamId: context.steamId,
+      apiKey: context.apiKey ?? undefined,
+      storeCc: context.storeCc ?? undefined,
+    },
+    context.today
+  );
+}
+
+function keyFor(overrides: Partial<UpcomingCacheContext> = {}): string {
+  return keyFromContext(contextFor(overrides));
 }
 
 function createCacheFixture() {
@@ -82,15 +97,15 @@ test("aggregate cache key uses stable short hashes and today", () => {
 
 test("aggregate cache context keys normalize saved, null and undefined settings keys", () => {
   assert.equal(
-    upcomingCacheKeyFromContext(contextFor()),
+    keyFor(),
     upcomingCacheKeyFromHashes(steamId, "none", today)
   );
   assert.equal(
-    upcomingCacheKeyFromContext(contextFor({ apiKey: null })),
+    keyFor({ apiKey: null }),
     upcomingCacheKeyFromHashes(steamId, "none", today)
   );
   assert.equal(
-    upcomingCacheKeyFromContext(contextFor({ apiKey: "steam-key" })),
+    keyFor({ apiKey: "steam-key" }),
     upcomingCacheKeyFromHashes(steamId, shortHash("steam-key"), today)
   );
 });
@@ -122,7 +137,7 @@ test("keyless public and private wishlist states use the same aggregate cache ke
     },
   });
 
-  const keylessKey = upcomingCacheKeyFromContext(contextFor());
+  const keylessKey = keyFor();
 
   assert.deepEqual(publicResult, fixtureFor("public-wishlist"));
   assert.deepEqual(privateResult, publicResult);
@@ -163,8 +178,8 @@ test("missing and saved API keys use different aggregate cache entries", async (
     },
   });
 
-  const missingKey = upcomingCacheKeyFromContext(contextFor());
-  const savedKey = upcomingCacheKeyFromContext(contextFor({ apiKey: "steam-key" }));
+  const missingKey = keyFor();
+  const savedKey = keyFor({ apiKey: "steam-key" });
 
   assert.deepEqual(missing, fixtureFor("missing-api", ["noApiKey"]));
   assert.deepEqual(saved, fixtureFor("saved-api"));
@@ -213,7 +228,7 @@ test("month and view changes reuse aggregate cache because they are render-only 
   const pending = new Map<string, Promise<Fixture>>();
   let calls = 0;
   const context = contextFor({ apiKey: "steam-key" });
-  const key = upcomingCacheKeyFromContext(context);
+  const key = keyFromContext(context);
 
   assert.ok(!key.includes("2026-12"));
   assert.ok(!key.includes("grid"));
@@ -325,20 +340,20 @@ test("aggregate cache keys include normalized storeCc only when present", () => 
   assert.equal(upcomingStoreCcHash("invalid"), undefined);
 
   assert.equal(
-    upcomingCacheKeyFromContext(contextFor({ storeCc: null })),
+    keyFor({ storeCc: null }),
     upcomingCacheKeyFromHashes(steamId, "none", today)
   );
   assert.equal(
-    upcomingCacheKeyFromContext(contextFor({ storeCc: "DE" })),
+    keyFor({ storeCc: "DE" }),
     upcomingCacheKeyFromHashes(steamId, "none", today, shortHash("de"))
   );
   assert.notEqual(
-    upcomingCacheKeyFromContext(contextFor({ storeCc: "DE" })),
-    upcomingCacheKeyFromContext(contextFor())
+    keyFor({ storeCc: "DE" }),
+    keyFor()
   );
   assert.notEqual(
-    upcomingCacheKeyFromContext(contextFor({ storeCc: "DE" })),
-    upcomingCacheKeyFromContext(contextFor({ storeCc: "FR" }))
+    keyFor({ storeCc: "DE" }),
+    keyFor({ storeCc: "FR" })
   );
 });
 
@@ -377,15 +392,15 @@ test("storeCc changes aggregate cache entries and null returns to default cache 
   assert.notEqual(deCache, frCache);
   assert.equal(calls, 3);
   assert.equal(
-    cachedFixture(cache, upcomingCacheKeyFromContext(contextFor())),
+    cachedFixture(cache, keyFor()),
     defaultCache
   );
   assert.equal(
-    cachedFixture(cache, upcomingCacheKeyFromContext(contextFor({ storeCc: "DE" }))),
+    cachedFixture(cache, keyFor({ storeCc: "DE" })),
     deCache
   );
   assert.equal(
-    cachedFixture(cache, upcomingCacheKeyFromContext(contextFor({ storeCc: "FR" }))),
+    cachedFixture(cache, keyFor({ storeCc: "FR" })),
     frCache
   );
 });
@@ -394,7 +409,7 @@ test("fresh aggregate is served without triggering a background refresh", async 
   const cache = createCacheFixture();
   const pending = new Map<string, Promise<Fixture>>();
   const context = contextFor();
-  const key = upcomingCacheKeyFromContext(context);
+  const key = keyFromContext(context);
   cache.values.set(
     key,
     wrapUpcomingCacheEntry(fixtureFor("fresh"), UPCOMING_CACHE_TTL_MS)
@@ -422,7 +437,7 @@ test("stale aggregate is served immediately while background refresh updates the
   const cache = createCacheFixture();
   const pending = new Map<string, Promise<Fixture>>();
   const context = contextFor({ apiKey: "steam-key" });
-  const key = upcomingCacheKeyFromContext(context);
+  const key = keyFromContext(context);
   seedStaleAggregate(cache, key, fixtureFor("stale"), Date.now() - 600_000);
 
   let factoryCalls = 0;
@@ -472,7 +487,7 @@ test("background refresh failure keeps serving the stale aggregate and reports t
   const cache = createCacheFixture();
   const pending = new Map<string, Promise<Fixture>>();
   const context = contextFor();
-  const key = upcomingCacheKeyFromContext(context);
+  const key = keyFromContext(context);
   seedStaleAggregate(cache, key, fixtureFor("stale"), Date.now() - 600_000);
 
   const errors: unknown[] = [];
@@ -519,7 +534,7 @@ test("background refresh failure keeps serving the stale aggregate and reports t
 test("stale aggregate without pending map still refreshes in background", async () => {
   const cache = createCacheFixture();
   const context = contextFor();
-  const key = upcomingCacheKeyFromContext(context);
+  const key = keyFromContext(context);
   seedStaleAggregate(cache, key, fixtureFor("stale"), Date.now() - 600_000);
 
   let factoryCalls = 0;

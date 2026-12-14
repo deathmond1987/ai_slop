@@ -63,6 +63,7 @@ function parseRetryAfterMs(value: string | null | undefined): number | undefined
   return Math.round(seconds * 1000);
 }
 
+// test-only seam: clears the module-level rate-limit state between tests.
 export function resetSteamStoreRateLimitState(): void {
   storeRateLimitStates.clear();
 }

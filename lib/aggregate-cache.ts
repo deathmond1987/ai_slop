@@ -114,15 +114,6 @@ export function upcomingCacheKeyFromHashes(
   return storeCcHash ? `${base}:${storeCcHash}` : base;
 }
 
-export function upcomingCacheKeyFromContext(context: UpcomingCacheContext): string {
-  return upcomingCacheKeyFromHashes(
-    context.steamId,
-    shortHash(context.apiKey),
-    context.today,
-    upcomingStoreCcHash(context.storeCc)
-  );
-}
-
 export function upcomingCacheKey(
   session: Pick<IdentifiedSession, "steamId" | "apiKey" | "storeCc">,
   today: string

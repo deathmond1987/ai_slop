@@ -175,6 +175,7 @@ export function configureAppDetailsRetry(nextHandlers: AppDetailsRetryHandlers):
   refreshStats();
 }
 
+// test-only seam: clears retry timers, queue and state between tests.
 export function resetAppDetailsRetry(): void {
   clearTimer();
   retryEntries.clear();

@@ -37,7 +37,7 @@ const { createDbSession, destroyDbSession, saveUserSettings } = await import("..
 const { todayISO } = await import("../lib/calendar.ts");
 const { cacheGet, cacheSet } = await import("../lib/cache-store.ts");
 const {
-  upcomingCacheKeyFromContext,
+  upcomingCacheKey,
   wrapUpcomingCacheEntry,
   UPCOMING_STALE_HARD_TTL_MS,
 } = await import("../lib/aggregate-cache.ts");
@@ -662,12 +662,10 @@ async function main() {
 
   const seeded = new Set();
   for (const releaseDate of dateRange(today)) {
-    const key = upcomingCacheKeyFromContext({
-      steamId,
-      apiKey: undefined,
-      storeCc: undefined,
-      today: releaseDate,
-    });
+    const key = upcomingCacheKey(
+      { steamId, apiKey: undefined, storeCc: undefined },
+      releaseDate
+    );
     if (seeded.has(key)) continue;
     seeded.add(key);
 

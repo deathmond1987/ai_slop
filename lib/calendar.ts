@@ -157,13 +157,6 @@ export function todayISO(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-export function parseISO(s: string): Date | null {
-  if (!s) return null;
-  const d = new Date(s + "T00:00:00Z");
-  if (Number.isNaN(d.getTime())) return null;
-  return d;
-}
-
 export function shiftMonth(year: number, month1: number, delta: number) {
   const d = new Date(Date.UTC(year, month1 - 1 + delta, 1));
   return { year: d.getUTCFullYear(), month1: d.getUTCMonth() + 1 };

@@ -7,7 +7,6 @@ import {
   buildDateGroups,
   buildMonthGrid,
   buildYearGroups,
-  parseISO,
   startOfMonthUTC,
   shiftMonth,
 } from "../lib/calendar.ts";
@@ -114,9 +113,6 @@ test("combined release groups put year-only games after exact dates in the same 
 
 test("calendar date helpers parse UTC month starts and shift months across year boundaries", () => {
   assert.equal(startOfMonthUTC(2027, 1).toISOString(), "2027-01-01T00:00:00.000Z");
-  assert.deepEqual(parseISO("2027-01-15")?.toISOString(), "2027-01-15T00:00:00.000Z");
-  assert.equal(parseISO("2027-13-01"), null);
-  assert.equal(parseISO(""), null);
   assert.deepEqual(shiftMonth(2026, 12, 1), { year: 2027, month1: 1 });
   assert.deepEqual(shiftMonth(2027, 1, -1), { year: 2026, month1: 12 });
 });
