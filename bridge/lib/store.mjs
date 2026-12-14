@@ -34,7 +34,9 @@ export function openStore(dbPath, options = {}) {
      FROM feeds WHERE token_hash = ?`
   );
   const deleteFeedByHash = db.prepare("DELETE FROM feeds WHERE token_hash = ?");
-  const purgeExpired = db.prepare("DELETE FROM feeds WHERE updated_at < ?");
+  const purgeExpired = db.prepare(
+    `DELETE FROM feeds WHERE COALESCE(last_fetched_at, last_google_fetched_at, updated_at) < ?`
+  );
   const countFeeds = db.prepare("SELECT COUNT(*) AS count FROM feeds");
   const latestUpdate = db.prepare("SELECT MAX(updated_at) AS updated_at FROM feeds");
   const markFeedFetched = db.prepare("UPDATE feeds SET last_fetched_at = ? WHERE token_hash = ?");

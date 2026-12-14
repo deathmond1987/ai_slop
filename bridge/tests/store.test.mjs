@@ -67,6 +67,27 @@ describe("bridge store", () => {
     store.deleteFeed(hash("fresh-feed"));
   });
 
+  it("keeps feeds fetched recently even when the last ingest is older than the ttl", () => {
+    const now = clock.value;
+    const stale = now - 90 * 86_400_000;
+
+    store.upsertFeed(hash("read-stale"), "BEGIN:VCALENDAR\r\nEND:VCALENDAR", null, stale);
+    store.markFeedFetched(hash("read-stale"), now - 3_600_000);
+
+    store.upsertFeed(hash("google-stale"), "BEGIN:VCALENDAR\r\nEND:VCALENDAR", null, stale);
+    store.markGoogleFeedFetched(hash("google-stale"), now - 3_600_000);
+
+    store.upsertFeed(hash("dead-stale"), "BEGIN:VCALENDAR\r\nEND:VCALENDAR", null, stale);
+
+    const removed = store.purgeExpired(60 * 86_400_000, now);
+    assert.equal(removed, 1);
+    assert.ok(store.getFeed(hash("read-stale")));
+    assert.ok(store.getFeed(hash("google-stale")));
+    assert.equal(store.getFeed(hash("dead-stale")), undefined);
+    store.deleteFeed(hash("read-stale"));
+    store.deleteFeed(hash("google-stale"));
+  });
+
   it("counts feeds and tracks the latest ingest time", () => {
     const countBefore = store.countFeeds();
     const stamp = clock.value + 10_000;
