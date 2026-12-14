@@ -1365,7 +1365,9 @@ hash) return "unchanged"` недостижим (кроме совпадения 
 
 Рекомендация: A (если dedupe нужен) или B (если нет).
 
-### N-20 ⬜ — [LOW-MEDIUM] GameCard: × и drag-out глотают провал DELETE без фидбека
+### N-20 ✅ — [LOW-MEDIUM] GameCard: × и drag-out глотают провал DELETE без фидбека
+
+> Закрыто 14.12.2026, коммит `fb9e863`. Решение: вариант A — по образцу L-09: DELETE-поток вынесен в хук `components/use-remove-release-date.ts` (состояния `removing`/`removeFailed`, сброс ошибки на ретраи, `router.refresh()` только на success); карточка рендерит inline-баннер `role="alert"` с ключом `calendar.removeFailed` (en+ru). Заодно убран неиспользуемый параметр `event?` у `clearReleaseDate` (ни один вызов его не передавал; кнопка и drag-out делают preventDefault/stopPropagation сами). `tests/game-card-split.test.ts` переведён на проверку хука (прецедент L-09: raw-fetch живёт в хелпере), GameCard 277 < 300 строк. Тест: `tests/gamecard-remove-failed.test.ts` (3 теста). Полный `npm run check` exit 0: 525/525 TS + 41/41 bridge.
 
 **Пример на практике:** пользователь жмёт × на manual-карточке (или тащит её из календаря):
 `DELETE /api/release-date` возвращает 400 (store-ошибка — роут намеренно 400-ит, коммит `5205e25`)
