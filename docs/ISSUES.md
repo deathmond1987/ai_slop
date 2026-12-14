@@ -1063,7 +1063,18 @@ Force-путь перезагружает aggregate и wishlist, но owned-мн
 
 Рекомендация: A.
 
-### N-08 ⬜ — [MEDIUM-LOW] `shiftedReleaseTs` — сдвиг на целые сутки ломает wall-clock через DST
+### N-08 ✅ — [MEDIUM-LOW] `shiftedReleaseTs` — сдвиг на целые сутки ломает wall-clock через DST
+
+> Закрыто 14.12.2026, коммит `5972d65`. Решение: A (выбор владельца, по рекомендации).
+> `shiftedReleaseTs` теперь берёт wall-clock время исходного `releaseTs` в том же tz
+> (`localTimeFromTs(ts, tz)`) и пересчитывает его через
+> `epochFromWallClock(manualDate, wallTime, tz)` на новую ячейку (`lib/manual-release-dates-core.ts:144-145`,
+> вызов с `tz` на `:169`) — 08:00 остаётся 08:00 через границу DST; старый арифметический
+> сдвиг `ts + shift * 86_400` остался только как фолбэк при неудачном пересчёте.
+> Тесты: `tests/ics-manual-release-dates.test.ts` (+2 DST-кейса: spring forward 08:00 PST→PDT,
+> fall back 08:00 PDT→PST; существующий ассерт, хардкодивший сырую арифметику через DST, обновлён
+> на wall-clock-сохранение), `tests/manual-release-shift.test.ts` (3 ассерта обновлены — фикстура
+> пересекала границу DST 14.03.2027); полный `npm run check` exit 0: 495/495 TS + 41/41 bridge.
 
 **Пример на практике:** реальный релиз 2026-03-07 08:00 America/Los_Angeles (PST = 16:00Z).
 Пользователь тащит карточку в ячейку 2026-03-09 (DST в США начался 8 марта).
