@@ -1445,7 +1445,9 @@ remeuntится и re-fetch'ится. `side` — URL-only state (дефолт «
 
 Рекомендация: A (или B, если нужна устойчивость ко всем редиректам).
 
-### N-24 ⬜ — [LOW] Кнопка Refresh wishlist — silent no-op, пока идёт фоновый polling
+### N-24 ✅ — [LOW] Кнопка Refresh wishlist — silent no-op, пока идёт фоновый polling
+
+> Закрыто 14.12.2026, коммит `6b7901b`. Решение: вариант A — очередь force: `pendingForceRef` в `components/WishlistPriceCounter.tsx`. Guard `:50-57` при in-flight force-вызове больше не глотает: ставит `pendingForceRef=true` и сразу `setRefreshing(true)` (спиннер + disabled кнопки = немедленный фидбек); finally завершившегося запроса `:94-97` дренирует очередь через `loadTotalRef.current?.({ force: true })` (всегда свежий замыкание с актуальным requestKey); cleanup эффекта `:123` сбрасывает очередь. Пока очередь не дренирована, polling-эффект стоит на guard'е `refreshing` — конфликтов нет. Тест: дописан в `tests/header-wishlist-total.test.ts` (source-скан: guard-очередь, дренаж, сброс в cleanup). Полный `npm run check` exit 0: 534/534 TS + 41/41 bridge.
 
 **Пример на практике:** total ещё считается: фоновый polling каждые 2.5 с
 (`inFlightRef=true`), кнопка активна (disabled только по `refreshing`). Пользователь жмёт
