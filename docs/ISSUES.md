@@ -1212,7 +1212,21 @@ snapshot push без ошибки. Тот же паттерн у homepage-ток
 
 Рекомендация: A.
 
-### N-13 ⬜ — [LOW] Settings-POST роуты: 500 на не-форме и ложный «saved» при отвергнутом значении
+### N-13 ✅ — [LOW] Settings-POST роуты: 500 на не-форме и ложный «saved» при отвергнутом значении
+
+> Закрыто 14.12.2026, коммит `a00ec1f`. Решение: A (выбор владельца; рекомендация карточки тоже
+> была A). Все пять Settings-POST роутов (`/auth/tz-offset`, `/auth/lang`, `/auth/calendar-bg`,
+> `/auth/calendar-card-scale`, `/theme`) оборачивают `req.formData()` в try/catch → `400
+> invalid_form` (по образцу proxy-image) вместо необработанного TypeError/500. У tz-offset и
+> calendar-card-scale `?saved=` ставится только при успешной записи: `?saved=<target>` либо
+> `?saved=<target>-failed` (по образцу FAILED_SETTINGS_TARGETS из settings-экшенов); на /settings
+> добавлены красные flash-блоки `tz-offset-failed` / `card-scale-failed`.
+> Тест: `tests/settings-post-routes.test.ts` — 4 теста (все пять роутов отвечают 400 на не-форму;
+> отвергнутое значение tzOffset/scale → -failed-таргет; flash-блоки на странице), красный
+> подтверждён до фикса; обновлены якорные ассерта (`action-failure-targets` — счётчик failed
+> 7→9; `calendar-card-scale` — ternary); тест-инфра: resolver получил JSON load-hook и bare
+> `@/`-кандидаты, `session-stub` — экспорт `requireSteamSession`. Полный `npm run check` exit 0:
+> 509/509 TS + 41/41 bridge.
 
 **Пример на практике:** (a) POST с не-форм content-type (бот/криволиент) на `/auth/tz-offset` →
 `await req.formData()` бросает необработанный TypeError → 500 + stack в логах вместо 400.
