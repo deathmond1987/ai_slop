@@ -182,6 +182,7 @@ export function HistoryView({ lang }: { lang: Lang }) {
               scrollToTop();
             }}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
               if (e.key === "Escape") {
                 setQuery("");
                 setSearchOpen(false);

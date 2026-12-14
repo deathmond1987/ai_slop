@@ -7,6 +7,7 @@ export function useDismiss(
 ) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing) return;
       if (event.key === "Escape") onClose();
     };
     const onMouseDown = (event: MouseEvent) => {
