@@ -193,7 +193,11 @@ function startEarlyAccessSessionBuild(
   const promise = (async () => {
     try {
       const result = await buildEarlyAccessGetItemsResult(session, storeCc);
-      await cacheSet(cacheKey, result, EARLY_ACCESS_OWNED_TTL_MS);
+      await cacheSet(
+        cacheKey,
+        result,
+        result.ready ? EARLY_ACCESS_OWNED_TTL_MS : EARLY_ACCESS_NEGATIVE_TTL_MS
+      );
       return result;
     } catch (error) {
       const failed: EarlyAccessSessionResult = {
