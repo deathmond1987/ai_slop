@@ -1246,7 +1246,9 @@ snapshot push без ошибки. Тот же паттерн у homepage-ток
 
 Рекомендация: A.
 
-### N-14 ⬜ — [LOW] `/api/debug/download-params` без аутентификации при `APP_DEBUG=1` (в т.ч. в prod)
+### N-14 ✅ — [LOW] `/api/debug/download-params` без аутентификации при `APP_DEBUG=1` (в т.ч. в prod)
+
+> Закрыто 14.12.2026, коммит `3550e98`. Решение: вариант A — `requireSteamSession()` даже когда debug включён: без сессии 401 `{ok:false, reason:"unauthorized"}`; порядок проверок сохранён (debug off → 404 `debug_disabled` первым, чтобы не раскрывать существование роута). Выбор владельца: A (карточка рекомендовала C — NODE_ENV-gate не добавлен по явному решению). Тест: `tests/debug-params-auth.test.ts` (3 теста: 401 без сессии при включённом debug, 200+downloadParams с сессией, 404 при выключенном debug). Полный `npm run check` exit 0: 512/512 TS + 41/41 bridge.
 
 **Пример на практике:** оператор ставит `APP_DEBUG=1` в prod для отладки логов (APP_DEBUG
 питает logDebug везде) → эндпоинт становится публично доступным без сессии/bearer: отдаёт
