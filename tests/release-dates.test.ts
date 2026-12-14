@@ -87,3 +87,13 @@ test("keeps known Steam releases on today and removes earlier releases", () => {
   assert.equal(hasKnownReleasedSteamDate(yesterday, "2026-11-06"), true);
   assert.equal(shouldRemoveKnownReleasedSteamGame(yesterday, "2026-11-06"), true);
 });
+
+test("N-17: parses Russian day-month-year with the genitive May form", () => {
+  assert.equal(parseSteamDateText("5 мая 2026"), "2026-05-05");
+  const info = parseSteamDateInfo("5 мая 2026");
+  assert.equal(info.date, "2026-05-05");
+  assert.equal(info.year, 2026);
+  assert.equal(parseSteamDateText("5 июня 2026"), "2026-06-05");
+  assert.equal(parseSteamDateText("мае 2026"), null);
+  assert.deepEqual(parseSteamDateInfo("в мае 2026"), { date: null, year: 2026 });
+});
