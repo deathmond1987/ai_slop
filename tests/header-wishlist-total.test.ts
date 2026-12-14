@@ -36,3 +36,21 @@ test("counter status is built once without english label defaults", () => {
   assert.ok(headerSource.includes("labels={{"));
   assert.ok(headerSource.includes('label: t("header.wishlistTotal")'));
 });
+test("N-24: a force refresh during background polling is queued, not swallowed", () => {
+  assert.ok(counterSource.includes("pendingForceRef"));
+  assert.match(
+    counterSource,
+    /if \(inFlightRef\.current\) \{\s*if \(force\) \{\s*pendingForceRef\.current = true;\s*setRefreshing\(true\);\s*\}\s*return;\s*\}/,
+    "the guard must queue a force refresh and show the spinner right away"
+  );
+  assert.match(
+    counterSource,
+    /if \(pendingForceRef\.current\) \{\s*pendingForceRef\.current = false;\s*void loadTotalRef\.current\?\.\(\{ force: true \}\);\s*\}/,
+    "the finished request must drain the queued force refresh through the latest callback"
+  );
+  assert.match(
+    counterSource,
+    /inFlightRef\.current = false;\s*pendingForceRef\.current = false;/,
+    "the effect cleanup must drop a queued force refresh"
+  );
+});

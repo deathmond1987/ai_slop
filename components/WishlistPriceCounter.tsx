@@ -42,11 +42,19 @@ export function WishlistPriceCounter({
   const [refreshing, setRefreshing] = useState(false);
   const loadIdRef = useRef(0);
   const inFlightRef = useRef(false);
+  const pendingForceRef = useRef(false);
   const requestKey = `${pathname ?? ""}|${refreshKey ?? ""}`;
 
   const loadTotal = useCallback(
     async ({ force = false }: { force?: boolean } = {}) => {
-      if (!signedIn || inFlightRef.current) return;
+      if (!signedIn) return;
+      if (inFlightRef.current) {
+        if (force) {
+          pendingForceRef.current = true;
+          setRefreshing(true);
+        }
+        return;
+      }
       const id = ++loadIdRef.current;
       inFlightRef.current = true;
       if (force) {
@@ -83,6 +91,10 @@ export function WishlistPriceCounter({
         if (id === loadIdRef.current) {
           inFlightRef.current = false;
           if (force) setRefreshing(false);
+          if (pendingForceRef.current) {
+            pendingForceRef.current = false;
+            void loadTotalRef.current?.({ force: true });
+          }
         }
       }
     },
@@ -108,6 +120,7 @@ export function WishlistPriceCounter({
       clearTimeout(timeout);
       loadIdRef.current += 1;
       inFlightRef.current = false;
+      pendingForceRef.current = false;
     };
   }, [signedIn, initialTotalReady]);
 
