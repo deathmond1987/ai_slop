@@ -1403,7 +1403,9 @@ IME-композиции → `setQuery(""); setSearchOpen(false)` — введё
 
 Рекомендация: A.
 
-### N-22 ⬜ — [LOW] Focus trap ModalOverlay течёт на Shift+Tab, когда фокус на самом dialog-контейнере
+### N-22 ✅ — [LOW] Focus trap ModalOverlay течёт на Shift+Tab, когда фокус на самом dialog-контейнере
+
+> Закрыто 14.12.2026, коммит `cccf46f`. Решение: вариант A — в Tab-handler `components/ModalOverlay.tsx:55-59` добавлена ветка `active === dialog` → `preventDefault` + `(e.shiftKey ? last : first).focus()`: Tab/Shift+Tab с самого контейнера заворачивают в first/last вместо браузерного nav из portal-узла за оверлей. Ветки outside/first↔last не тронуты. Тест: дописан в `tests/modal-overlay-a11y.test.ts` (source-скан по образцу L-10). Полный `npm run check` exit 0: 528/528 TS + 41/41 bridge.
 
 **Пример на практике:** пользователь открывает GameModal — фокус ставится на dialog-контейнер
 (`dialogRef`, `tabIndex=-1`). Сразу жмёт Shift+Tab: в handler `active === dialog` →
