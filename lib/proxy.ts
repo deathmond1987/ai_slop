@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { ProxyAgent, Socks5ProxyAgent, type Dispatcher } from "undici";
 import { logDebug, sanitizeDebugError } from "./debug";
 import { LruMap } from "./lru-map";
+import { processSingleton } from "./process-singleton";
 
 export type ProxyScheme = "http" | "https" | "socks5" | "socks5h";
 
@@ -30,14 +31,16 @@ interface ProxyContext {
   settings?: ProxySettings;
 }
 
-const proxyContext = new AsyncLocalStorage<ProxyContext>();
+const proxyContext = processSingleton("proxy.context", () => new AsyncLocalStorage<ProxyContext>());
 const PROXY_DISPATCHER_CACHE_CAP = 64;
-const dispatcherCache = new LruMap<string, Dispatcher>({
-  cap: PROXY_DISPATCHER_CACHE_CAP,
-  onEvict: (dispatcher) => {
-    void dispatcher.close().catch(() => {});
-  },
-});
+const dispatcherCache = processSingleton("proxy.dispatchers", () =>
+  new LruMap<string, Dispatcher>({
+    cap: PROXY_DISPATCHER_CACHE_CAP,
+    onEvict: (dispatcher) => {
+      void dispatcher.close().catch(() => {});
+    },
+  })
+);
 
 export function normalizeProxyUrl(raw?: string | null): ProxySettings | undefined {
   if (!raw) return undefined;

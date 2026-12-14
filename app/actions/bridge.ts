@@ -23,6 +23,7 @@ import {
 } from "@/lib/bridge-store";
 import { logDebug } from "@/lib/debug";
 import { monthFromFormData, viewFromFormData } from "@/lib/display-mode";
+import { processSingleton } from "@/lib/process-singleton";
 import { runWithProxyContext } from "@/lib/proxy";
 import { requireSteamSession } from "@/lib/session";
 
@@ -57,7 +58,7 @@ function createBridgeLogger(steamId: string): {
   };
 }
 
-const activeDeploys = new Set<string>();
+const activeDeploys = processSingleton("bridge.activeDeploys", () => new Set<string>());
 
 export async function deployBridgeAction(formData: FormData): Promise<void> {
   const session = await requireSteamSession();
