@@ -1185,7 +1185,16 @@ Drift уходит в timed DTSTART (ICS → Google), ReleaseCountdown и ото
 
 Рекомендация: A.
 
-### N-12 ⬜ — [LOW] Регенерация feed/homepage токенов неатомарна (DELETE+INSERT без транзакции)
+### N-12 ✅ — [LOW] Регенерация feed/homepage токенов неатомарна (DELETE+INSERT без транзакции)
+
+> Закрыто 14.12.2026, коммит `a00e884`. Решение: A (выбор владельца; рекомендация карточки тоже
+> была A). `createCalendarFeedToken` / `createHomepageApiToken` (`lib/auth-store.ts`): delete+insert
+> завёрнуты в одну `withTransaction` (токен/шифротекст считаются до транзакции, внутри —
+> `db.prepare(...).run` по образцу `removeEarlyAccessBlacklist`); при сбое insert — ROLLBACK, старый
+> токен остаётся живым (ICS URL не отзывается навсегда, bridge-деплой не теряет snapshot молча).
+> Тест: `tests/feed-token-atomic.test.ts` — 2 теста (BEFORE INSERT trigger с RAISE(ABORT) на
+> `calendar_feeds` / `homepage_api_tokens`: create возвращает undefined, старый токен читается
+> геттером), красный подтверждён до фикса; полный `npm run check` exit 0: 505/505 TS + 41/41 bridge.
 
 **Пример на практике:** пользователь жмёт «Create feed token», когда запись в DB временно
 недоступна (disk full, SQLITE_BUSY сверх ретраев): `DELETE_FEED_SQL` проходит (старый токен
