@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildIcsCalendar } from "../lib/ical.ts";
 import { mergeManualReleaseDates } from "../lib/manual-release-dates-core.ts";
+import type { TzSpec } from "../lib/release-time-core.ts";
 import type { UpcomingGame } from "../lib/types.ts";
 
 const icsRouteSource = readFileSync(
@@ -70,8 +71,47 @@ test("a manual release date override keeps the release time shifted to the manua
   ]);
   assert.equal(merged?.releaseDate, "2027-06-01");
   assert.equal(merged?.dateSource, "manual");
-  const shiftDays = Math.round(
-    (Date.parse("2027-06-01T00:00:00Z") - Date.parse("2026-12-03T00:00:00Z")) / 86_400_000
+  assert.equal(merged?.releaseTs, Date.parse("2027-06-01T17:00:00-07:00") / 1000);
+});
+
+test("a manual date shift across a DST start keeps the wall-clock release time", () => {
+  const tz: TzSpec = { kind: "iana", zone: "America/Los_Angeles" };
+  const collected: UpcomingGame[] = [
+    {
+      appid: 301,
+      name: "DST Game",
+      sources: ["wishlist"],
+      releaseDate: "2026-03-07",
+      releaseTs: Date.parse("2026-03-07T16:00:00Z") / 1000,
+      dateSource: "steam",
+      steamUrl: "https://store.steampowered.com/app/301/",
+    },
+  ];
+  const [merged] = mergeManualReleaseDates(
+    collected,
+    [{ appid: 301, releaseDate: "2026-03-09", name: "DST Game", createdAt: 1 }],
+    tz
   );
-  assert.equal(merged?.releaseTs, 1796346000 + shiftDays * 86_400);
+  assert.equal(merged?.releaseTs, Date.parse("2026-03-09T15:00:00Z") / 1000);
+});
+
+test("a manual date shift across a DST end keeps the wall-clock release time", () => {
+  const tz: TzSpec = { kind: "iana", zone: "America/Los_Angeles" };
+  const collected: UpcomingGame[] = [
+    {
+      appid: 302,
+      name: "DST End Game",
+      sources: ["wishlist"],
+      releaseDate: "2026-10-31",
+      releaseTs: Date.parse("2026-10-31T15:00:00Z") / 1000,
+      dateSource: "steam",
+      steamUrl: "https://store.steampowered.com/app/302/",
+    },
+  ];
+  const [merged] = mergeManualReleaseDates(
+    collected,
+    [{ appid: 302, releaseDate: "2026-11-02", name: "DST End Game", createdAt: 1 }],
+    tz
+  );
+  assert.equal(merged?.releaseTs, Date.parse("2026-11-02T16:00:00Z") / 1000);
 });

@@ -8,9 +8,8 @@ import type { ManualReleaseDateEntry } from "../lib/manual-release-dates-core.ts
 import { localDateFromTs, localTimeFromTs } from "../lib/release-time-core.ts";
 import type { UpcomingGame } from "../lib/types.ts";
 
-// 2027-03-15 08:00 America/Los_Angeles (PST, UTC-8) as a Steam releaseTs.
+// 2027-03-15 09:00 America/Los_Angeles (PDT, UTC-7) as a Steam releaseTs.
 const PT_MORNING_2027_03_15 = Date.UTC(2027, 2, 15, 16, 0, 0) / 1000;
-const PT_MORNING_2027_03_12 = Date.UTC(2027, 2, 12, 16, 0, 0) / 1000;
 const PT_MORNING_2027_03_20 = Date.UTC(2027, 2, 20, 16, 0, 0) / 1000;
 
 function collectedGame(overrides: Partial<UpcomingGame> = {}): UpcomingGame {
@@ -50,7 +49,7 @@ test("dragging a game back keeps the release time and moves the date to the cell
   const [merged] = mergeManualReleaseDates([collectedGame()], [entry()]);
   assert.equal(merged?.releaseDate, "2027-03-12");
   assert.equal(merged?.dateSource, "manual");
-  assert.equal(merged?.releaseTs, PT_MORNING_2027_03_12);
+  assert.equal(merged?.releaseTs, Date.UTC(2027, 2, 12, 17, 0) / 1000);
 });
 
 test("dragging a game forward shifts the timestamp by the same days", () => {
@@ -74,7 +73,7 @@ test("shifting across a year boundary syncs releaseYear with the manual date", (
   const game = collectedGame({ releaseDate: "2026-12-30", releaseTs: PT_MORNING_2027_03_15 });
   const [merged] = mergeManualReleaseDates([game], [entry({ releaseDate: "2027-01-02" })]);
   assert.equal(merged?.releaseYear, 2027);
-  assert.equal(merged?.releaseTs, PT_MORNING_2027_03_15 + 3 * 86_400);
+  assert.equal(merged?.releaseTs, Date.UTC(2027, 0, 2, 17, 0) / 1000);
 });
 
 test("manual-only entries are appended without a timestamp", () => {
@@ -126,5 +125,5 @@ test("manual-only entries carry a custom time timestamp", () => {
 
 test("an invalid custom time keeps the shifted Steam timestamp", () => {
   const [merged] = mergeManualReleaseDates([collectedGame()], [entry({ releaseTime: "25:00" })]);
-  assert.equal(merged?.releaseTs, PT_MORNING_2027_03_12);
+  assert.equal(merged?.releaseTs, Date.UTC(2027, 2, 12, 17, 0) / 1000);
 });

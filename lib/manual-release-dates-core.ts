@@ -1,6 +1,7 @@
 import {
   epochFromWallClock,
   localDateFromTs,
+  localTimeFromTs,
   STORE_UTC_ZONE,
   type TzSpec,
 } from "./release-time-core.ts";
@@ -126,24 +127,27 @@ export function dayShiftBetween(
 }
 
 /**
- * Keeps the exact release time when a date is overridden: the real timestamp
- * moves by the same whole days as the calendar cell, so 08:00 stays 08:00.
- * Games without a precise timestamp (wishlist text dates, EA panel entries)
- * keep no time.
+ * Keeps the wall-clock release time when a date is overridden: the time of
+ * day is re-resolved against the manual date in the same zone, so 08:00 stays
+ * 08:00 across DST edges. Games without a precise timestamp (wishlist text
+ * dates, EA panel entries) keep no time.
  */
 function shiftedReleaseTs(
   game: { releaseDate?: string | null; releaseTs?: number },
-  manualDate: string
+  manualDate: string,
+  tz: TzSpec = null
 ): number | undefined {
   const ts = game.releaseTs;
   if (typeof ts !== "number" || !Number.isFinite(ts)) return undefined;
   const shift = dayShiftBetween(game.releaseDate, manualDate);
-  return shift === undefined ? ts : ts + shift * 86_400;
+  if (shift === undefined) return ts;
+  const wallTime = localTimeFromTs(ts, tz);
+  return epochFromWallClock(manualDate, wallTime, tz) ?? ts + shift * 86_400;
 }
 
 /**
  * Adds manual release dates on top of the collected calendar: existing appids
- * get the manual date with the release time shifted by the same whole days, or
+ * get the manual date with the release time kept at the same wall clock, or
  * with the user's wall-clock time when one is set; new appids are added.
  */
 export function mergeManualReleaseDates(
@@ -162,7 +166,7 @@ export function mergeManualReleaseDates(
       releaseDate: entry.releaseDate,
       releaseTime: entry.releaseTime,
       dateSource: "manual" as const,
-      releaseTs: customReleaseTs(entry, tz) ?? shiftedReleaseTs(game, entry.releaseDate),
+      releaseTs: customReleaseTs(entry, tz) ?? shiftedReleaseTs(game, entry.releaseDate, tz),
       releaseYear: Number(entry.releaseDate.slice(0, 4)),
     };
   });
