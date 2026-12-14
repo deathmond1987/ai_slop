@@ -7,8 +7,8 @@ import type { SteamSession } from "./types";
 
 const HISTORY_TTL_MS = 30 * 60 * 1000;
 
-function cacheKey(apiKeyHash: string, storeCc: string): string {
-  return `history:v1:${apiKeyHash}:${storeCc}`;
+function cacheKey(steamId: string, apiKeyHash: string, storeCc: string): string {
+  return `history:v2:${steamId}:${apiKeyHash}:${storeCc}`;
 }
 
 export async function getHistory(session: SteamSession | null): Promise<HistoryResult> {
@@ -19,7 +19,7 @@ export async function getHistory(session: SteamSession | null): Promise<HistoryR
   const library = await loadLibrary(session);
   if (!library) return { ready: false, reason: "no_api_key", games: [], ownedCount: 0 };
 
-  const key = cacheKey(library.apiKeyHash, library.storeCc);
+  const key = cacheKey(session.steamId, library.apiKeyHash, library.storeCc);
   const cached = await cacheGet<HistoryResult>(key);
   if (cached) {
     logDebug("history.cached", { games: cached.games.length });
