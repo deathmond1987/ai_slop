@@ -58,6 +58,12 @@ WHERE steam_id = ? AND appid = ?
  * reports the game out of Early Access with a past release timestamp). While
  * the real release is still in the future — or while the game is in Early
  * Access — the user's date wins.
+ *
+ * The reconciled date is the PT calendar day (STORE_UTC_ZONE) — the canonical
+ * Steam release day. Reconciled records keep `dateSource: "manual"` and
+ * therefore skip `shiftReleaseDatesToLocal`, so for releases landing in the
+ * 00:00–07:00 UTC window users east of PT see the PT day instead of their
+ * local day (accepted convention, N-18).
  */
 export function realReleaseDateFor(
   item: { earlyAccess: boolean | null; releaseTs?: number; fullReleaseTs?: number } | undefined,

@@ -773,7 +773,7 @@ Client component game card/modal renderer.
 ### `lib/manual-release-dates-core.ts`
 - Чистый слой ручных дат релиза: SQL для таблицы `manual_release_dates`, тип `ManualReleaseDateEntry`, `isValidReleaseDate`, `manualEntryToUpcoming`, `mergeManualReleaseDates`, `realReleaseDateFor`.
 - `mergeManualReleaseDates` накладывает ручную дату на собранный календарь: существующие игры получают дату и `dateSource: "manual"`, отсутствующие добавляются.
-- `realReleaseDateFor` отдаёт настоящую дату релиза только когда игра уже вышла из раннего доступа (`earlyAccess === false`), беря `fullReleaseTs`, иначе `releaseTs`. Пока игра в раннем доступе, дата пользователя остаётся в силе.
+- `realReleaseDateFor` отдаёт настоящую дату релиза только когда игра уже вышла из раннего доступа (`earlyAccess === false`), беря `fullReleaseTs`, иначе `releaseTs`. Пока игра в раннем доступе, дата пользователя остаётся в силе. Reconciled-дата — календарный день PT (`STORE_UTC_ZONE`): канонический «день релиза» Steam; manual-записи намеренно пропускают `shiftReleaseDatesToLocal`, поэтому для релизов в окне 00:00–07:00 UTC у пользователей восточнее PT виден PT-день вместо локального (принятая конвенция, N-18).
 
 ### `lib/manual-release-dates.ts`
 - Серверное хранилище ручных дат: `listManualReleaseDates`, `setManualReleaseDate`, `removeManualReleaseDate`, `reconcileManualReleaseDates`.
