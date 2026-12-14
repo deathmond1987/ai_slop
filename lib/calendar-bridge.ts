@@ -1,5 +1,4 @@
 import "server-only";
-import { createHash } from "node:crypto";
 import {
   getCalendarFeedToken,
   getSteamSessionData,
@@ -10,7 +9,7 @@ import { getBridgeDeployment, updateBridgePushState } from "./bridge-store";
 import { bridgeEndpointUrl } from "./bridge-url";
 import { loadCalendarFeedDataUncached } from "./calendar-feed-data";
 import { logDebug, sanitizeDebugError } from "./debug";
-import { buildIcsCalendar } from "./ical";
+import { buildIcsCalendar, icsContentHash } from "./ical";
 import { LruMap } from "./lru-map";
 import { proxiedFetch, runWithProxyContext } from "./proxy";
 import { resolveTzSpec } from "./release-time-core";
@@ -160,7 +159,7 @@ export async function pushCalendarSnapshot(
     return { pushed: false, reason: "error", detail: "ics_build_failed" };
   }
 
-  const hash = createHash("sha256").update(ics).digest("hex");
+  const hash = icsContentHash(ics);
   const force = options.force ?? false;
   if (!force && deployment.lastHash === hash) {
     return { pushed: false, reason: "unchanged" };

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { UpcomingGame } from "./types.ts";
 import { epochFromWallClock, localDateFromTs, type TzSpec } from "./release-time-core.ts";
 import { buildByDateMap, buildDateGroups } from "./calendar.ts";
@@ -44,6 +45,14 @@ function icsDate(iso: string): string {
 
 function icsStamp(date: Date): string {
   return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+}
+
+export function icsContentHash(ics: string): string {
+  const content = ics
+    .split("\r\n")
+    .filter((line) => !line.startsWith("DTSTAMP:"))
+    .join("\r\n");
+  return createHash("sha256").update(content).digest("hex");
 }
 
 const FULL_ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
