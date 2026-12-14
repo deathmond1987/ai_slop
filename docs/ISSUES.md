@@ -1422,7 +1422,9 @@ Tab (следующий press возвращает фокус). Recoverable, н�
 
 Рекомендация: A.
 
-### N-23 ⬜ — [LOW] Clear-href флэша теряет параметр `side` — сайд-панель отскакивает на TBD
+### N-23 ✅ — [LOW] Clear-href флэша теряет параметр `side` — сайд-панель отскакивает на TBD
+
+> Закрыто 14.12.2026, коммит `f2733ec`. Решение: вариант A — `side` протащен через обе половины. Клиент: `CalendarSubscriptionMenu` принимает `side: CalendarSide`, `calendarBackPath` получает `&side=` (`:82`), prop прокинут в 4 формы (`SubscriptionLinks` ×2, `FeedCreateActions`, `BridgeDeployForm`, `BridgeActionsForms` ×3 — hidden-инпут `side`). Сервер: новый `sideFromFormData` (`lib/display-mode-core.ts`, нормализует через `parseCalendarSide`+`calendarSideQueryValue`, без значения → `undefined` → параметр не ставится = текущее поведение), `redirectFeedLink` (`app/actions/calendar-feed.ts`) и `redirectBridge` (`app/actions/bridge.ts`) ставят `side` в params; страница шлёт `side={side}` в меню. Тест: `tests/calendar-side-params.test.ts` (5 тестов); pin импорта в `tests/shared-ui-primitives.test.ts` ослаблен до regex (список импортов расширился). Полный `npm run check` exit 0: 533/533 TS + 41/41 bridge.
 
 **Пример на практике:** пользователь на вкладке Early Access (`/calendar?month=…&view=…&side=early-access`).
 Появился bridge/feed-флэш (деплой, создание токена). Закрытие popover'а (X / клик вне) →
