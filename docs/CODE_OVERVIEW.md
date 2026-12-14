@@ -214,8 +214,8 @@ Dynamic Early Access API:
 
 ### `app/api/release-date/route.ts`
 Ручные даты релиза (GET/POST/DELETE), привязаны к пользователю.
-- `GET` — список записей `{ appid, releaseDate, name, headerImage, createdAt }`.
-- `POST` — `{ appid, releaseDate: "YYYY-MM-DD", name?, headerImage? }`; дата валидируется через `isValidReleaseDate` (реальная календарная дата).
+- `GET` — список записей `{ appid, releaseDate, releaseTime, name, headerImage, createdAt }` (`releaseTime` — точное время релиза, может отсутствовать).
+- `POST` — `{ appid, releaseDate: "YYYY-MM-DD", releaseTime?: string | null, name?, headerImage? }`; дата валидируется через `isValidReleaseDate` (реальная календарная дата), `releaseTime` принимается только строкой или `null`. Успешные `POST`/`DELETE` инвалидируют early-access кэш (`invalidateEarlyAccessStatusCache`).
 - `DELETE` — `{ appid }` снимает дату.
 - Записи используются `components/CalendarFeed.tsx`, счётчиком, ICS-экспортом `/calendar/ics` и bridge-пушем: `mergeManualReleaseDates` подменяет дату игры (`dateSource: "manual"`), новых игр добавляет в календарь.
 
@@ -305,7 +305,7 @@ Binary favicon приложения. Файл не описывается как
 - Импорт `tailwindcss` и `@theme inline` bridge для Tailwind v4-style theme vars.
 - CSS variables для background/foreground, Geist font vars, UI scale (`--ui-scale: 1.25`), ширины shell-области календаря, карточек релизов, compact grid, TBD column width, layout header/footer/main heights и bottom offsets.
 - Media queries уменьшают `--ui-scale` на узких экранах и меняют размеры release cards.
-- Dark mode переключает `--background`/`--foreground` через `prefers-color-scheme: dark`.
+- Dark mode — прежде всего классовый: inline `themeScript` в `app/layout.tsx` вешает на `<html>` классы `dark`/`light`/`theme-system`/`light-experimental` из cookie `ui_theme` до гидрации; `@media (prefers-color-scheme: dark)` для `html:not(.light)` — fallback системной темы.
 - Описывает layout-классы: `.app-shell`, `.calendar-grid-shell`, `.calendar-grid-min`, `.calendar-grid-rows`, `.release-date-list`, `.release-date-scroll`, `.release-scroll-indicator`, `.calendar-feed-with-tbd`, `.calendar-side-panel`, `.calendar-side-tabs`, `.calendar-side-tabs > a`, `.calendar-side-section`, `.calendar-day-cell`, `.calendar-game-card`, `.compact-grid`, `.compact-game-card`, `.release-month-cards`, `.release-game-card`, `.wishlist-modal-cards`.
 - `.calendar-side-panel` оставляет aside column min-width; `.calendar-side-tabs` делает два таба боковой панели горизонтальными через `display: flex`, а `.calendar-side-tabs > a` занимает `50%` ширины с ellipsis-текстом.
 - contains large `@media (min-width: 1024px)` block for `html.calendar-fit-viewport`, который включает "fit viewport" layout для `/calendar`, чтобы календарь, year-only, side panel content и scrollable release list занимали оставшуюся высоту viewport без page scroll; aside column растягивается на всю высоту, а `.calendar-side-section` и `FitBlock` внутри panel получают `height: 100%`.
@@ -314,9 +314,9 @@ Binary favicon приложения. Файл не описывается как
 Root layout App Router.
 - Импортирует `globals.css`, настраивает `Geist`/`Geist_Mono` CSS variables.
 - `generateMetadata()` читает session/lang и возвращает локализованные `title`/`description` через `getT(session?.steamId)`.
-- `RootLayout` получает Steam session, lang, signed-in state, wishlist total для header без refresh (`refresh: false`), theme preference и передаёт их в `Header`.
-- Для signed-in user в header передаётся полный `wishlistTotal` с `items`/`discounts`, чтобы header counter мог открывать wishlist modal без дополнительного initial fetch.
-- Оборачивает приложение в `<html lang={lang}>`, body shell с dark/light colors, `ViewportMetrics`, `DesktopExternalLinks`, `Header`, `<main class="app-shell">` и footer.
+- `RootLayout` получает Steam session, lang и theme preference; wishlist total в layout не считается — его загружает `AppHeader`.
+- Оборачивает приложение в `<html lang={lang} className={themeClass(theme)}>` с inline `themeScript` (классы темы из cookie `ui_theme` до гидрации) и `suppressHydrationWarning`.
+- В body рендерит `ViewportMetrics`, `TimezoneSync`, `DesktopExternalLinks`, `SystemThemeSync`, `<Suspense fallback={<HeaderSkeleton lang={lang} theme={theme} />}><AppHeader theme={theme} /></Suspense>` и `<main class="app-shell">`; footer в layout нет.
 
 ### `app/page.tsx`
 Home page `/`.
@@ -335,12 +335,12 @@ Main calendar page `/calendar`, `dynamic = "force-dynamic"`.
 - Side является только URL state правой панели `/calendar`; страница не сохраняет его в cookie/user settings.
 - Читает request headers и external origin для calendar feed URL.
 - Получает `calendarFeet token` через `getCalendarFeedToken(session.steamId)`.
-- Показывает `CalendarSubscriptionMenu`: кнопку `calendar.subscribe.menu`, которая через `CalendarSubscriptionModalTrigger` открывает общий `ModalShell` с существующим содержимым подписки.
+- Показывает `CalendarSubscriptionMenu`: кнопку `calendar.subscribe.menu`, которая через `CalendarSubscriptionModalTrigger` открывает `CalendarSubscriptionPopover` (не общий `ModalShell`) с серверно подготовленным содержимым подписки.
 - Если feed token уже есть, subscription modal показывает subscribe link к Google Calendar import URL (`?cid=feed:...`) или fallback `.ics`, readonly feed URL, `.ics` link и revoke form; внешние Google links помечаются `data-external="true"` для desktop interceptor.
 - Если feed token нет, subscription modal показывает form, вызывающий `createCalendarFeedLink`, чтобы создать token и вернуться на локальную calendar страницу с `openGoogle=1`.
 - Показывает локальную Google-open панель при `openGoogle=1` и известном feed URL: кнопка возврата на `calendarBackPath` и явная external link `data-external="true"`.
 - Показывает flash сообщения `?feed=created` и `?feed=revoked`.
-- Всегда показывает `CalendarExportButton` для `/calendar/ics` и `CalendarViewToggle` с текущим `side`.
+- Показывает `CalendarViewToggle` с текущим `side`; `CalendarExportButton` для `/calendar/ics` рендерится не на странице напрямую, а внутри `SubscriptionLinks` (меню/поповер подписки).
 - Оборачивает `CalendarFeed` в `<Suspense fallback={<CalendarFeedSkeleton view={view} />}>`, чтобы тяжелая сборка upcoming games не блокировала rendering shell-страницы.
 - Показывает третью кнопку переключения вида `history`; при ней вместо календаря рендерится `HistoryView`.
 - Счётчик игр у кнопки «По датам» считает серверный компонент `CalendarUpcomingCount` внутри `<Suspense fallback={null}>`: он берёт тот же закэшированный `collectUpcoming` плюс ручные даты и отдаёт число всех будущих релизов, включая игры с одной лишь годовой датой. Так шапка не ждёт сбор данных.
@@ -354,7 +354,8 @@ Next.js loading boundary для `/calendar`.
 Settings page `/settings`.
 - Требует Steam session; при отсутствии редиректит `/auth/login`.
 - Читает `searchParams.saved`, показывает green flash если settings сохранены.
-- Рендерит отдельную theme form `action="/theme" method="post"` с radio options `light`, `dark`, `system` и save button.
+- Рендерит выбор языка radio-формой `action="/auth/lang"` (`ru`/`en`) — language switcher живёт здесь, а не в Header.
+- Рендерит отдельную theme form `action="/theme" method="post"` с radio options `light`, `lightExperimental`, `dark`, `system` и save button.
 - Рендерит отдельные независимые forms с server action `saveSettings` для Steam API key и store country code.
 - Показывает status badges для Steam API key и store country code (`saved`/`notSet`).
 - Steam API key input всегда пустой (`defaultValue=""`) и type password.
@@ -370,13 +371,30 @@ Route handler for POST `/theme`.
 
 ## Components
 
+### `components/AppHeader.tsx`
+Server-only async header wrapper, рендерится в `app/layout.tsx` внутри `Suspense`.
+- Собирает session, lang, user preferences, `wishlistTotal` (через `runWithProxyContext(session.proxyUrl, ...)`, `refresh: false`), масштабы card size и background blur, resolved `tz`.
+- Передаёт всё пропсами в `Header` (`lang`, `theme`, `signedIn`, `displayName`, `avatar`, `storeCc`, `initialTotal`, `tz`) и рендерит CSS-переменные `--calendar-card-scale`/`--calendar-bg-blur-scale`.
+
+### `components/HeaderSkeleton.tsx`
+Skeleton шапки для `Suspense`-fallback в layout.
+- Локализованный header placeholder с `ThemeToggleButton` и версией приложения; принимает `lang`/`theme`.
+
+### `components/TimezoneSync.tsx`
+Client component в layout.
+- Публикует IANA-таймзону браузера в cookie `ui_tz` (max-age 1 год) и один раз делает `router.refresh()`, чтобы server-rendered время релизов соответствовало зоне посетителя.
+
+### `components/SystemThemeSync.tsx`
+Client component в layout.
+- При `theme === "system"` применяет классы системной темы к `<html>` и следит за `prefers-color-scheme` через `watchSystemTheme`, переключая тёмную/светлую тему на лету.
+
 ### `components/Header.tsx`
-Server component header, рендерится из `app/layout.tsx`.
+Server component header, рендерится из `AppHeader` (который `app/layout.tsx` рендерит внутри `Suspense`).
 - Локализует title/nav/lang/auth controls через `tFor(lang)`.
 - Показывает links `/calendar` и `/settings`.
 - Показывает версию сборки через `getAppVersion()` из `lib/app-version.ts`, а не через constant/hardcoded значение в компоненте.
 - Рендерит `WishlistPriceCounter` с `key={counterKey}`, где key собран из signedIn, storeCc, ready status, total/discount/currency/counts, чтобы сбрасывать client state при смене session/settings/total.
-- Показывает lang switcher form POST `/auth/lang` с кнопкой `lang=en|ru`.
+- Lang switcher в Header больше нет: выбор языка переехал на `/settings` (radio-форма POST `/auth/lang`).
 - Показывает `ThemeToggleButton` с `label={t("theme.toggle")}` как одну кнопку-иконку переключения `light`/`dark`.
 - Если signed in, показывает avatar/display name и logout form POST `/auth/logout`.
 - Если not signed in, показывает login link `/auth/login`.
@@ -413,7 +431,7 @@ Client component header wishlist total counter.
 - Если items нет, показывает readonly span `label: value`.
 
 ### `components/ModalShell.tsx`
-Client shared modal shell used by wishlist and calendar subscription modals.
+Client shared modal shell used by the wishlist counter modal, account stats and early-access blacklist modals (subscription uses its own `CalendarSubscriptionPopover`).
 - Рендерится через React portal в `document.body`.
 - Имеет accessible dialog behavior: focus trap via `FOCUSABLE_SELECTOR`, Escape close, close on backdrop click, restore previous focus.
 - Использует визуальную панель `wishlist-modal-panel fixed left-1/2 top-1/2 ...`, чтобы модалки выглядели одинаково.
@@ -428,8 +446,12 @@ Client modal wishlist games/discounts.
 ### `components/CalendarSubscriptionModalTrigger.tsx`
 Client modal trigger for calendar subscription content.
 - Рендерит button `label={t("calendar.subscribe.menu")}` с `aria-haspopup="dialog"` и `aria-expanded`.
-- При клике открывает `ModalShell` и показывает серверно подготовленное subscription content passed as `children`.
-- Использует одинаковый визуальный modal window с wishlist counter modal, но свой контент и свой layout внутри контента.
+- При клике открывает `CalendarSubscriptionPopover` и показывает серверно подготовленное subscription content passed as `children`; статус моста показывается через `CalendarBridgeStatusPopover`.
+- Это отдельный popover-компонент, а не общий `ModalShell`: свой визуальный стиль и свой layout внутри контента.
+
+### `components/CalendarSubscriptionPopover.tsx`
+Client popover с содержимым подписки календаря.
+- Открывается по клику через `CalendarSubscriptionModalTrigger` вместо общего `ModalShell`; показывает переданный серверный subscription content.
 
 ### `components/CalendarSidePanel.tsx`
 Client component правой aside-панели `/calendar`.
@@ -460,9 +482,14 @@ Client-компонент вкладки History (`view=history`).
 
 ### `components/DayDropZone.tsx`
 Клиентская зона сброса для дня календаря.
-- Принимает `iso` даты и оборачивает ячейку сетки.
-- При перетаскивании карточки из Early Access подсвечивается и по `drop` пишет дату через `POST /api/release-date`, затем делает `router.refresh()`.
+- Принимает `iso` даты и `lang`, оборачивает ячейку сетки.
+- При перетаскивании карточки из Early Access подсвечивается и по `drop` сохраняет дату через `postDroppedReleaseDate` из `components/day-drop-save.ts`; `router.refresh()` только при успехе.
+- При неудаче (нет ответа/ошибка) показывает inline-баннер ошибки (`role="alert"`, ключ `calendar.dropFailed`) на ~4 секунды.
 - Экспортирует `DRAG_MIME` и `readDragGame`; MIME-тип данных — `application/x-steam-calendar-game`.
+
+### `components/day-drop-save.ts`
+- Тип `DragGamePayload` (`{ appid, name, headerImage?, releaseDate? }`) — payload перетаскиваемой карточки.
+- `postDroppedReleaseDate(game, iso)` — `POST /api/release-date` и `boolean`-результат; сетевые ошибки ловятся внутри, без unhandled rejection.
 
 ### `components/drag-drop-state.ts`
 Мини-модуль, различающий «карточку уронили в зону» и «утащили за пределы календаря».
@@ -471,9 +498,9 @@ Client-компонент вкладки History (`view=history`).
 
 ### `components/CalendarFeed.tsx`
 Server component with `import "server-only"`, core renderer для `/calendar` feed content.
-- Принимает `session`, `lang`, `view`, `side`, `year`, `month1`.
-- Вызывает только `collectUpcoming(session)` и не ждёт Early Access расчёт.
-- Поверх результата накладывает ручные даты: `reconcileManualReleaseDates(...)` (сверяет их со Steam и подменяет настоящей датой, если игра уже вышла) и `mergeManualReleaseDates(...)`.
+- Принимает `session`, `lang`, `view`, `side`, `year`, `month1`, `bgExperimental` и `tz`.
+- Данные загружает `loadCalendarFeedData(session, tz)` (`lib/calendar-feed-data.ts`): внутри `collectUpcoming`, `reconcileManualReleaseDates` (сверяет ручные даты со Steam и подменяет настоящей датой, если игра уже вышла) и `mergeManualReleaseDates`; Early Access не ждёт.
+- Результат переводит в локальную таймзону через `shiftReleaseDatesToLocal(games, tz)`.
 - При `view === "history"` страница рендерит `HistoryView` вместо `CalendarFeed`; правый aside при этом не показывается.
 - Логирует `view`, `side`, `year`, `month1`, count games/warnings/wishlistPrivate.
 - Делит games на:
@@ -525,7 +552,7 @@ Server component month grid renderer.
   - week rows с `calendar-week-row-cards`/`calendar-week-row-empty`;
   - day cells с today ring и opacity для out-of-month days.
 - Внутри day cell рендерит `visibleGames` как `GameCard` и hidden games через `<details class="calendar-day-hidden">` как compact cards.
-- Accepts `year`/`month1` props но currently не uses их напрямую внутри component, navigation labels передаются externally через `monthLabel`/nav nodes.
+- Props: `lang`, `grid`, `byDate`, `tz`, `monthLabel`, `weekdays`, `nav`; navigation labels передаются externally через `monthLabel`/nav nodes, `year`/`month1` компоненту не передаются.
 
 ### `components/ReleaseDateList.tsx`
 Server component list renderer для combined month/year groups.
@@ -543,7 +570,7 @@ Client component wrapper for scrollable release list.
 ### `components/TBDSection.tsx`
 Server component for games without known release date/year.
 - Empty state uses localized `calendar.tbd.empty`.
-- Calculates `rows = Math.ceil(games.length / 2)` for 2-column compact grid.
+- `singleColumn = games.length <= 8`; calculates `rows = singleColumn ? games.length : Math.ceil(games.length / 2)` for the compact grid.
 - Wraps content in `calendar-side-section` and `FitBlock`, using `compact-grid tbd-grid fit h-full` for side-panel fitted height.
 - Renders compact `GameCard` variant with key `tbd-${g.appid}`.
 
@@ -559,7 +586,7 @@ Shared section for owned Steam Early Access games in the calendar side panel.
 ### `components/YearOnlySection.tsx`
 Server component for selected-year known-year-only games in grid view.
 - Empty if no games.
-- Calculates `rows = Math.ceil(games.length / 4)` for 4-column compact grid.
+- Calculates `rows = Math.ceil(games.length / 5)` for 5-column compact grid.
 - Sets inline CSS variable `--calendar-year-block-min` based on rows and card/title min heights.
 - Wraps cards in `FitBlock` with `maxHeightVar="--compact-card-height"`.
 - Renders compact `GameCard` variant inside `compact-grid year-grid fit capped`.
@@ -587,7 +614,7 @@ Client component with no rendered output.
 ### `components/GameCard.tsx`
 Client component game card/modal renderer.
 - Props для интерактивных сценариев: `onBlacklist` (красная кнопка «Блеклист» в модалке, используется в списке Early Access), `onSetReleaseDate` (карточка становится перетаскиваемой, в модалке появляется выбор даты), `removableFromCalendar` (карточка календаря с ручной датой).
-- Перетаскивание: `dragStart` кладёт в `dataTransfer` JSON `{ appid, name, headerImage }` под `DRAG_MIME`; `dragEnd` проверяет `consumeDropHandled()` — если зона сброса не приняла карточку, дата снимается через `DELETE /api/release-date`.
+- Перетаскивание: `dragStart` сбрасывает drop-маркер и кладёт в `dataTransfer` JSON `{ appid, name, headerImage, releaseDate }` под `DRAG_MIME`; `dragEnd` (через `setTimeout 0`) снимает дату через `DELETE /api/release-date`, только если перетаскивание не отменено, зона сброса не приняла карточку (`!consumeDropHandled`), карточка `removableFromCalendar` и `dateSource === "manual"`.
 - Карточки с `removableFromCalendar` и `dateSource: "manual"` получают красную круглую кнопку «×» в правом нижнем углу (`calendar-card-remove`): на сенсорных экранах перетаскивания нет, кнопка дублирует удаление.
 - Счётчик дней до выхода: prop `showReleaseCountdown` (включается только `ReleaseDateList` на странице календаря) добавляет в `row`-карточку строку «N дней до выхода» / «Релиз сегодня» между датой релиза и ценой; карточки месяца в `.release-month-cards` поэтому стали auto-height с min-height. `GameModal` для любой игры с будущей датой показывает янтарный бейдж обратного отсчёта (`releaseCountdownText` из `lib/release-countdown-core.ts`); «сегодня» берётся через `useSyncExternalStore`, чтобы SSR и клиент не расходились.
 - Variants:
@@ -598,7 +625,7 @@ Client component game card/modal renderer.
 - Badges:
   - `library` source shows library badge;
   - `wishlist` source shows wishlist badge;
-- Clicking card opens local `GameModal` via `createPortal`, except when modifier key is used or `disableNestedModal` is true.
+- Clicking card opens local `GameModal` (portal в `document.body` делает `ModalOverlay`, а не `GameCard`), except when modifier key is used or `disableNestedModal` is true.
 - `GameModal` shows appid, localized date, source/date source link, wishlist/library badges, type, free badge, price with region, full game link, genres, developer, publisher, playtime and Steam open link.
 - Modal closes on Escape, backdrop click, close button, and restores body overflow while open.
 
@@ -614,7 +641,7 @@ Client component game card/modal renderer.
 
 ### `lib/aggregate-cache.ts`
 - Кэш агрегированных upcoming-релизов для конкретного steamId, API-ключей и даты.
-- Экспортирует `UPCOMING_CACHE_PREFIX = "upcoming:v5:"`, `UPCOMING_CACHE_TTL_MS = 300_000`, `upcomingCacheTtlMs()`, `shortHash()`, `upcomingStoreCcHash()`, `upcomingCacheKey()`, `loadUpcomingWithCache<T>()`.
+- Экспортирует `UPCOMING_CACHE_PREFIX = "upcoming:v8:"`, `UPCOMING_CACHE_TTL_MS = 300_000`, `UPCOMING_STALE_HARD_TTL_MS`, `upcomingCacheTtlMs()`, `shortHash()`, `upcomingStoreCcHash()`, `upcomingCacheKeyFromHashes()`, `upcomingCacheKey()`, `readUpcomingCache()`, `wrapUpcomingCacheEntry()`/`unwrapUpcomingCacheEntry()`, `loadUpcomingWithCache<T>()`.
 - TTL переопределяется через `UPCOMING_CACHE_TTL_SECONDS` или `UPCOMING_CACHE_TTL_MS`; ключ зависит от normalized `storeCc` и может дедуплицировать параллельные загрузки через `pending`.
 
 ### `lib/auth-store.ts`
@@ -635,7 +662,7 @@ Client component game card/modal renderer.
 
 ### `lib/calendar.ts`
 - Построение месячной сетки календаря и группировка игр по точным датам/годам.
-- Экспортирует `CalendarDay`, `buildMonthGrid`, `buildByDateMap`, `buildDateGroups`, `buildByYearMap`, `buildYearGroups`, `buildCombinedReleaseGroups`, `todayISO`, `parseISO`, `shiftMonth`.
+- Экспортирует `CalendarDay`, `buildMonthGrid`, `buildByDateMap`, `buildDateGroups`, `buildByYearMap`, `buildYearGroups`, `buildCombinedReleaseGroups`, `todayISO`, `shiftMonth`.
 - Вся логика в UTC; неделя начинается с понедельника; сетка дополнена соседними месяцами до полных недель.
 
 ### `lib/calendar-layout.ts`
@@ -872,7 +899,7 @@ Client component game card/modal renderer.
 
 ### `tests/aggregate-cache.test.ts`
 - Проверяет ключи aggregate-кэша и дедупликацию `loadUpcomingWithCache`.
-- Проверяет формат `upcoming:v6:...`, влияние Steam API keys, `storeCc`, month/view неизменность и `pending`.
+- Проверяет формат `upcoming:v8:...` (ключи строятся через `upcomingCacheKey`), влияние Steam API keys, `storeCc`, month/view неизменность и `pending`.
 
 ### `tests/cache-dedupe.test.ts`
 - Проверяет общий cache/dedupe паттерн и steam TTL/ключи.
