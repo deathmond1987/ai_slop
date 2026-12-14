@@ -6,6 +6,8 @@ import {
   type EarlyAccessBlacklistEntry,
 } from "./early-access-core.ts";
 import { logDebug, sanitizeDebugError } from "./debug";
+import { deleteCacheByExactOrPrefix } from "./cache-store";
+import { accountStatsCachePrefix } from "./account-stats-core.ts";
 import { prepare, runStatement, withTransaction } from "./sqlite";
 
 function isAppid(value: unknown): value is number {
@@ -51,7 +53,11 @@ export async function addEarlyAccessBlacklist(
   if (!isAppid(entry.appid)) return false;
   const name = (entry.name ?? "").trim().slice(0, 300) || `Steam App ${entry.appid}`;
   const headerImage = entry.headerImage?.startsWith("https://") ? entry.headerImage.slice(0, 1000) : null;
-  return runStatement(EARLY_ACCESS_BLACKLIST_UPSERT_SQL, steamId, entry.appid, name, headerImage, Date.now());
+  const ok = await runStatement(EARLY_ACCESS_BLACKLIST_UPSERT_SQL, steamId, entry.appid, name, headerImage, Date.now());
+  if (ok) {
+    await deleteCacheByExactOrPrefix(accountStatsCachePrefix(steamId));
+  }
+  return ok;
 }
 
 export async function removeEarlyAccessBlacklist(steamId: string, appids: readonly number[]): Promise<number> {
@@ -68,5 +74,9 @@ export async function removeEarlyAccessBlacklist(steamId: string, appids: readon
     }
     return removed;
   });
-  return ok ?? 0;
+  const removed = ok ?? 0;
+  if (removed > 0) {
+    await deleteCacheByExactOrPrefix(accountStatsCachePrefix(steamId));
+  }
+  return removed;
 }

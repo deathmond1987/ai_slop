@@ -1,6 +1,10 @@
 import type { GetItemsEarlyAccessItem } from "./early-access-getitems-core.ts";
 import { isoDateFromUnix } from "./history-core.ts";
 
+export function accountStatsCachePrefix(steamId: string): string {
+  return `accountstats:v1:${steamId}`;
+}
+
 /** Steam store item types as returned by IStoreBrowseService/GetItems. */
 const TYPE_DLC = 4;
 

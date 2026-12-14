@@ -1,5 +1,5 @@
 import "server-only";
-import { computeAccountStats, type AccountStats } from "./account-stats-core.ts";
+import { accountStatsCachePrefix, computeAccountStats, type AccountStats } from "./account-stats-core.ts";
 import { logDebug, sanitizeDebugError } from "./debug";
 import { cacheGet, cacheSet } from "./cache-store";
 import { listEarlyAccessBlacklist } from "./early-access-blacklist";
@@ -33,7 +33,7 @@ export async function getAccountStats(session: SteamSession | null): Promise<Acc
     const library = await loadLibrary(session);
     if (!library) return empty;
 
-    const key = `accountstats:v1:${session.steamId}:${library.apiKeyHash}:${library.storeCc}`;
+    const key = `${accountStatsCachePrefix(session.steamId)}:${library.apiKeyHash}:${library.storeCc}`;
     const cached = await cacheGet<AccountStats>(key);
     if (cached) {
       logDebug("accountStats.cached", { owned: cached.ownedCount });

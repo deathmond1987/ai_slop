@@ -1,5 +1,7 @@
 import "server-only";
 import { logDebug, sanitizeDebugError } from "./debug";
+import { deleteCacheByExactOrPrefix } from "./cache-store";
+import { accountStatsCachePrefix } from "./account-stats-core.ts";
 import { getEarlyAccessStatusBatch } from "./early-access-getitems";
 import {
   MANUAL_RELEASE_DATES_DELETE_ONE_SQL,
@@ -89,12 +91,19 @@ export async function setManualReleaseDate(
     time: releaseTime ?? null,
     ok,
   });
+  if (ok) {
+    await deleteCacheByExactOrPrefix(accountStatsCachePrefix(steamId));
+  }
   return ok;
 }
 
 export async function removeManualReleaseDate(steamId: string, appid: number): Promise<boolean> {
   if (!isValidAppid(appid)) return false;
-  return runStatement(MANUAL_RELEASE_DATES_DELETE_ONE_SQL, steamId, appid);
+  const ok = await runStatement(MANUAL_RELEASE_DATES_DELETE_ONE_SQL, steamId, appid);
+  if (ok) {
+    await deleteCacheByExactOrPrefix(accountStatsCachePrefix(steamId));
+  }
+  return ok;
 }
 
 
