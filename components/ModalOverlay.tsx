@@ -52,6 +52,11 @@ export function ModalOverlay({
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
       const active = document.activeElement;
+      if (active === dialog) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
       if (!dialog.contains(active)) {
         e.preventDefault();
         (e.shiftKey ? last : first).focus();

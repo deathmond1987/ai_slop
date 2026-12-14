@@ -29,3 +29,10 @@ test("L-10: Escape is ignored while an IME composition is active", () => {
     "the isComposing guard must run before the Escape/close branch"
   );
 });
+test("N-22: Tab from the dialog container itself is intercepted into the trap", () => {
+  assert.match(
+    source,
+    /if \(active === dialog\) \{\s*e\.preventDefault\(\);\s*\(e\.shiftKey \? last : first\)\.focus\(\);\s*return;\s*\}/,
+    "focus on the dialog container must wrap into first/last instead of leaking"
+  );
+});
