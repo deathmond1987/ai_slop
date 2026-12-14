@@ -24,6 +24,7 @@ import {
   appDetailsCacheTtl,
   APP_DETAILS_TRANSIENT_MISS,
   isTransientAppDetailsCache,
+  MANUAL_DETAILS_CACHE_PREFIX,
   normalizeSteamProfileAvatar,
   normalizeSteamProfileDisplayName,
   ownedCacheKey,
@@ -499,6 +500,7 @@ async function onAppDetailsRetrySucceeded(request: AppDetailsRetryRequest): Prom
   await Promise.all([
     deleteCacheByExactOrPrefix(`${UPCOMING_CACHE_PREFIX}${steamId}`),
     deleteCacheByExactOrPrefix(`${WISHLIST_CACHE_PREFIX}${steamId}`),
+    deleteCacheByExactOrPrefix(`${MANUAL_DETAILS_CACHE_PREFIX}${steamId}`),
   ]);
   logDebug("steam.appdetails.retry_succeeded", { appid: request.appid, hasSteamId: true });
 }

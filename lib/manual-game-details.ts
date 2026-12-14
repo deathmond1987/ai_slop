@@ -2,6 +2,7 @@ import "server-only";
 import { cacheGetMany, cacheSetMany } from "./cache-store";
 import { logDebug, sanitizeDebugError } from "./debug";
 import { getAppDetails, type AppDetails } from "./steam";
+import { appDetailsCacheKey, MANUAL_DETAILS_CACHE_PREFIX } from "./steam-core";
 import { normalizeSteamStoreCc } from "./store-cc";
 import type { IdentifiedSession, UpcomingGame } from "./types";
 import { applyManualGameDetails } from "./upcoming-candidates";
@@ -9,7 +10,7 @@ import { applyManualGameDetails } from "./upcoming-candidates";
 const MANUAL_DETAILS_TTL_MS = 24 * 60 * 60 * 1000;
 
 function manualDetailsCacheKey(steamId: string, appid: number): string {
-  return `manualDetails:v1:${steamId}:${appid}`;
+  return `${MANUAL_DETAILS_CACHE_PREFIX}${steamId}:${appid}`;
 }
 
 /**
@@ -52,10 +53,24 @@ export async function enrichManualOnlyGames(
         storeCc: normalizedStoreCc,
         steamId,
       });
+      const nullAppids = missingAppids.filter((appid) => (fetched.get(appid) ?? null) === null);
+      const confirmedNullAppids = new Set<number>();
+      if (nullAppids.length > 0) {
+        const appDetailsKeyByAppid = new Map(
+          nullAppids.map((appid) => [appid, appDetailsCacheKey(appid, normalizedStoreCc)])
+        );
+        const appDetailsEntries = await cacheGetMany([...appDetailsKeyByAppid.values()]);
+        for (const [appid, key] of appDetailsKeyByAppid) {
+          if (appDetailsEntries.has(key) && appDetailsEntries.get(key) === null) {
+            confirmedNullAppids.add(appid);
+          }
+        }
+      }
       const cacheEntries: { key: string; value: unknown; ttlMs: number }[] = [];
       for (const appid of missingAppids) {
         const details = fetched.get(appid) ?? null;
         detailsByAppid.set(appid, details);
+        if (details === null && !confirmedNullAppids.has(appid)) continue;
         cacheEntries.push({
           key: manualDetailsCacheKey(steamId, appid),
           value: details,
