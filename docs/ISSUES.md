@@ -1156,7 +1156,18 @@ Drift уходит в timed DTSTART (ICS → Google), ReleaseCountdown и ото
 
 Рекомендация: A (proxy настраивают именно ради приватности).
 
-### N-11 ⬜ — [MEDIUM-LOW] `shouldUseSecureSessionCookie` верит `x-forwarded-proto` раньше fail-closed проверки AUTH_BASE_URL
+### N-11 ✅ — [MEDIUM-LOW] `shouldUseSecureSessionCookie` верит `x-forwarded-proto` раньше fail-closed проверки AUTH_BASE_URL
+
+> Закрыто 14.12.2026, коммит `d371196`. Решение: A (выбор владельца; рекомендация карточки тоже
+> была A). В `shouldUseSecureSessionCookie` (`lib/requestOrigin.ts`) ветка `x-forwarded-proto`
+> исполняется только при `NODE_ENV !== "production"`: в production флаг Secure определяется лишь
+> `COOKIE_SECURE`/`AUTH_BASE_URL`, а при их отсутствии срабатывает fail-closed throw
+> `getExternalOriginFromHeaders` — вместо возврата false от атакующего `x-forwarded-proto: http`
+> (proxy re-set'ил session-cookie без Secure на каждом запросе) и вместо 500 без заголовка.
+> Тест: `tests/request-origin-host.test.ts` — 3 теста N-11 (prod fail-closed при наличии
+> `x-forwarded-proto: http`; `COOKIE_SECURE`/`AUTH_BASE_URL` решают в prod; вне prod заголовок
+> остаётся доверенным), красный подтверждён до фикса; полный `npm run check` exit 0:
+> 503/503 TS + 41/41 bridge.
 
 **Пример на практике:** prod-деплой без `AUTH_BASE_URL`, напрямую доступный (ровно тот случай,
 который ограждает throw в `getExternalOriginFromHeaders`). Запрос с заголовком
