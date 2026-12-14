@@ -1265,7 +1265,9 @@ snapshot push без ошибки. Тот же паттерн у homepage-ток
 
 Рекомендация: C.
 
-### N-15 ⬜ — [LOW] `accountstats:v1` никогда не инвалидируется — счётчики устаревают до 30 мин
+### N-15 ✅ — [LOW] `accountstats:v1` никогда не инвалидируется — счётчики устаревают до 30 мин
+
+> Закрыто 14.12.2026, коммит `4bfe589`. Решение: вариант A — общий хелпер `accountStatsCachePrefix(steamId)` (`lib/account-stats-core.ts`; конвенция: префикс без завершающего двоеточия — `deleteCacheByExactOrPrefix` сам добавляет `:%`) и инвалидация на всех четырёх путях редактирования: `addEarlyAccessBlacklist`/`removeEarlyAccessBlacklist` и `setManualReleaseDate`/`removeManualReleaseDate` (при успешной записи); `reconcileManualReleaseDates` покрыт через `setManualReleaseDate`. Конструкция ключа в `lib/account-stats.ts` использует тот же хелпер — без расхождения строк. Тест: `tests/accountstats-invalidation.test.ts` (4 теста: инвалидация на каждом пути + ключи соседнего steamId не затронуты). Полный `npm run check` exit 0: 516/516 TS + 41/41 bridge.
 
 **Пример на практике:** пользователь добавил игру в EA-blacklist (или поменял manual-дату) →
 счётчики AccountStatsButton (blacklisted/manualDates) остаются старыми до 30 минут:
