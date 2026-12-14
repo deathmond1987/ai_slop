@@ -1384,7 +1384,9 @@ hash) return "unchanged"` недостижим (кроме совпадения 
 
 Рекомендация: A.
 
-### N-21 ⬜ — [LOW] Escape игнорирует IME-композицию вне ModalOverlay (use-dismiss + HistoryView)
+### N-21 ✅ — [LOW] Escape игнорирует IME-композицию вне ModalOverlay (use-dismiss + HistoryView)
+
+> Закрыто 14.12.2026, коммит `95e8024`. Решение: вариант A — guard `isComposing` перед Escape-веткой в двух местах по образцу L-10: `components/use-dismiss.ts:10` (`if (event.isComposing) return;` — нативное событие) и `components/HistoryView.tsx:185` (`if (e.nativeEvent.isComposing) return;` — у синтетического `React.KeyboardEvent` в @types/react 19.3.3 нет `isComposing`, берём из nativeEvent). Тест: `tests/escape-ime-composing.test.ts` (2 теста: guard существует и стоит до ветки Escape в обоих файлах). Полный `npm run check` exit 0: 527/527 TS + 41/41 bridge.
 
 **Пример на практике:** (a) пользователь вводит SSH host в deploy-форме внутри popover
 подписки через IME и жмёт Escape отменить композицию → handler `use-dismiss`
