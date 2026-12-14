@@ -1032,7 +1032,16 @@ Force-путь перезагружает aggregate и wishlist, но owned-мн
 
 Рекомендация: A + C.
 
-### N-07 ⬜ — [MEDIUM-LOW] Reconcile протекает устаревшим `releaseTime` в текущий рендер и ICS
+### N-07 ✅ — [MEDIUM-LOW] Reconcile протекает устаревшим `releaseTime` в текущий рендер и ICS
+
+> Закрыто 14.12.2026, коммит `ad81bf3`. Решение: A (выбор владельца, по рекомендации).
+> Возврат — `{ ...entry, releaseDate: real, releaseTime: undefined }` (старое время больше не
+> протекает в `epochFromWallClock` этого прохода рендера и первого ICS-фида); при `ok === false`
+> пушится исходный entry, так что UI и DB остаются согласованы при сбое записи
+> (`lib/manual-release-dates.ts:140-146`).
+> Тест: `tests/manual-release-reconcile.test.ts` (оба красные до патча: возврат с `releaseTime:
+> "20:00"`; при упавшей записи в DB (BEFORE UPDATE trigger с RAISE(ABORT)) UI получал новую дату;
+> зелёные после; полный `npm run check` exit 0: 493/493 TS + 41/41 bridge).
 
 **Пример на практике:** manual-дата 2026-06-01 с временем 20:00 (EA-игра). Steam сообщает
 реальный релиз 2026-06-03 10:00 PT (earlyAccess=false, ts в прошлом). reconcile персистит
