@@ -137,8 +137,12 @@ export async function reconcileManualReleaseDates(
         // The real release owns the date now; a hand-picked time goes with it.
         releaseTime: null,
       });
-      if (ok) updated += 1;
-      out.push({ ...entry, releaseDate: real });
+      if (!ok) {
+        out.push(entry);
+        continue;
+      }
+      updated += 1;
+      out.push({ ...entry, releaseDate: real, releaseTime: undefined });
       continue;
     }
     out.push(entry);
