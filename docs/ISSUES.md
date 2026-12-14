@@ -860,7 +860,14 @@ mount-conditional rendering требует DOM.
 кроме N-16 (агентный репорт, line-рефы консистентны, глубоко не прогонялся).
 Порядок: бекенд (логика) → фронтенд. HIGH не найдено.
 
-### N-01 ⬜ — [MEDIUM] Bridge-purge удаляет фиды, которые активно читаются Google
+### N-01 ✅ — [MEDIUM] Bridge-purge удаляет фиды, которые активно читаются Google
+
+> Закрыто 14.12.2026, коммит `b11e3f1`. Решение: A — purge по
+> `COALESCE(last_fetched_at, last_google_fetched_at, updated_at)` (`bridge/lib/store.mjs:37`);
+> пуши остаются только по действиям пользователя, частота их не менялась.
+> Тест: `bridge/tests/store.test.mjs` — «keeps feeds fetched recently even when the last
+> ingest is older than the ttl» (красный до патча: purge сносил 3 фида вместо 1; зелёный после;
+> полный `npm run check` exit 0: 485/485 TS + 41/41 bridge).
 
 **Пример на практике:** 1 января пользователь подключил Google Calendar к bridge-фиду
 `/f/<token>`. Google ходит в фид почасово — `last_fetched_at` свежий, но `updated_at`
