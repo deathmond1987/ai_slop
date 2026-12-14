@@ -27,6 +27,7 @@
     "test:auth": "node --test --experimental-strip-types tests/auth-flow.test.ts",
     "test:auth:render": "node --experimental-strip-types tests/auth-render.test.mjs",
     "test:auth:all": "npm run test:auth && npm run test:auth:render",
+    "test:smoke": "node --experimental-strip-types tests/smoke-render.test.mjs",
     "test:bridge": "node --test bridge/tests/*.test.mjs",
     "desktop:gen-icons": "node desktop/scripts/gen-icons.mjs",
     "desktop:sidecar": "node desktop/scripts/build-sidecar.mjs",

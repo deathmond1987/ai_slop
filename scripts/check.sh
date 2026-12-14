@@ -10,3 +10,4 @@ npm run lint
 npx tsc --noEmit
 npm run build
 npm run test:auth:render
+npm run test:smoke
