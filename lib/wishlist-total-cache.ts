@@ -1,7 +1,7 @@
 import "server-only";
 
 import { readUpcomingCache, upcomingCacheKey } from "./aggregate-cache";
-import { cacheGet } from "./cache-store";
+import { cacheGet, deleteCacheByExactOrPrefix } from "./cache-store";
 import { todayISO } from "./calendar";
 import { logDebug } from "./debug";
 import { getOwnedGames } from "./steam";
@@ -53,9 +53,10 @@ async function ownedAppIdsForSession(
   if (!apiKey) return new Set<number>();
 
   try {
-    if (refresh) {
-      return ownedAppIdSet(await getOwnedGames(steamId, apiKey));
-    }
+  if (refresh) {
+    await deleteCacheByExactOrPrefix(ownedCacheKey(steamId, apiKey));
+    return ownedAppIdSet(await getOwnedGames(steamId, apiKey));
+  }
 
     const owned = await cacheGet<OwnedAppIdEntryLike[]>(ownedCacheKey(steamId, apiKey));
     return ownedAppIdSet(owned);
