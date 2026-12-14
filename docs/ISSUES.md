@@ -942,7 +942,18 @@ undefined` → `undefined`, поэтому `steamApiKey/storeCc/proxyUrl` бер
 
 Рекомендация: A.
 
-### N-04 ⬜ — [MEDIUM] `activeDeploys` и proxy-ALS не обёрнуты в `processSingleton`
+### N-04 ✅ — [MEDIUM] `activeDeploys` и proxy-ALS не обёрнуты в `processSingleton`
+
+> Закрыто 14.12.2026, коммит `76b9630`. Решение: A — `proxyContext` →
+> `processSingleton("proxy.context", …)`, `dispatcherCache` → `processSingleton("proxy.dispatchers", …)`
+> (`lib/proxy.ts:34-42`), `activeDeploys` → `processSingleton("bridge.activeDeploys", …)`
+> (`app/actions/bridge.ts:61`). Эмпирическая проверка (часть B): `lib/proxy.ts` дублирован
+> в 4 чанках сборки (якорь `socks5h`), `activeDeploys` — пока в 1, но конвенция закрывает
+> и этот риск. Остальной plain-state проверен: константы (`MONTH_BY_PREFIX`,
+> `ONBOARDING_TARGET_SET`) и TTL-кэши UI (`calendar-bridge.ts:27,67` — дубляж = лишний fetch,
+> некорректности нет) — не тронуты.
+> Тест: `tests/module-state-singleton.test.ts` (красный до патча, зелёный после;
+> полный `npm run check` exit 0: 488/488 TS + 41/41 bridge).
 
 **Пример на практике:** `activeDeploys` — plain module-level `Set` (данные «кто сейчас деплоится»).
 `lib/process-singleton.ts:1-6` прямо документирует опасность: Next бандлит модуль в несколько
