@@ -1345,7 +1345,9 @@ America/Los_Angeles`). Пользователь UTC+3 видит карточк�
 
 Рекомендация: A.
 
-### N-19 ⬜ — [LOW, латентно] Dedupe bridge-пуша мёртв: DTSTAMP меняется на каждом билде
+### N-19 ✅ — [LOW, латентно] Dedupe bridge-пуша мёртв: DTSTAMP меняется на каждом билде
+
+> Закрыто 14.12.2026, коммит `b347579`. Решение: вариант A — dedupe починен: новый экспортируемый `icsContentHash` (`lib/ical.ts`) хэширует ICS после фильтрации строк `DTSTAMP:`, мост (`lib/calendar-bridge.ts:162`) считает хэш через него; ветка `unchanged` теперь достижима при идентичном содержимом. Тест: `tests/ics-content-hash.test.ts` (3 теста: стабильный хэш при разных `generatedAt`, разные игры → разные хэши, мост использует helper). Полный `npm run check` exit 0: 522/522 TS + 41/41 bridge.
 
 **Пример на практике:** каждый `buildIcsCalendar` вставляет `DTSTAMP` с точностью до секунды
 от `new Date()` → SHA-256 всего ICS отличается всегда →短路 `if (!force && deployment.lastHash ===
