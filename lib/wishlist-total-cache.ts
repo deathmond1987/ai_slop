@@ -10,15 +10,12 @@ import { ownedCacheKey } from "./steam-core";
 import { normalizeSteamStoreCc } from "./store-cc";
 import { collectUpcoming, type UpcomingResult } from "./upcoming";
 import type { IdentifiedSession, SteamSession } from "./types";
-import {
-  wishlistCacheKey,
-  wishlistStoreCcHash,
-} from "./wishlist-cache-core";
 import { aggregateWishlistGuardReason, wishlistTotalGuardReason } from "./wishlist-core.ts";
-import { fetchWishlist, type WishlistResult } from "./wishlist";
+import { fetchWishlist, readCachedWishlist, type WishlistResult } from "./wishlist";
 import {
   computeWishlistPriceTotal,
   filterWishlistPriceCandidatesByCurrentWishlist,
+  isWishlistBuyableCandidate,
   markOwnedCandidates,
   mergeWishlistPriceCandidates,
   ownedAppIdSet,
@@ -114,18 +111,23 @@ export async function getWishlistTotalForSession(
     },
     todayISO(options.tz)
   );
-  const wishlistKey = wishlistCacheKey(steamId, wishlistStoreCcHash(normalizedStoreCc));
+  let wishlistFresh = false;
+  const readWishlistCache = async (): Promise<WishlistResult | undefined> => {
+    const hit = await readCachedWishlist(identifiedSession.steamId, identifiedSession.storeCc);
+    wishlistFresh = hit?.state === "fresh";
+    return hit?.result;
+  };
 
   try {
     const aggregateEntry = await readUpcomingCache<UpcomingResult>(cacheGet, aggregateKey);
     let aggregate = aggregateEntry?.value;
-    let wishlist = await cacheGet<WishlistResult>(wishlistKey);
+    let wishlist = await readWishlistCache();
     let wishlistCheckedForRefresh = false;
 
     if (options.force === true) {
       try {
         aggregate = await collectUpcoming(identifiedSession, { force: true, tz: options.tz });
-        wishlist = await cacheGet<WishlistResult>(wishlistKey);
+        wishlist = await readWishlistCache();
       } catch (error) {
         logDebug("wishlistTotal.forceRefresh.failed", {
           steamId,
@@ -155,7 +157,7 @@ export async function getWishlistTotalForSession(
 
       try {
         aggregate = await collectUpcoming(identifiedSession, { tz: options.tz });
-        wishlist = await cacheGet<WishlistResult>(wishlistKey);
+        wishlist = await readWishlistCache();
         wishlistCheckedForRefresh = true;
       } catch (error) {
         logDebug("wishlistTotal.refresh.failed", {
@@ -173,6 +175,7 @@ export async function getWishlistTotalForSession(
     if (shouldRefreshCaches) {
       try {
         wishlist = await fetchWishlist(steamId, normalizedStoreCc, { refresh: true });
+        wishlistFresh = true;
       } catch (error) {
         logDebug("wishlistTotal.refreshWishlist.failed", {
           steamId,
@@ -212,7 +215,7 @@ export async function getWishlistTotalForSession(
       return { ready: false, reason: guardReason };
     }
 
-    const ownedAppIds = await ownedAppIdsForSession(steamId, session.apiKey, shouldRefreshCaches);
+    const ownedAppIds = await ownedAppIdsForSession(steamId, session.apiKey, options.force === true);
     const currentWishlistAppids = wishlist
       ? wishlistAppIdSetFromCacheResult(wishlist)
       : undefined;
@@ -225,8 +228,26 @@ export async function getWishlistTotalForSession(
     );
     const items = wishlistItemEntriesFromCandidates(candidates);
     const total = computeWishlistPriceTotal(candidates, normalizedStoreCc);
+    if (total) return { ready: true, ...total, items };
 
-    return total ? { ready: true, ...total, items } : emptyTotal(items);
+    const buyable = candidates.filter(isWishlistBuyableCandidate);
+    if (buyable.length === 0) return emptyTotal(items);
+
+    const pricesCurrent = refresh || wishlistFresh;
+    logDebug("wishlistTotal.no_prices", {
+      steamId,
+      storeCc: normalizedStoreCc,
+      buyable: buyable.length,
+      hasAggregate: Boolean(aggregate),
+      hasWishlist: Boolean(wishlist),
+      refresh,
+      wishlistFresh,
+      pricesCurrent,
+    });
+
+    return pricesCurrent
+      ? { ready: false, reason: "no_prices", items }
+      : { ready: false, reason: "not_cached", items };
   } catch (error) {
     logDebug("wishlistTotal.api.failed", { error: String(error) });
     return { ready: false, reason: "error" };

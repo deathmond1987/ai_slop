@@ -121,7 +121,7 @@ test("N-06: a successful appdetails retry invalidates the manualDetails cache", 
   const appid = 440;
   const manualDetailsKey = `manualDetails:v1:${steamId}:${appid}`;
   const upcomingKey = `upcoming:v8:${steamId}:dummy`;
-  const wishlistKey = `wishlist:v2:${steamId}:dummy`;
+  const wishlistKey = `wishlist:v3:${steamId}:dummy`;
 
   globalThis.fetch = async (input: RequestInfo | URL) => {
     const url = new URL(String(input));

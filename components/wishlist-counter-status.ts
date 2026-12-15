@@ -46,6 +46,7 @@ export function buildWishlistCounterStatus(
   const isTerminalFailure =
     reason === "wishlist_failed" ||
     reason === "wishlist_unknown" ||
+    reason === "no_prices" ||
     reason === "error" ||
     (!total && !pending && !refreshing);
   const isWorking =

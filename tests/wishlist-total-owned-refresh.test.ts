@@ -90,7 +90,7 @@ test("N-05: a forced wishlist-total refresh reloads the owned games instead of s
       UPCOMING_STALE_HARD_TTL_MS,
     } = await import("../lib/aggregate-cache.ts");
     const { ownedCacheKey } = await import("../lib/steam-core.ts");
-    const { wishlistCacheKey, wishlistStoreCcHash } = await import(
+    const { wishlistCacheKey, wishlistStoreCcHash, wrapWishlistCacheEntry } = await import(
       "../lib/wishlist-cache-core.ts"
     );
     const { getWishlistTotalForSession } = await import("../lib/wishlist-total-cache.ts");
@@ -134,12 +134,15 @@ test("N-05: a forced wishlist-total refresh reloads the owned games instead of s
 
     await cacheSet(
       wishlistCacheKey(steamId, wishlistStoreCcHash(storeCc)),
-      {
-        items: [{ appid: purchasedAppid, title: "Purchased Game" }],
-        private: false,
-        totalKnown: 1,
-        status: "complete",
-      },
+      wrapWishlistCacheEntry(
+        {
+          items: [{ appid: purchasedAppid, title: "Purchased Game" }],
+          private: false,
+          totalKnown: 1,
+          status: "complete",
+        },
+        10 * 60 * 1000
+      ),
       10 * 60 * 1000
     );
 

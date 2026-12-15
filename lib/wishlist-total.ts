@@ -586,10 +586,7 @@ export function wishlistItemEntriesFromCandidates(
   const items: WishlistItemEntry[] = [];
 
   for (const candidate of candidates) {
-    if (candidate.sources) {
-      if (!candidate.sources.includes("wishlist")) continue;
-      if (candidate.sources.includes("library")) continue;
-    }
+    if (!isWishlistBuyableCandidate(candidate)) continue;
 
     const appid = parseAppid(candidate.appid);
     if (appid === undefined) continue;
@@ -638,6 +635,13 @@ export function wishlistItemEntriesFromCandidates(
   return items;
 }
 
+export function isWishlistBuyableCandidate(candidate: WishlistPriceCandidate): boolean {
+  if (!candidate.sources) return true;
+  return candidate.sources.includes("wishlist") && !candidate.sources.includes("library");
+}
+
+
+
 export function computeWishlistPriceTotal(
   candidates: WishlistPriceCandidate[],
   storeCc?: string | null
@@ -651,10 +655,7 @@ export function computeWishlistPriceTotal(
   const discounts: WishlistDiscountEntry[] = [];
 
   for (const candidate of candidates) {
-    if (candidate.sources) {
-      if (!candidate.sources.includes("wishlist")) continue;
-      if (candidate.sources.includes("library")) continue;
-    }
+    if (!isWishlistBuyableCandidate(candidate)) continue;
 
     const price = candidate.price;
     if (!price || !Number.isFinite(price.final)) continue;

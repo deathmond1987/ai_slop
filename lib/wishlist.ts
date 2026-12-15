@@ -5,8 +5,12 @@ import { normalizeSteamStoreCc } from "./store-cc.ts";
 import { proxiedFetch } from "./proxy.ts";
 import {
   WISHLIST_CACHE_TTL_MS,
+  WISHLIST_SOFT_CACHE_TTL_MS,
+  unwrapWishlistCacheEntry,
   wishlistCacheKey,
   wishlistStoreCcHash,
+  wrapWishlistCacheEntry,
+  type WishlistCacheRead,
 } from "./wishlist-cache-core.ts";
 import { cacheGet, cacheSet } from "./cache-store";
 import { logDebug, sanitizeDebugError } from "./debug";
@@ -237,8 +241,13 @@ async function finalizeApiWishlist(
 
 const pendingWishlist = processSingleton("pendingWishlist", () => new Map<string, Promise<WishlistResult>>());
 
-function getCachedWishlist(steamId: string, storeCcHash?: string): Promise<WishlistResult | undefined> {
-  return cacheGet<WishlistResult>(wishlistCacheKey(steamId, storeCcHash));
+function getCachedWishlist(
+  steamId: string,
+  storeCcHash?: string
+): Promise<WishlistCacheRead<WishlistResult> | undefined> {
+  return cacheGet<unknown>(wishlistCacheKey(steamId, storeCcHash)).then((raw) =>
+    unwrapWishlistCacheEntry<WishlistResult>(raw)
+  );
 }
 
 function setCachedWishlist(
@@ -246,7 +255,67 @@ function setCachedWishlist(
   storeCcHash: string | undefined,
   result: WishlistResult
 ): Promise<void> {
-  return cacheSet(wishlistCacheKey(steamId, storeCcHash), result, WISHLIST_CACHE_TTL_MS);
+  return cacheSet(
+    wishlistCacheKey(steamId, storeCcHash),
+    wrapWishlistCacheEntry(result, WISHLIST_SOFT_CACHE_TTL_MS),
+    WISHLIST_CACHE_TTL_MS
+  );
+}
+
+const pendingWishlistBackground = processSingleton(
+  "pendingWishlistBackground",
+  () => new Map<string, Promise<void>>()
+);
+
+function refreshWishlistInBackground(
+  pendingKey: string,
+  steamId: string,
+  storeCc: string | null | undefined
+): void {
+  if (pendingWishlist.has(pendingKey) || pendingWishlistBackground.has(pendingKey)) return;
+
+  const storeCcHash = wishlistStoreCcHash(storeCc);
+  const promise = fetchWishlistUncached(steamId, normalizeSteamStoreCc(storeCc))
+    .then((result) => withWishlistStatus(result))
+    .then(async (result) => {
+      if (isCacheableWishlistResult(result)) {
+        await setCachedWishlist(steamId, storeCcHash, result);
+      }
+    })
+    .catch((error) => {
+      logDebug("wishlist.backgroundRefresh.failed", {
+        error: sanitizeDebugError(error),
+      });
+    })
+    .finally(() => {
+      pendingWishlistBackground.delete(pendingKey);
+    });
+  pendingWishlistBackground.set(pendingKey, promise);
+}
+
+export interface WishlistCacheHit {
+  result: WishlistResult;
+  state: "fresh" | "stale";
+}
+
+/** Cache-only read: a soft-expired entry is still served and schedules one deduped background refresh. */
+export async function readCachedWishlist(
+  steamId: string,
+  storeCc?: string | null
+): Promise<WishlistCacheHit | undefined> {
+  const storeCcHash = wishlistStoreCcHash(storeCc);
+  const cached = await getCachedWishlist(steamId, storeCcHash);
+  if (!cached || !isCacheableWishlistResult(cached.value)) return undefined;
+
+  if (cached.state === "stale") {
+    refreshWishlistInBackground(
+      wishlistCacheKey(steamId, storeCcHash),
+      steamId,
+      storeCc
+    );
+  }
+
+  return { result: cached.value, state: cached.state };
 }
 
 export interface FetchWishlistOptions {
@@ -263,7 +332,12 @@ export async function fetchWishlist(
   const pendingKey = wishlistCacheKey(steamId, storeCcHash);
   if (options.refresh !== true) {
     const cached = await getCachedWishlist(steamId, storeCcHash);
-    if (cached !== undefined && isCacheableWishlistResult(cached)) return cached;
+    if (cached !== undefined && isCacheableWishlistResult(cached.value)) {
+      if (cached.state === "stale") {
+        refreshWishlistInBackground(pendingKey, steamId, normalizedStoreCc);
+      }
+      return cached.value;
+    }
   }
 
   const inflight = pendingWishlist.get(pendingKey);

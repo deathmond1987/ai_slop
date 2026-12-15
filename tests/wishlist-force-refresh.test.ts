@@ -18,7 +18,7 @@ const {
   upcomingCacheKey,
   wrapUpcomingCacheEntry,
 } = await import("../lib/aggregate-cache.ts");
-const { wishlistCacheKey } = await import("../lib/wishlist-cache-core.ts");
+const { wishlistCacheKey, wrapWishlistCacheEntry } = await import("../lib/wishlist-cache-core.ts");
 const { todayISO } = await import("../lib/calendar.ts");
 const { getWishlistTotalForSession } = await import("../lib/wishlist-total-cache.ts");
 
@@ -39,7 +39,11 @@ test("L-03: a failed forced refresh keeps the previous wishlist caches", async (
     wrapUpcomingCacheEntry({ games: [] }, 3_600_000),
     UPCOMING_STALE_HARD_TTL_MS
   );
-  await cacheSet(wishlistKey, { items: [], private: false, totalKnown: 0 }, 3_600_000);
+  await cacheSet(
+    wishlistKey,
+    wrapWishlistCacheEntry({ items: [], private: false, totalKnown: 0 }, 3_600_000),
+    3_600_000
+  );
 
   const result = await getWishlistTotalForSession(session, { refresh: true, force: true });
 
