@@ -1464,3 +1464,47 @@ remeuntится и re-fetch'ится. `side` — URL-only state (дефолт «
 - C) Оставить как есть.
 
 Рекомендация: A.
+
+### N-25 ✅ — [MEDIUM-LOW] Счётчик денег на вишлисте деградирует в голое «0» и теряет кликабельность
+
+> Находка из пользовательского репорта (не из ревью 14.12.2026).
+> Закрыто 15.12.2026, коммит `e80156c`. Решение: вариант A+B+C — (1) SWR-кэш вишлиста:
+> `lib/wishlist-cache-core.ts:5-8` (`WISHLIST_SOFT_CACHE_TTL_MS = 30 мин` freshness для UI,
+> `WISHLIST_CACHE_TTL_MS = 24 ч` жизни строки, префикс `wishlist:v3:`) и конверт
+> `{v, fetchedAt, softExpiresAt, value}` (`:24-56`); stale-строка (past soft TTL) отдаётся UI как есть
+> и запускает один дедуплицированный фоновой refresh (`lib/wishlist.ts:265-300`, cache-only чтение
+> `readCachedWishlist` — `:302`); legacy-строки формата v2 конверт не получают → считаются промахом,
+> доживают свой 10-минутный TTL и перезаписываются. (2) «цен нет» ≠ «ноль»: `emptyTotal` теперь только
+> когда нечего покупать (`lib/wishlist-total-cache.ts:234`), иначе `no_prices` при актуальных данных
+> (был refresh или свежий кэш) и `not_cached` при устаревших/отсутствующих (`:236-250`);
+> `no_prices` добавлен в терминальные статусы (`components/wishlist-counter-status.ts:49`) — polling
+> останавливается вместо бесконечных refetch. (3) owned-кэш перечитывается из Steam только при
+> `force: true` (`:218`). Тесты: новые `tests/wishlist-total-no-prices.test.ts` (6) и
+> `tests/wishlist-cache-consumers.test.ts` (12) на общем harness `tests/isolated-steam-cache.ts`
+> (структурные guard'ы: форму строки знает только `lib/wishlist.ts`, инвалидация в `lib/steam.ts` и
+> `lib/auth-store.ts` через общий префикс; `fetchWishlist` fresh/legacy/stale/dedup; `collectUpcoming`
+> на кэше; `buildWishlistCounterStatus` по всем состояниям; `GET /api/wishlist-total`), расширен
+> `tests/wishlist-cache.test.ts`, `tests/docs-sync.test.ts` пинит `wishlist:v3:`/soft-TTL.
+> Полный `npm run check` exit 0: 557/557 TS + 41/41 smoke.
+
+**Пример на практике:** пользователь несколько дней не заходил; вишлист содержит уже вышедшие игры.
+SSR-хэдер (`components/AppHeader.tsx`, `refresh: false`) читает только кэши: строка вишлиста
+(`wishlist:v2:`, TTL 10 мин) мертва, а календарный агрегат `upcoming:v8:<steamId>:<key>:<day>:<cc>`
+ключуется по дню и отфильтрован `applyReleaseFilters` — вышедших игр в нём нет, значит цен на
+wishlist-кандидатов нет вовсе. `computeWishlistPriceTotal` → `undefined` → раньше отдавался
+`emptyTotal()` = `{ready:true, totalCents:0, currency:null, items:[]}` → в хэдере голое «0» без
+валюты, не кнопка (кликабельность по `items.length > 0`, `components/WishlistPriceCounter.tsx:182`),
+`totalReady` гасит polling каждые 2.5 с → состояние не самолечится и выглядит как «вишлист пуст/всё
+купили», хотя деньги не посчитаны.
+
+- Код: `lib/wishlist-total-cache.ts:229-250` (three-way return), `:218` (owned force-only);
+  `lib/wishlist.ts:244-320` (чтение/запись кэша, фон); `lib/wishlist-cache-core.ts:5-56`;
+  `components/wishlist-counter-status.ts:40-60`; `components/WishlistPriceCounter.tsx:127-149` (polling),
+  `:182` (кнопка); `app/api/wishlist-total/route.ts:33-40` (auto-refresh по `not_cached`).
+
+Решения:
+- A) SWR-кэш вишлиста (soft 30 мин / hard 24 ч) + явный `no_prices` вместо «0» + owned только по force.
+- B) Просто удлинить TTL кэша вишлиста (цена всё ещё может отсутствовать → тот же «0»).
+- C) Отдавать `ready:true, totalCents:0` всегда (маскирует отсутствие цен).
+
+Рекомендация: A (реализовано).
