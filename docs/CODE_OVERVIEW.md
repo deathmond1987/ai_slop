@@ -191,9 +191,11 @@ Workflow "Release desktop packages and container image from main tag":
 
 ### `app/api/wishlist-total/route.ts`
 Dynamic wishlist total API:
-- получает Steam session через `getSteamSession()`;
-- вызывает `getWishlistTotalForSession(session, { refresh: true })`;
-- возвращает JSON от `lib/wishlist-total-cache.ts` с итоговой суммой/скидками.
+- получает Steam session через `getSteamSession()`, preferences и resolved `tz`;
+- при `refresh=1` (или legacy `k=...|refresh=1`) вызывает `getWishlistTotalForSession(session, { refresh: true, force: true })`;
+- иначе читает кэш (`refresh: false`) и, если получил `reason:"not_cached"`, один раз добирает итог через `refresh: true`;
+- остальные `reason` (`wishlist_private`, `no_prices`, `wishlist_failed`, `error`) отдаёт как есть — клиентский polling их не возобновляет;
+- возвращает JSON от `lib/wishlist-total-cache.ts` с итоговой суммой/скидками; `signed_out` → 401.
 
 ### `app/api/early-access/route.ts`
 Dynamic Early Access API:
@@ -866,24 +868,29 @@ Client component game card/modal renderer.
 - Ручной protobuf-парсер varint; private-страница распознаётся по отсутствующему SSR или `count > 0` при пустом списке items.
 
 ### `lib/wishlist-cache-core.ts`
-- Общие ключи и TTL кэша вишлиста.
-- Экспортирует `WISHLIST_CACHE_TTL_MS = 10 * 60 * 1000`, `WISHLIST_CACHE_PREFIX = "wishlist:v2:"`, `wishlistStoreCcHash`, `wishlistCacheKey`.
-- Кэш-ключ — `wishlist:v2:<steamId>`; при валидном `storeCc` добавляется региональный хэш-суффикс.
+- Общие ключи, TTL и формат строки кэша вишлиста (SWR-конверт).
+- Экспортирует `WISHLIST_SOFT_CACHE_TTL_MS = 30 * 60 * 1000` (срок «свежести» для UI), `WISHLIST_CACHE_TTL_MS = 24 * 60 * 60 * 1000` (срок жизни строки в SQLite), `WISHLIST_CACHE_PREFIX = "wishlist:v3:"`, `WISHLIST_CACHE_ENVELOPE_VERSION = 1`, `wrapWishlistCacheEntry`, `unwrapWishlistCacheEntry`, `wishlistStoreCcHash`, `wishlistCacheKey`.
+- Кэш-ключ — `wishlist:v3:<steamId>`; при валидном `storeCc` добавляется региональный хэш-суффикс.
+- Значение — конверт `{v, fetchedAt, softExpiresAt, value}`; `unwrapWishlistCacheEntry` помечает запись `fresh`/`stale` и возвращает `undefined` на legacy-строках старого формата (они доживают свой TTL и перезаписываются).
 
 ### `lib/wishlist.ts`
 - Серверный слой получения Steam wishlist с HTTP-вызовами, кэшем и in-flight dedup.
-- Экспортирует `fetchWishlist(steamId, storeCc?, options?)`.
+- Экспортирует `fetchWishlist(steamId, storeCc?, options?)` и cache-only `readCachedWishlist(steamId, storeCc?)`.
 - Сначала пробует JSON API, затем protobuf; при необходимости может читать HTML-страницу; кэшируются только уверенные результаты, `refresh: true` пропускает чтение кэша.
+- `stale`-запись (past soft TTL) отдаётся как есть и запускает один дедуплицированный фоновый refresh (`refreshWishlistInBackground`), чтобы следующий рендер получил свежие цены без задержки.
 
 ### `lib/wishlist-total.ts`
 - Доменные утилиты формирования карточных полей и расчёта суммы вишлиста.
-- Экспортирует `computeWishlistPriceTotal`, `wishlistCandidatesFromCacheResult`, `wishlistItemEntriesFromCandidates`, `mergeWishlistCardFields`, `discountPercentOf`, `filterWishlistPriceCandidatesByCurrentWishlist`.
-- Учитывает только `wishlist`-источники и не смешивает валюты; `library + wishlist` считается owned и исключается из итога.
+- Экспортирует `computeWishlistPriceTotal`, `wishlistCandidatesFromCacheResult`, `wishlistItemEntriesFromCandidates`, `mergeWishlistCardFields`, `discountPercentOf`, `filterWishlistPriceCandidatesByCurrentWishlist`, `isWishlistBuyableCandidate`.
+- Учитывает только `wishlist`-источники и не смешивает валюты; `library + wishlist` считается owned и исключается из итога (`isWishlistBuyableCandidate` — общий предикат для расчёта суммы и списка items).
+- `computeWishlistPriceTotal` возвращает `undefined`, если ни у одного кандидата нет пригодной цены (нет `price_overview`/`currency` или цена из другого региона) — это «цен нет», а не «ноль».
 
 ### `lib/wishlist-total-cache.ts`
 - Server-side сборщик итога вишлиста из aggregate-upcoming и wishlist-кэшей.
-- Экспортирует `getWishlistTotalForSession(session, { refresh? })`.
-- Без steamId возвращает `ready:false, reason:"signed_out"`; без кэша и без refresh — `reason:"not_cached"`; при ошибке возвращает `reason:"error"`.
+- Экспортирует `getWishlistTotalForSession(session, { refresh?, force?, tz? })`.
+- Без steamId возвращает `ready:false, reason:"signed_out"`; при ошибке — `reason:"error"`.
+- Owned-кэш перечитывается из Steam только при `force: true` (иначе — из кэша).
+- Если сумма не посчитана: когда нечего покупать (пусто или всё выкуплено) — честный `ready:true, totalCents:0`; иначе `no_prices` (данные уже актуальны: был refresh или свежий кэш) и `not_cached` (данные устарели/отсутствуют — клиентский polling продолжится).
 
 ## Tests and helper test files
 
@@ -985,6 +992,7 @@ Client component game card/modal renderer.
 ### `tests/wishlist-cache.test.ts`
 - Проверяет wishlist cache key и store cc hash.
 - Проверяет игнорирование invalid/empty store cc, нормализацию `"DE"`/`" de "` и разные ключи для разных регионов.
+- Проверяет SWR-конверт: префикс `wishlist:v3:`, soft 30 мин внутри hard 24 ч, stamps `fetchedAt`/`softExpiresAt`, состояние `fresh`/`stale` и отказ на legacy/битых строках.
 
 ### `tests/wishlist-finalize.test.ts`
 - Проверяет финализацию wishlist из API items, HTML page items и appdetails.
@@ -1008,6 +1016,19 @@ Client component game card/modal renderer.
 ### `tests/wishlist-total-cache.test.ts`
 - Интеграционный тест `getWishlistTotalForSession` с временным SQLite и mocked fetch.
 - Проверяет refresh: устаревшая кэшированная wishlist-игра убирается, актуальная остаётся, итог формируется из appdetails.
+
+### `tests/isolated-steam-cache.ts`
+- Общий harness для поведенческих тестов кэша: временный `DB_SQLITE_PATH`, нулевые интервалы Store/appdetails, mocked `globalThis.fetch` с журналом вызовов.
+- Даёт сидеры кэшей (`seedAggregate`, `seedWishlist`, `seedLegacyWishlistRow`), чтение строки-конверта (`readEnvelope`, `waitForFreshRow`) и подсчёт вызовов (`countCalls`).
+
+### `tests/wishlist-total-no-prices.test.ts`
+- Проверяет, что «цен нет» больше не отдаётся как готовый ноль: календарный агрегат без цен при `refresh:false` даёт `not_cached`, после refresh — терминальный `no_prices`.
+- Проверяет, что свежая запись без цен не вызывает повторных запросов к Steam, stale-запись отдаёт свои цены и обновляется в фоне, а полностью выкупленный вишлист остаётся честным нулём.
+
+### `tests/wishlist-cache-consumers.test.ts`
+- Регрессии на всех потребителей кэша вишлиста после смены формата строки.
+- Структурно: форму строки знает только `lib/wishlist.ts`, жёстко зашитых `wishlist:vN:` больше нет, инвалидация в `lib/steam.ts` и `lib/auth-store.ts` идёт через общий префикс.
+- Поведенчески: `fetchWishlist` (fresh без запросов, legacy-строка как промах, stale + один фоновый refresh, dedup параллельных вызовов), `collectUpcoming` на кэшированной строке, `buildWishlistCounterStatus` по всем состояниям, `GET /api/wishlist-total` (холодный кэш → refresh, `no_prices` без повторного fetch).
 
 ## .tmp-validation
 
