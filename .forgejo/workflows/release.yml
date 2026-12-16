@@ -77,28 +77,30 @@ jobs:
           case "$version" in *-*) stable=0 ;; esac
 
           labels=(
-            --label "org.opencontainers.image.source=$SERVER$REPO"
+            --label "org.opencontainers.image.source=$SERVER/$REPO"
             --label "org.opencontainers.image.revision=$SHA"
             --label "org.opencontainers.image.version=$version"
           )
 
           app="$registry/$owner/steam-calendar"
+          app_tags=(-t "$app:$version-amd64" -t "$app:$version")
+          if [ "$stable" = 1 ]; then app_tags+=(-t "$app:latest"); fi
           docker build \
             --build-arg "STEAM_CALENDAR_VERSION=$version" \
-            -t "$app:$version-amd64" -t "$app:$version" \
+            "${app_tags[@]}" \
             "${labels[@]}" \
             .
-          docker push "$app:$version-amd64"
-          docker push "$app:$version"
+          for t in "$version-amd64" "$version"; do docker push "$app:$t"; done
           if [ "$stable" = 1 ]; then docker push "$app:latest"; fi
 
           bridge="$registry/$owner/steam-calendar-bridge"
+          bridge_tags=(-t "$bridge:$version-amd64" -t "$bridge:$version")
+          if [ "$stable" = 1 ]; then bridge_tags+=(-t "$bridge:latest"); fi
           docker build \
-            -t "$bridge:$version-amd64" -t "$bridge:$version" \
+            "${bridge_tags[@]}" \
             "${labels[@]}" \
             ./bridge
-          docker push "$bridge:$version-amd64"
-          docker push "$bridge:$version"
+          for t in "$version-amd64" "$version"; do docker push "$bridge:$t"; done
           if [ "$stable" = 1 ]; then docker push "$bridge:latest"; fi
 
   # Релиз создаётся через API Forgejo с готовым notes: версия, changelog до
