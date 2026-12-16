@@ -1,0 +1,178 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  REPO: ${{ github.repository }}
+  SERVER: ${{ github.server_url }}
+  TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+  # Браузеры playwright в тестах не запускаются, скачивание пропускаем.
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    container:
+      image: node:26-bookworm
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run checks
+        run: STEAM_CALENDAR_VERSION="${TAG#v}" npm run check
+
+  # Оба образа собираются в одном джобе: раннер один и однопоточный, а
+  # повторная установка docker CLI в отдельном джобе — лишняя минута.
+  # Многоразрядная сборка отброшена (как и в goSOPDS): раннер amd64.
+  docker:
+    needs: checks
+    runs-on: ubuntu-latest
+    container:
+      image: node:26-bookworm
+    env:
+      TAG: ${{ github.ref_name }}
+      SHA: ${{ github.sha }}
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v4
+
+      - name: Setup Docker CLI
+        run: |
+          set -eu
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates curl gnupg iproute2
+          install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc]" \
+            "https://download.docker.com/linux/debian bookworm stable" > /etc/apt/sources.list.d/docker.list
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends docker-ce-cli
+          docker --version
+
+      - name: Build and push images
+        run: |
+          set -eu
+          registry="${SERVER#*://}"; registry="${registry%/}"
+          owner="${REPO%%/*}"; owner="${owner,,}"
+          version="${TAG#v}"
+          token="${TOKEN:-$GITHUB_TOKEN}"
+          gw="$(ip route show default | awk '{print $3; exit}')"
+          [ -n "$gw" ] || { echo "no default gateway detected"; exit 1; }
+          export DOCKER_HOST="tcp://${gw}:2375"
+          docker info > /dev/null || { echo "cannot reach docker daemon at $DOCKER_HOST"; exit 1; }
+          mkdir -p ~/.docker
+          printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$registry" \
+            "$(printf '%s:%s' "$owner" "$token" | base64 -w0)" > ~/.docker/config.json
+
+          stable=1
+          case "$version" in *-*) stable=0 ;; esac
+
+          labels=(
+            --label "org.opencontainers.image.source=$SERVER$REPO"
+            --label "org.opencontainers.image.revision=$SHA"
+            --label "org.opencontainers.image.version=$version"
+          )
+
+          app="$registry/$owner/steam-calendar"
+          docker build \
+            --build-arg "STEAM_CALENDAR_VERSION=$version" \
+            -t "$app:$version-amd64" -t "$app:$version" \
+            "${labels[@]}" \
+            .
+          docker push "$app:$version-amd64"
+          docker push "$app:$version"
+          if [ "$stable" = 1 ]; then docker push "$app:latest"; fi
+
+          bridge="$registry/$owner/steam-calendar-bridge"
+          docker build \
+            -t "$bridge:$version-amd64" -t "$bridge:$version" \
+            "${labels[@]}" \
+            ./bridge
+          docker push "$bridge:$version-amd64"
+          docker push "$bridge:$version"
+          if [ "$stable" = 1 ]; then docker push "$bridge:latest"; fi
+
+  # Релиз создаётся через API Forgejo с готовым notes: версия, changelog до
+  # предыдущего тега и команды pull для образов. Десктопные пакеты (Tauri) в
+  # раннер не портируются — они остаются зоной GitHub-воркфлоу.
+  release:
+    needs: [checks, docker]
+    runs-on: ubuntu-latest
+    container:
+      image: node:26-bookworm
+    env:
+      TAG: ${{ github.ref_name }}
+      SHA: ${{ github.sha }}
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create release
+        run: |
+          set -eu
+          cat > /tmp/create-release.mjs <<'EOF'
+          import { execSync } from "node:child_process";
+
+          const tag = process.env.TAG;
+          const sha = process.env.SHA;
+          const version = tag.replace(/^v/, "");
+          const prerelease = version.includes("-");
+          const server = process.env.SERVER.replace(/\/+$/, "");
+          const [owner, repo] = process.env.REPO.split("/");
+          const registry = server.replace(/^https?:\/\//, "");
+          const token = process.env.TOKEN || process.env.GITHUB_TOKEN;
+
+          let body = `# Steam Calendar ${version}\n\nCommit: \`${sha}\`\n`;
+
+          let previousTag = "";
+          try {
+            previousTag = execSync(`git describe --tags --abbrev=0 "${sha}^"`, { encoding: "utf8" }).trim();
+          } catch {}
+
+          if (previousTag) {
+            const log = execSync(
+              `git log --reverse --format='- %s (\`%h\`)' "${previousTag}..${sha}"`,
+              { encoding: "utf8" },
+            ).trim();
+            if (log) body += `\n## Changes since ${previousTag}\n\n${log}\n`;
+          }
+
+          body += [
+            "",
+            "## Container images",
+            "",
+            `- \`${registry}/${owner.toLowerCase()}/steam-calendar:${version}\``,
+            `- \`${registry}/${owner.toLowerCase()}/steam-calendar-bridge:${version}\``,
+            "",
+          ].join("\n");
+
+          const res = await fetch(`${server}/api/v1/repos/${owner}/${repo}/releases`, {
+            method: "POST",
+            headers: { Authorization: `token ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              tag_name: tag,
+              name: `Steam Calendar ${version}`,
+              body,
+              draft: false,
+              prerelease,
+            }),
+          });
+
+          if (!res.ok) {
+            console.error(await res.text());
+            process.exit(1);
+          }
+          const release = await res.json();
+          console.log(`release created: ${server}/${owner}/${repo}/releases/tag/${tag} (id=${release.id})`);
+          EOF
+          node /tmp/create-release.mjs
