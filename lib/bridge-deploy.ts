@@ -181,11 +181,16 @@ export function defaultBridgeSourceDir(): string {
 export async function readBridgeSourceFiles(dir: string): Promise<BridgeSourceFile[]> {
   const files: BridgeSourceFile[] = [];
   for (const name of BRIDGE_SOURCE_ROOT_FILES) {
-    files.push({ relPath: name, content: await readFile(path.join(dir, name), "utf8") });
+    files.push({
+      relPath: name,
+      content: await readFile(path.join(/* turbopackIgnore: true */ dir, name), "utf8"),
+    });
   }
   let libNames: string[] = [];
   try {
-    const entries = await readdir(path.join(dir, "lib"), { withFileTypes: true });
+    const entries = await readdir(path.join(/* turbopackIgnore: true */ dir, "lib"), {
+      withFileTypes: true,
+    });
     libNames = entries
       .filter((entry) => entry.isFile() && entry.name.endsWith(".mjs"))
       .map((entry) => entry.name)
@@ -195,7 +200,10 @@ export async function readBridgeSourceFiles(dir: string): Promise<BridgeSourceFi
   }
   if (!libNames.length) throw new Error(`no bridge lib sources found in ${dir}`);
   for (const name of libNames) {
-    files.push({ relPath: `lib/${name}`, content: await readFile(path.join(dir, "lib", name), "utf8") });
+    files.push({
+      relPath: `lib/${name}`,
+      content: await readFile(path.join(/* turbopackIgnore: true */ dir, "lib", name), "utf8"),
+    });
   }
   return files;
 }
