@@ -1,9 +1,18 @@
-FROM node:26-alpine AS deps
+# Pre-baked node_modules image (Dockerfile.deps, built by the CI deps job);
+# falls back to the plain node base locally and in the GitHub mirror.
+ARG DEPS_IMAGE=node:26-alpine
+
+FROM ${DEPS_IMAGE} AS deps
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
 COPY package.json package-lock.json ./
-RUN npm ci
+# The pre-baked image already carries a node_modules built from this very
+# lockfile (its tag is the lockfile hash), so the install is skipped there;
+# the plain base has none and pays for it. Requires BuildKit for the cache
+# mount, which keeps /root/.npm warm across builds on the same daemon.
+RUN --mount=type=cache,target=/root/.npm \
+    sh -c '[ -d node_modules ] || npm ci'
 
 FROM node:26-alpine AS builder
 WORKDIR /app

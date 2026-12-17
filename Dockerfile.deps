@@ -1,0 +1,13 @@
+# Pre-bakes node_modules for the deps stage of Dockerfile.
+# Built by CI (deps job) only when package-lock.json / this file change; the tag
+# is deps-<hash of those two files>, so a release with an unchanged lockfile
+# reuses the pushed image instead of re-running `npm ci` inside `docker build`.
+# The npm cache mount keeps /root/.npm warm on the dind daemon for rebuilds.
+FROM node:26-alpine
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+
+CMD ["sh"]
