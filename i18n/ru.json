@@ -138,7 +138,6 @@
   "calendar.bridge.deploy.sshKeyPlaceholder": "Вставьте содержимое файла приватного ключа (BEGIN ... END)",
   "calendar.bridge.deploy.remoteDir": "Удалённая папка (необязательно)",
   "calendar.bridge.deploy.localBuild": "Собрать локально из исходников приложения",
-  "calendar.bridge.deploy.localBuildHelp": "Загружает исходники моста из приложения и собирает образ на сервере вместо скачивания из реестра. Используйте, когда реестр недоступен или его образ устарел.",
   "calendar.bridge.deploy.submit": "Задеплоить мост",
   "calendar.bridge.deploy.pending": "Деплой…",
   "calendar.bridge.logs.title": "Журнал деплоя",

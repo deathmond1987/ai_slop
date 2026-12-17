@@ -41,10 +41,7 @@ export function BridgeActionsForms({
             defaultChecked={false}
             className="mt-0.5"
           />
-          <span className="flex flex-col gap-0.5">
-            <span>{t("calendar.bridge.deploy.localBuild")}</span>
-            <span className="opacity-70">{t("calendar.bridge.deploy.localBuildHelp")}</span>
-          </span>
+          <span>{t("calendar.bridge.deploy.localBuild")}</span>
         </label>
         <PendingSubmitButton
           label={t("calendar.bridge.status.redeploy")}

@@ -138,7 +138,6 @@
   "calendar.bridge.deploy.sshKeyPlaceholder": "Paste the private key file contents (BEGIN ... END)",
   "calendar.bridge.deploy.remoteDir": "Remote directory (optional)",
   "calendar.bridge.deploy.localBuild": "Build locally from the app's sources",
-  "calendar.bridge.deploy.localBuildHelp": "Uploads the bridge sources bundled with the app and builds the image on the server instead of pulling from the registry. Use when the registry is unreachable or its image is outdated.",
   "calendar.bridge.deploy.submit": "Deploy bridge",
   "calendar.bridge.deploy.pending": "Deploying…",
   "calendar.bridge.logs.title": "Deploy log",

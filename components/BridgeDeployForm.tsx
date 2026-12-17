@@ -24,7 +24,6 @@ interface BridgeDeployFormLabels {
   sshKeyPlaceholder: string;
   remoteDir: string;
   localBuild: string;
-  localBuildHelp: string;
   submit: string;
   pending: string;
 }
@@ -162,10 +161,7 @@ export function BridgeDeployForm({
               onChange={(event) => updateField("localBuild", event.target.checked ? "1" : "")}
               className="mt-0.5"
             />
-            <span className="flex flex-col gap-0.5">
-              <span>{labels.localBuild}</span>
-              <span className="opacity-70">{labels.localBuildHelp}</span>
-            </span>
+            <span>{labels.localBuild}</span>
           </label>
           <PendingSubmitButton
             label={labels.submit}

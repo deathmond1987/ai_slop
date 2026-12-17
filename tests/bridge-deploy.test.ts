@@ -793,6 +793,9 @@ test("bridge UI and actions are wired together", () => {
   assert.ok(deployFormSource.includes('name="remoteDir"'));
   assert.ok(deployFormSource.includes('name="localBuild"'));
   assert.ok(actionsFormsSource.includes('name="localBuild"'));
+  assert.ok(!deployFormSource.includes("localBuildHelp"));
+  assert.ok(!actionsFormsSource.includes("localBuildHelp"));
+  assert.ok(!menuSource.includes("localBuildHelp"));
   assert.ok(popoverSource.includes("versionValue"));
   assert.ok(popoverSource.includes("versionStaleLabel"));
   assert.ok(bridgeStatusSectionSource.includes("calendar.bridge.status.version"));

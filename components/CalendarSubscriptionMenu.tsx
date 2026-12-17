@@ -156,7 +156,6 @@ export async function CalendarSubscriptionMenu({
         sshKeyPlaceholder: t("calendar.bridge.deploy.sshKeyPlaceholder"),
         remoteDir: t("calendar.bridge.deploy.remoteDir"),
         localBuild: t("calendar.bridge.deploy.localBuild"),
-        localBuildHelp: t("calendar.bridge.deploy.localBuildHelp"),
         submit: t("calendar.bridge.deploy.submit"),
         pending: t("calendar.bridge.deploy.pending"),
       }}
