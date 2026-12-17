@@ -6,7 +6,7 @@ on:
 
 defaults:
   run:
-    shell: bash
+    shell: sh
 
 env:
   REPO: ${{ github.repository }}
@@ -19,7 +19,9 @@ jobs:
   # Проверка тега: unit- и bridge-тесты, typegen, eslint, tsc --noEmit,
   # next build и два render-смоуна. Ничего не публикует; от него зависят deps,
   # docker и release. Контейнер node:26-alpine: образ в ~6 раз легче
-  # node:26-bookworm, а bash и git ставятся через apk за секунды.
+  # node:26-bookworm, а bash (нужен scripts/check.sh) и git ставятся через apk.
+  # shell: sh повсеместно — первый шаг ставит утилиты, а bash-обёртка раннера
+  # не может запустить саму установку bash.
   checks:
     runs-on: ubuntu-latest
     container:
@@ -27,7 +29,7 @@ jobs:
     env:
       TAG: ${{ github.ref_name }}
     steps:
-      - name: Prerequisites - bash (scripts/check.sh) and git (checkout@v4)
+      - name: Prerequisites - bash (scripts/check.sh runs under it) and git (checkout@v4)
         run: apk add --no-cache bash git
 
       - name: Checkout source at tag
@@ -53,8 +55,8 @@ jobs:
     outputs:
       image: ${{ steps.meta.outputs.image }}
     steps:
-      - name: Prerequisites - bash, git (checkout), curl (registry manifest probe), iproute2 (dind gateway), docker-cli + buildx
-        run: apk add --no-cache bash git curl iproute2 docker-cli docker-cli-buildx
+      - name: Prerequisites - git (checkout), curl (registry manifest probe), iproute2 (dind gateway), docker-cli + buildx
+        run: apk add --no-cache git curl iproute2 docker-cli docker-cli-buildx
 
       - name: Checkout source
         uses: https://data.forgejo.org/actions/checkout@v4
@@ -65,7 +67,7 @@ jobs:
           set -eu
           hash=$(cat package-lock.json Dockerfile.deps | sha256sum | cut -c1-12)
           registry="${SERVER#*://}"; registry="${registry%/}"
-          owner="${REPO%%/*}"; owner="${owner,,}"
+          owner=$(printf '%s' "${REPO%%/*}" | tr '[:upper:]' '[:lower:]')
           token="${TOKEN:-$GITHUB_TOKEN}"
           code=$(curl -s -o /dev/null -w '%{http_code}' \
             -u "$owner:$token" \
@@ -73,9 +75,9 @@ jobs:
             "http://$registry/v2/$owner/steam-calendar-deps/manifests/deps-$hash")
           {
             echo "image=$registry/$owner/steam-calendar-deps:deps-$hash"
-            echo "exists=$([ "$code" = "200" ] && echo true || echo false)"
+            if [ "$code" = "200" ]; then echo "exists=true"; else echo "exists=false"; fi
           } >> "$GITHUB_OUTPUT"
-          echo "deps tag: deps-$hash (registry hit: $([ "$code" = "200" ] && echo yes || echo no))"
+          echo "deps tag: deps-$hash, registry answer: $code"
 
       - name: Build and push steam-calendar-deps:deps-<hash> on dind (skipped when the tag already exists)
         if: steps.meta.outputs.exists != 'true'
@@ -83,7 +85,7 @@ jobs:
           set -eu
           image="${{ steps.meta.outputs.image }}"
           registry="${SERVER#*://}"; registry="${registry%/}"
-          owner="${REPO%%/*}"; owner="${owner,,}"
+          owner=$(printf '%s' "${REPO%%/*}" | tr '[:upper:]' '[:lower:]')
           token="${TOKEN:-$GITHUB_TOKEN}"
           gw="$(ip route show default | awk '{print $3; exit}')"
           [ -n "$gw" ] || { echo "no default gateway detected"; exit 1; }
@@ -92,7 +94,7 @@ jobs:
           docker info > /dev/null || { echo "cannot reach docker daemon at $DOCKER_HOST"; exit 1; }
           mkdir -p ~/.docker
           printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$registry" \
-            "$(printf '%s:%s' "$owner" "$token" | base64 -w0)" > ~/.docker/config.json
+            "$(printf '%s:%s' "$owner" "$token" | base64 | tr -d '\n')" > ~/.docker/config.json
           docker build -f Dockerfile.deps -t "$image" .
           docker push "$image"
 
@@ -111,8 +113,8 @@ jobs:
       SHA: ${{ github.sha }}
       DEPS_IMAGE: ${{ needs.deps.outputs.image }}
     steps:
-      - name: Prerequisites - bash, git (checkout), iproute2 (dind gateway), docker-cli + buildx
-        run: apk add --no-cache bash git iproute2 docker-cli docker-cli-buildx
+      - name: Prerequisites - git (checkout), iproute2 (dind gateway), docker-cli + buildx
+        run: apk add --no-cache git iproute2 docker-cli docker-cli-buildx
 
       - name: Checkout source at tag
         uses: https://data.forgejo.org/actions/checkout@v4
@@ -121,7 +123,7 @@ jobs:
         run: |
           set -eu
           registry="${SERVER#*://}"; registry="${registry%/}"
-          owner="${REPO%%/*}"; owner="${owner,,}"
+          owner=$(printf '%s' "${REPO%%/*}" | tr '[:upper:]' '[:lower:]')
           version="${TAG#v}"
           token="${TOKEN:-$GITHUB_TOKEN}"
           gw="$(ip route show default | awk '{print $3; exit}')"
@@ -131,35 +133,33 @@ jobs:
           docker info > /dev/null || { echo "cannot reach docker daemon at $DOCKER_HOST"; exit 1; }
           mkdir -p ~/.docker
           printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$registry" \
-            "$(printf '%s:%s' "$owner" "$token" | base64 -w0)" > ~/.docker/config.json
+            "$(printf '%s:%s' "$owner" "$token" | base64 | tr -d '\n')" > ~/.docker/config.json
 
           stable=1
           case "$version" in *-*) stable=0 ;; esac
 
-          labels=(
-            --label "org.opencontainers.image.source=$SERVER/$REPO"
-            --label "org.opencontainers.image.revision=$SHA"
-            --label "org.opencontainers.image.version=$version"
-          )
-
           app="$registry/$owner/steam-calendar"
-          app_tags=(-t "$app:$version-amd64" -t "$app:$version")
-          if [ "$stable" = 1 ]; then app_tags+=(-t "$app:latest"); fi
+          set -- -t "$app:$version-amd64" -t "$app:$version"
+          if [ "$stable" = 1 ]; then set -- "$@" -t "$app:latest"; fi
           docker build \
             --build-arg "STEAM_CALENDAR_VERSION=$version" \
             --build-arg "DEPS_IMAGE=${DEPS_IMAGE:-node:26-alpine}" \
-            "${app_tags[@]}" \
-            "${labels[@]}" \
+            "$@" \
+            --label "org.opencontainers.image.source=$SERVER/$REPO" \
+            --label "org.opencontainers.image.revision=$SHA" \
+            --label "org.opencontainers.image.version=$version" \
             .
           for t in "$version-amd64" "$version"; do docker push "$app:$t"; done
           if [ "$stable" = 1 ]; then docker push "$app:latest"; fi
 
           bridge="$registry/$owner/steam-calendar-bridge"
-          bridge_tags=(-t "$bridge:$version-amd64" -t "$bridge:$version")
-          if [ "$stable" = 1 ]; then bridge_tags+=(-t "$bridge:latest"); fi
+          set -- -t "$bridge:$version-amd64" -t "$bridge:$version"
+          if [ "$stable" = 1 ]; then set -- "$@" -t "$bridge:latest"; fi
           docker build \
-            "${bridge_tags[@]}" \
-            "${labels[@]}" \
+            "$@" \
+            --label "org.opencontainers.image.source=$SERVER/$REPO" \
+            --label "org.opencontainers.image.revision=$SHA" \
+            --label "org.opencontainers.image.version=$version" \
             ./bridge
           for t in "$version-amd64" "$version"; do docker push "$bridge:$t"; done
           if [ "$stable" = 1 ]; then docker push "$bridge:latest"; fi
@@ -176,8 +176,8 @@ jobs:
       TAG: ${{ github.ref_name }}
       SHA: ${{ github.sha }}
     steps:
-      - name: Prerequisites - bash and git (checkout@v4 with full history for the changelog)
-        run: apk add --no-cache bash git
+      - name: Prerequisites - git (checkout@v4 with full history for the changelog)
+        run: apk add --no-cache git
 
       - name: Checkout source at tag
         uses: https://data.forgejo.org/actions/checkout@v4
