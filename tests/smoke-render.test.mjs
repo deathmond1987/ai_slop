@@ -4,7 +4,6 @@
 // OpenID-флоу: сессия подставляется напрямую cookie-й sessionToken.
 import "./register-test-resolver.mjs";
 import { spawn } from "node:child_process";
-import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -105,36 +104,6 @@ async function fetchManual(url, cookieMap, { timeoutMs = 60000, method = "GET", 
     body,
     signal: AbortSignal.timeout(timeoutMs),
   });
-}
-
-function parseSetCookie(raw) {
-  const cookiePart = String(raw).split(";")[0];
-  const eq = cookiePart.indexOf("=");
-  if (eq < 1) return null;
-  const name = cookiePart.slice(0, eq).trim();
-  const value = cookiePart.slice(eq + 1).trim();
-  if (!name) return null;
-  return { name, value };
-}
-
-function setCookiesFromResponse(response, cookieMap) {
-  const rawCookies = [];
-  if (typeof response.headers.getSetCookie === "function") {
-    try {
-      rawCookies.push(...response.headers.getSetCookie());
-    } catch {
-      // ignore getSetCookie errors
-    }
-  }
-  if (rawCookies.length === 0) {
-    const single = response.headers.get("set-cookie");
-    if (single) rawCookies.push(single);
-  }
-
-  for (const raw of rawCookies) {
-    const parsed = parseSetCookie(raw);
-    if (parsed) cookieMap.set(parsed.name, parsed.value);
-  }
 }
 
 function textSnippet(text, max = 500) {
