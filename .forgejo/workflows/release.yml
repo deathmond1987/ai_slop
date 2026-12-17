@@ -164,9 +164,18 @@ jobs:
           for t in "$version-amd64" "$version"; do docker push "$bridge:$t"; done
           if [ "$stable" = 1 ]; then docker push "$bridge:latest"; fi
 
-  # Релиз создаётся через API Forgejo с готовым notes: версия, changelog до
-  # предыдущего тега и команды pull для образов. Десктопные пакеты (Tauri) в
-  # раннер не портируются — они остаются зоной GitHub-воркфлоу.
+  # Релиз создаётся через API Forgejo: версия, changelog до предыдущего тега,
+  # команды pull для образов и список десктопных пакетов. Десктопные пакеты
+  # (Tauri) собираются в этом же джобе тем же desktop/build.sh, что и в
+  # GitHub-воркфлоу: base-образ (npm ci + next build + иконки), затем
+  # linux-билдер (deb/rpm/AppImage + arch через archlinux-контейнер) и
+  # windows-билдер (cargo-xwin + NSIS), экспорт артефактов в out/ через
+  # docker cp. Сборка здесь, а не в отдельном джобе, потому что артефакты
+  # между джобами не передаются, а вложения прикрепляются к релизу.
+  # Base-образ не кешируется в реестре: он содержит .next/standalone для
+  # sidecar, и хеш от локфайла дал бы устаревшую сборку приложения.
+  # Повторный запуск обновляет существующий релиз и догружает только
+  # отсутствующие вложения.
   release:
     needs: [checks, docker]
     runs-on: ubuntu-latest
@@ -176,19 +185,31 @@ jobs:
       TAG: ${{ github.ref_name }}
       SHA: ${{ github.sha }}
     steps:
-      - name: Prerequisites - git (checkout@v4 with full history for the changelog)
-        run: apk add --no-cache git
+      - name: Prerequisites - bash (desktop/build.sh), git (checkout@v4 + changelog), findutils (find -printf in export scripts), docker-cli + buildx (dind), iproute2 (dind gateway)
+        run: apk add --no-cache bash git findutils docker-cli docker-cli-buildx iproute2
 
       - name: Checkout source at tag
         uses: https://data.forgejo.org/actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Create Forgejo release with changelog since the previous tag (fails if the release already exists)
+      - name: Build desktop packages on dind (linux deb/rpm/AppImage/arch + windows NSIS exe into out/)
+        run: |
+          set -eu
+          gw="$(ip route show default | awk '{print $3; exit}')"
+          [ -n "$gw" ] || { echo "no default gateway detected"; exit 1; }
+          export DOCKER_HOST="tcp://${gw}:2375"
+          export DOCKER_BUILDKIT=1
+          docker info > /dev/null || { echo "cannot reach docker daemon at $DOCKER_HOST"; exit 1; }
+          STEAM_CALENDAR_VERSION="${TAG#v}" EXPORT_KIND=all VERIFY_ARCH=1 bash desktop/build.sh all
+
+      - name: Create or update Forgejo release with changelog, container pulls and desktop package list; upload out/ as release assets
         run: |
           set -eu
           cat > /tmp/create-release.mjs <<'EOF'
           import { execSync } from "node:child_process";
+          import fs from "node:fs";
+          import path from "node:path";
 
           const tag = process.env.TAG;
           const sha = process.env.SHA;
@@ -198,6 +219,8 @@ jobs:
           const [owner, repo] = process.env.REPO.split("/");
           const registry = server.replace(/^https?:\/\//, "");
           const token = process.env.TOKEN || process.env.GITHUB_TOKEN;
+          const api = `${server}/api/v1/repos/${owner}/${repo}`;
+          const auth = { Authorization: `token ${token}` };
 
           let body = `# Steam Calendar ${version}\n\nCommit: \`${sha}\`\n`;
 
@@ -223,23 +246,91 @@ jobs:
             "",
           ].join("\n");
 
-          const res = await fetch(`${server}/api/v1/repos/${owner}/${repo}/releases`, {
-            method: "POST",
-            headers: { Authorization: `token ${token}`, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              tag_name: tag,
-              name: `Steam Calendar ${version}`,
-              body,
-              draft: false,
-              prerelease,
-            }),
+          const assetTargets = [
+            [/\.deb$/, "Debian/Ubuntu `.deb`"],
+            [/\.rpm$/, "RHEL/Fedora `.rpm`"],
+            [/\.AppImage$/, "Universal AppImage"],
+            [/\.pkg\.tar\.zst$/, "Arch Linux `.pkg.tar.zst`"],
+            [/\.exe$/, "Windows NSIS setup `.exe`"],
+          ];
+
+          const assets = [];
+          for (const dir of ["out/linux", "out/windows"]) {
+            if (!fs.existsSync(dir)) continue;
+            const entries = fs.readdirSync(dir, { withFileTypes: true });
+            entries.sort((a, b) => a.name.localeCompare(b.name));
+            for (const entry of entries) {
+              if (entry.isFile()) assets.push(path.join(dir, entry.name));
+            }
+          }
+
+          if (assets.length > 0) {
+            body += "\n## Desktop packages\n\n";
+            for (const asset of assets) {
+              const target =
+                assetTargets.find(([pattern]) => pattern.test(asset))?.[1] ?? "Desktop package";
+              body += `- \`${path.basename(asset)}\` — ${target}\n`;
+            }
+            body += "\n";
+          }
+
+          const payload = JSON.stringify({
+            tag_name: tag,
+            name: `Steam Calendar ${version}`,
+            body,
+            draft: false,
+            prerelease,
           });
 
-          if (!res.ok) {
-            console.error(await res.text());
-            process.exit(1);
+          let release;
+          const existing = await fetch(`${api}/releases/tags/${tag}`, { headers: auth });
+          if (existing.ok) {
+            const current = await existing.json();
+            const res = await fetch(`${api}/releases/${current.id}`, {
+              method: "PATCH",
+              headers: { ...auth, "Content-Type": "application/json" },
+              body: payload,
+            });
+            if (!res.ok) {
+              console.error(await res.text());
+              process.exit(1);
+            }
+            release = await res.json();
+            console.log(`release updated: ${server}/${owner}/${repo}/releases/tag/${tag} (id=${release.id})`);
+          } else {
+            const res = await fetch(`${api}/releases`, {
+              method: "POST",
+              headers: { ...auth, "Content-Type": "application/json" },
+              body: payload,
+            });
+            if (!res.ok) {
+              console.error(await res.text());
+              process.exit(1);
+            }
+            release = await res.json();
+            console.log(`release created: ${server}/${owner}/${repo}/releases/tag/${tag} (id=${release.id})`);
           }
-          const release = await res.json();
-          console.log(`release created: ${server}/${owner}/${repo}/releases/tag/${tag} (id=${release.id})`);
+
+          const listRes = await fetch(`${api}/releases/${release.id}/assets`, { headers: auth });
+          const uploaded = listRes.ok ? (await listRes.json()).map((asset) => asset.name) : [];
+          for (const asset of assets) {
+            const name = path.basename(asset);
+            if (uploaded.includes(name)) {
+              console.log(`asset already uploaded: ${name}`);
+              continue;
+            }
+            const form = new FormData();
+            form.append("attachment", new Blob([fs.readFileSync(asset)]), name);
+            const res = await fetch(`${api}/releases/${release.id}/assets`, {
+              method: "POST",
+              headers: auth,
+              body: form,
+            });
+            if (!res.ok) {
+              console.error(`asset upload failed (${name}): ${await res.text()}`);
+              process.exit(1);
+            }
+            console.log(`asset uploaded: ${name}`);
+          }
           EOF
           node /tmp/create-release.mjs
