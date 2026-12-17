@@ -111,8 +111,25 @@ function stageNextApp() {
     cpSync(publicDir, path.join(appDir, "public"), { recursive: true, dereference: false });
   }
 
+  stageBridgeSources();
   materializeExternalAliases(appDir);
   assertSelfContained(appDir);
+}
+
+function stageBridgeSources() {
+  const bridgeDir = path.join(repoRoot, "bridge");
+  const message = "Missing bridge sources in the repository";
+  requireDir(bridgeDir, message);
+  const destDir = path.join(appDir, "bridge");
+  for (const name of ["Dockerfile", "package.json", "server.mjs"]) {
+    requireFile(path.join(bridgeDir, name), message);
+    copyFile(path.join(bridgeDir, name), path.join(destDir, name), false);
+  }
+  requireDir(path.join(bridgeDir, "lib"), message);
+  cpSync(path.join(bridgeDir, "lib"), path.join(destDir, "lib"), {
+    recursive: true,
+    dereference: false,
+  });
 }
 
 function materializeExternalAliases(appDir) {
