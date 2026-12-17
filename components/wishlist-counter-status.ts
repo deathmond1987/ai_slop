@@ -4,10 +4,32 @@ import type { WishlistItemEntry, WishlistTotalResponse } from "@/lib/wishlist-to
 export type WishlistCounterLabels = {
   label: string;
   refreshing: string;
+  refreshFailed: string;
   calculating: string;
   private: string;
   unavailable: string;
 };
+
+export type WishlistTotalResponseLike = {
+  ready?: boolean;
+  reason?: string;
+};
+
+/** A forced refresh counts as failed when it produced no total and is not merely still in flight or private. */
+export function isForcedWishlistRefreshFailure(
+  responseOk: boolean,
+  data: WishlistTotalResponseLike | null | undefined
+): boolean {
+  if (!responseOk) return true;
+  if (!data) return true;
+  if (data.ready === true) return false;
+  return (
+    data.reason !== "wishlist_fetch_in_progress" &&
+    data.reason !== "not_cached" &&
+    data.reason !== "wishlist_private" &&
+    data.reason !== "wishlist_hidden"
+  );
+}
 
 export type WishlistCounterStatusKind =
   | "money"
@@ -41,7 +63,7 @@ export function buildWishlistCounterStatus(
     (item) => typeof item.discountPercent === "number" && item.discountPercent > 0
   );
   const reason = total?.reason;
-  const isPrivate = reason === "wishlist_private";
+  const isPrivate = reason === "wishlist_private" || reason === "wishlist_hidden";
   const isTerminalFailure =
     reason === "wishlist_failed" ||
     reason === "wishlist_unknown" ||

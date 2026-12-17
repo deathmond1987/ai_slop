@@ -75,6 +75,7 @@ export function Header({
           labels={{
             label: t("header.wishlistTotal"),
             refreshing: t("wishlist.refreshing"),
+            refreshFailed: t("wishlist.refreshFailed"),
             calculating: t("wishlist.calculating"),
             private: t("error.wishlistHidden"),
             unavailable: t("wishlist.unavailable"),

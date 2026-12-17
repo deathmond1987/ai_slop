@@ -48,6 +48,49 @@ test("opening the wishlist modal refreshes prices in the background", () => {
   );
 });
 
+test("the unavailable counter text stays clickable and retries the forced refresh", () => {
+  const clickHandlers =
+    counterSource.match(/setDiscountsOpen\(true\);\s*void loadTotal\(\{ force: true \}\);/g) ?? [];
+  assert.equal(
+    clickHandlers.length,
+    2,
+    "both the priced and the unavailable counter states must open the modal with a force refresh"
+  );
+  const dialogTriggers = counterSource.match(/aria-haspopup="dialog"/g) ?? [];
+  assert.equal(dialogTriggers.length, 2);
+  const buttons = counterSource.match(/<button/g) ?? [];
+  assert.equal(buttons.length, 2, "the counter renders exactly one clickable button per state");
+  assert.ok(
+    counterSource.includes("isForcedWishlistRefreshFailure(response.ok, data)"),
+    "the counter must classify forced-refresh failures through the shared classifier"
+  );
+  assert.ok(
+    counterSource.includes("refreshFailed"),
+    "the counter must track forced-refresh failures"
+  );
+
+  const modalSource = readFileSync(
+    new URL("../components/WishlistDiscountsModal.tsx", import.meta.url),
+    "utf8"
+  );
+  assert.match(
+    modalSource,
+    /refreshing \?[\s\S]*Spinner[\s\S]*: refreshFailed \?[\s\S]*refreshFailedLabel/,
+    "the modal must show the failure label where the spinner was"
+  );
+  assert.ok(headerSource.includes('refreshFailed: t("wishlist.refreshFailed")'));
+
+  for (const file of ["i18n/en.json", "i18n/ru.json"]) {
+    const translations = JSON.parse(
+      readFileSync(new URL(`../${file}`, import.meta.url), "utf8")
+    ) as Record<string, string>;
+    assert.ok(
+      translations["wishlist.refreshFailed"],
+      `${file} must define wishlist.refreshFailed`
+    );
+  }
+});
+
 test("counter status is built once without english label defaults", () => {
   assert.ok(counterStatusSource.includes("export function buildWishlistCounterStatus"));
   assert.ok(counterStatusSource.includes('kind: "money"'));
@@ -65,8 +108,8 @@ test("N-24: a force refresh during background polling is queued, not swallowed",
   assert.ok(counterSource.includes("pendingForceRef"));
   assert.match(
     counterSource,
-    /if \(inFlightRef\.current\) \{\s*if \(force\) \{\s*pendingForceRef\.current = true;\s*setRefreshing\(true\);\s*\}\s*return;\s*\}/,
-    "the guard must queue a force refresh and show the spinner right away"
+    /if \(inFlightRef\.current\) \{\s*if \(force\) \{\s*pendingForceRef\.current = true;\s*setRefreshing\(true\);\s*setRefreshFailed\(false\);\s*\}\s*return;\s*\}/,
+    "the guard must queue a force refresh, reset the failure flag, and show the spinner right away"
   );
   assert.match(
     counterSource,

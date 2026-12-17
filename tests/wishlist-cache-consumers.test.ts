@@ -43,6 +43,7 @@ const appdetailsWithPrice = (appid: number, name: string, finalCents: number) =>
 const labels = {
   label: "Wishlist",
   refreshing: "Refreshing…",
+  refreshFailed: "Refresh failed",
   calculating: "Calculating…",
   private: "Private",
   unavailable: "Unavailable",
@@ -381,6 +382,72 @@ test("GET /api/wishlist-total turns a cold cache without prices into a terminal 
       } finally {
         __setSession({ steamId: "76561198000000001" });
       }
+    }
+  );
+});
+
+test("carryForwardMissingWishlistDetails fills null details and never overwrites fresh ones", async () => {
+  const { carryForwardMissingWishlistDetails } = await import("../lib/wishlist-core.ts");
+
+  const fresh = {
+    private: false,
+    details: [
+      { appid: 1, details: null },
+      { appid: 2, details: { name: "Fresh" } },
+      { appid: 3, details: null },
+    ],
+  };
+  const fallback = {
+    private: false,
+    details: [
+      { appid: 1, details: { name: "Old", price_overview: { final: 100 } } },
+      { appid: 2, details: { name: "Older" } },
+    ],
+  };
+
+  const merged = carryForwardMissingWishlistDetails(fresh, fallback);
+  assert.deepEqual(merged.details?.[0], fallback.details[0]);
+  assert.equal(merged.details?.[1], fresh.details[1]);
+  assert.equal(merged.details?.[2]?.details, null);
+
+  assert.equal(carryForwardMissingWishlistDetails(fresh, undefined), fresh);
+  assert.equal(carryForwardMissingWishlistDetails(fresh, { ...fallback, private: true }), fresh);
+  const withoutDetails = { ...fresh, details: undefined };
+  assert.equal(carryForwardMissingWishlistDetails(withoutDetails, fallback), withoutDetails);
+  assert.deepEqual(
+    carryForwardMissingWishlistDetails(fresh, { private: false, details: [] }),
+    fresh
+  );
+});
+
+test("fetchWishlist refresh carries forward cached prices when appdetails fail", async () => {
+  await withIsolatedCache(
+    (url) => {
+      if (url.pathname.includes("GetWishlistItemCount")) return countWishlist();
+      if (url.pathname.includes("/GetWishlist/v1")) return jsonWishlist(810);
+      if (url.pathname.includes("/api/appdetails")) {
+        return Response.json({ "810": { success: false } });
+      }
+      return new Response("not mocked", { status: 404 });
+    },
+    async (libs) => {
+      const { fetchWishlist } = await import("../lib/wishlist.ts");
+      const steamId = "10000000000000020";
+      await seedWishlist(libs, steamId, "DE", pricedWishlist(810, "Cached Game", 4321));
+
+      const result = await fetchWishlist(steamId, "DE", { refresh: true });
+
+      const entry = result.details?.find((detail) => detail.appid === 810);
+      assert.equal(entry?.details?.price_overview?.final, 4321);
+
+      const envelope = await readEnvelope(libs, wishlistKey(libs, steamId, "DE"));
+      const cached = envelope?.value as {
+        details?: { appid: number; details?: { price_overview?: { final: number } } }[];
+      };
+      assert.equal(
+        cached.details?.find((detail) => detail.appid === 810)?.details?.price_overview?.final,
+        4321
+      );
     }
   );
 });

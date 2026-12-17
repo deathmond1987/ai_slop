@@ -8,6 +8,7 @@ import { Spinner } from "./Spinner";
 import { WishlistDiscountsModal } from "./WishlistDiscountsModal";
 import {
   buildWishlistCounterStatus,
+  isForcedWishlistRefreshFailure,
   type WishlistCounterLabels,
 } from "./wishlist-counter-status";
 
@@ -17,7 +18,7 @@ function mergeTotalResponse(
 ): WishlistTotalResponse | null {
   if (incoming?.ready && typeof incoming.totalCents === "number") return incoming;
   if (current?.ready && typeof current.totalCents === "number") return current;
-  if (current?.reason === "wishlist_private") return current;
+  if (current?.reason === "wishlist_private" || current?.reason === "wishlist_hidden") return current;
   return incoming ?? current;
 }
 
@@ -40,6 +41,7 @@ export function WishlistPriceCounter({
   const [discountsOpen, setDiscountsOpen] = useState(false);
   const [pending, setPending] = useState(Boolean(signedIn && !initialTotal?.ready));
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const loadIdRef = useRef(0);
   const inFlightRef = useRef(false);
   const pendingForceRef = useRef(false);
@@ -52,6 +54,7 @@ export function WishlistPriceCounter({
         if (force) {
           pendingForceRef.current = true;
           setRefreshing(true);
+          setRefreshFailed(false);
         }
         return;
       }
@@ -59,6 +62,7 @@ export function WishlistPriceCounter({
       inFlightRef.current = true;
       if (force) {
         setRefreshing(true);
+        setRefreshFailed(false);
       } else {
         setPending(true);
       }
@@ -73,6 +77,10 @@ export function WishlistPriceCounter({
         const data = (await response.json()) as WishlistTotalResponse;
         if (id !== loadIdRef.current) return;
 
+        if (force) {
+          setRefreshFailed(isForcedWishlistRefreshFailure(response.ok, data));
+        }
+
         if (response.ok) {
           setTotal((current) => mergeTotalResponse(current, data));
           if (data?.reason && data.reason !== "wishlist_fetch_in_progress" && data.reason !== "not_cached") {
@@ -86,7 +94,10 @@ export function WishlistPriceCounter({
           setPending(false);
         }
       } catch {
-        if (id === loadIdRef.current) setPending(false);
+        if (id === loadIdRef.current) {
+          setPending(false);
+          if (force) setRefreshFailed(true);
+        }
       } finally {
         if (id === loadIdRef.current) {
           inFlightRef.current = false;
@@ -126,7 +137,7 @@ export function WishlistPriceCounter({
 
   useEffect(() => {
     if (!signedIn || refreshing || totalReady) return;
-    if (totalReason === "wishlist_private") return;
+    if (totalReason === "wishlist_private" || totalReason === "wishlist_hidden") return;
     const shouldPoll =
       pending ||
       !hasTotal ||
@@ -191,6 +202,8 @@ export function WishlistPriceCounter({
             currency={total?.currency}
             refreshing={refreshing}
             refreshingLabel={labels.refreshing}
+            refreshFailed={refreshFailed}
+            refreshFailedLabel={labels.refreshFailed}
             onClose={() => setDiscountsOpen(false)}
           />
         ) : null}
@@ -200,7 +213,32 @@ export function WishlistPriceCounter({
 
   return (
     <span className="inline-flex items-center gap-1 text-xs whitespace-nowrap">
-      <span title={`${labels.label}: ${status.value}`}>{statusContent}</span>
+      <button
+        type="button"
+        onClick={() => {
+          setDiscountsOpen(true);
+          void loadTotal({ force: true });
+        }}
+        title={`${labels.label}: ${status.value}`}
+        aria-label={`${labels.label}: ${status.value}`}
+        aria-haspopup="dialog"
+        className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs whitespace-nowrap hover:bg-zinc-200 dark:hover:bg-zinc-800"
+      >
+        {statusContent}
+      </button>
+      {discountsOpen ? (
+        <WishlistDiscountsModal
+          lang={lang}
+          items={items}
+          totalSavingsCents={discountTotalCents ?? 0}
+          currency={total?.currency}
+          refreshing={refreshing}
+          refreshingLabel={labels.refreshing}
+          refreshFailed={refreshFailed}
+          refreshFailedLabel={labels.refreshFailed}
+          onClose={() => setDiscountsOpen(false)}
+        />
+      ) : null}
     </span>
   );
 }

@@ -25,6 +25,7 @@ import {
   parseWishlistPageResult,
   shouldFetchWishlistPage,
   buildWishlistFinalizedItems,
+  carryForwardMissingWishlistDetails,
   isCacheableWishlistResult,
   needsWishlistAppDetails,
   wishlistApiAppidMap,
@@ -368,6 +369,21 @@ export async function fetchWishlist(
 }
 
 async function fetchWishlistUncached(
+  steamId: string,
+  storeCc?: string | null,
+  refresh = false
+): Promise<WishlistResult> {
+  const previous = await getCachedWishlist(steamId, wishlistStoreCcHash(storeCc)).catch((error) => {
+    logDebug("wishlist.carryForward.previousReadFailed", {
+      error: sanitizeDebugError(error),
+    });
+    return undefined;
+  });
+  const result = await fetchWishlistUncachedRow(steamId, storeCc, refresh);
+  return carryForwardMissingWishlistDetails(result, previous?.value);
+}
+
+async function fetchWishlistUncachedRow(
   steamId: string,
   storeCc?: string | null,
   refresh = false

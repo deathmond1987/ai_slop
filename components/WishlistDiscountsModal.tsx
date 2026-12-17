@@ -14,6 +14,8 @@ export function WishlistDiscountsModal({
   currency,
   refreshing,
   refreshingLabel,
+  refreshFailed,
+  refreshFailedLabel,
   onClose,
 }: {
   lang: Lang;
@@ -22,6 +24,8 @@ export function WishlistDiscountsModal({
   currency: string | null | undefined;
   refreshing: boolean;
   refreshingLabel: string;
+  refreshFailed: boolean;
+  refreshFailedLabel: string;
   onClose: () => void;
 }) {
   const t = tFor(lang);
@@ -46,6 +50,14 @@ export function WishlistDiscountsModal({
             className="inline-flex items-center"
           >
             <Spinner className="h-3.5 w-3.5" />
+          </span>
+        ) : refreshFailed ? (
+          <span
+            role="status"
+            title={refreshFailedLabel}
+            className="text-xs whitespace-nowrap opacity-70"
+          >
+            {refreshFailedLabel}
           </span>
         ) : null
       }

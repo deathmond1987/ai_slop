@@ -142,6 +142,47 @@ export function wishlistTotalGuardReason(result: WishlistResultStatusLike | unde
   return undefined;
 }
 
+export interface WishlistCarryDetailsEntryLike {
+  appid?: unknown;
+  details?: unknown;
+}
+
+export interface WishlistCarryResultLike {
+  private?: boolean;
+  details?: readonly WishlistCarryDetailsEntryLike[];
+}
+
+/** Keep previously cached app details for appids whose fresh lookup came back null (rate limits, transient Steam errors). */
+export function carryForwardMissingWishlistDetails<T extends WishlistCarryResultLike>(
+  fresh: T,
+  fallback: WishlistCarryResultLike | undefined
+): T {
+  if (!fallback || fallback.private === true) return fresh;
+  const freshDetails = fresh.details;
+  const fallbackDetails = fallback.details;
+  if (!freshDetails || freshDetails.length === 0) return fresh;
+  if (!fallbackDetails || fallbackDetails.length === 0) return fresh;
+
+  const carried = new Map<number, unknown>();
+  for (const entry of fallbackDetails) {
+    if (entry.details == null) continue;
+    const appid = statusAppid(entry.appid);
+    if (appid !== null && !carried.has(appid)) carried.set(appid, entry.details);
+  }
+  if (carried.size === 0) return fresh;
+
+  let changed = false;
+  const details = freshDetails.map((entry) => {
+    if (entry.details != null) return entry;
+    const appid = statusAppid(entry.appid);
+    const carry = appid === null ? undefined : carried.get(appid);
+    if (carry === undefined) return entry;
+    changed = true;
+    return { ...entry, details: carry };
+  });
+  return changed ? ({ ...fresh, details } as T) : fresh;
+}
+
 export interface WishlistAggregateGuardLike {
   wishlistPrivate?: boolean;
   wishlistStatus?: WishlistResultStatus;
