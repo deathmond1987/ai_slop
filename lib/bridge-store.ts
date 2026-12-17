@@ -36,6 +36,9 @@ const UPDATE_PUSH_STATE_SQL = `UPDATE bridge_deployments
 
 const DELETE_DEPLOYMENT_SQL = "DELETE FROM bridge_deployments WHERE steam_id = ?";
 
+const LIST_DEPLOYMENT_STEAM_IDS_SQL =
+  "SELECT steam_id FROM bridge_deployments ORDER BY steam_id";
+
 const INSERT_BRIDGE_EVENT_SQL =
   "INSERT INTO bridge_events (steam_id, created_at, message) VALUES (?, ?, ?)";
 
@@ -234,4 +237,17 @@ export async function updateBridgePushState(
 
 export async function deleteBridgeDeployment(steamId: string): Promise<boolean> {
   return runStatement(DELETE_DEPLOYMENT_SQL, steamId);
+}
+
+export async function listBridgeDeploymentSteamIds(): Promise<string[]> {
+  const statement = await prepare(LIST_DEPLOYMENT_STEAM_IDS_SQL);
+  if (!statement) return [];
+  try {
+    const rows = statement.all() as Array<{ steam_id?: string }>;
+    return rows
+      .map((row) => row.steam_id)
+      .filter((steamId): steamId is string => typeof steamId === "string" && steamId.length > 0);
+  } catch {
+    return [];
+  }
 }
