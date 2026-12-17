@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { getAppVersion } from "@/lib/app-version";
 import { tFor } from "@/lib/i18n";
-import type { TzSpec } from "@/lib/release-time-core";
+import type { ReleaseCountdownCandidate, TzSpec } from "@/lib/release-time-core";
 import type { ThemePreference } from "@/lib/theme-mode";
 import type { Lang } from "@/lib/types";
 import type { WishlistTotalResponse } from "@/lib/wishlist-total";
 import { HeaderUserMenu } from "./HeaderUserMenu";
-import { LocalTimeClock } from "./LocalTimeClock";
+import { NextReleaseCountdown } from "./NextReleaseCountdown";
 import { WishlistPriceCounter } from "./WishlistPriceCounter";
 import { ThemeToggleButton } from "./ThemeToggleButton";
 
@@ -18,6 +18,7 @@ export function Header({
   avatar,
   storeCc,
   initialTotal,
+  releaseCandidates,
   tz,
 }: {
   lang: Lang;
@@ -27,6 +28,7 @@ export function Header({
   avatar?: string;
   storeCc?: string;
   initialTotal?: WishlistTotalResponse;
+  releaseCandidates?: readonly ReleaseCountdownCandidate[];
   tz?: TzSpec | null;
 }) {
   const t = tFor(lang);
@@ -58,8 +60,10 @@ export function Header({
         </Link>
       </nav>
       <div className="ml-auto flex items-center gap-2 text-xs">
-        <LocalTimeClock
+        <NextReleaseCountdown
+          candidates={releaseCandidates ?? []}
           tz={tz}
+          lang={lang}
           className="hidden font-mono tabular-nums opacity-80 md:absolute md:left-1/2 md:top-1/2 md:inline-flex md:-translate-x-1/2 md:-translate-y-1/2"
         />
         <WishlistPriceCounter

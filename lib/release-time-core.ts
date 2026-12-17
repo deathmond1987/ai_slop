@@ -185,6 +185,105 @@ export function formatCountdownCompact(parts: CountdownParts, lang: Lang): strin
     .join(" ");
 }
 
+export interface FullCountdownParts {
+  years: number;
+  months: number;
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+}
+
+function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function utcDayNumber(year: number, month: number, day: number): number {
+  return Math.round(Date.UTC(year, month - 1, day) / 86_400_000);
+}
+
+/**
+ * Calendar-accurate breakdown of the remaining time into
+ * years/months/days/HH:MM:SS in the given zone. Whole calendar months are
+ * counted from "now" (the anchor day keeps the current day-of-month, clamped
+ * to the month end); the day remainder is the real calendar-day distance
+ * between the anchor and the target, so the decomposition always reconstructs
+ * the target instant.
+ */
+export function countdownPartsFull(
+  targetTs: number,
+  nowMs: number,
+  tz: TzSpec
+): FullCountdownParts | null {
+  const diffMs = targetTs * 1000 - nowMs;
+  if (!Number.isFinite(diffMs) || diffMs <= 0) return null;
+  const nowP = zonedDateParts(nowMs / 1000, tz);
+  const tgtP = zonedDateParts(targetTs, tz);
+  const nowTimeSec = nowP.hour * 3600 + nowP.minute * 60 + nowP.second;
+  const tgtTimeSec = tgtP.hour * 3600 + tgtP.minute * 60 + tgtP.second;
+
+  const anchorFor = (months: number) => {
+    const index = nowP.month - 1 + months;
+    const year = nowP.year + Math.floor(index / 12);
+    const month = (((index % 12) + 12) % 12) + 1;
+    return { year, month, day: Math.min(nowP.day, daysInMonth(year, month)) };
+  };
+
+  let totalMonths = (tgtP.year - nowP.year) * 12 + (tgtP.month - nowP.month);
+  let anchor = anchorFor(totalMonths);
+  const anchorAfterTarget =
+    anchor.year > tgtP.year ||
+    (anchor.year === tgtP.year &&
+      (anchor.month > tgtP.month ||
+        (anchor.month === tgtP.month && anchor.day > tgtP.day)));
+  if (anchorAfterTarget) {
+    totalMonths -= 1;
+    anchor = anchorFor(totalMonths);
+  }
+  // The anchor keeps the current wall-clock time: if it lands on the target
+  // day but later in the day than the target, one whole month is too many.
+  if (
+    anchor.year === tgtP.year &&
+    anchor.month === tgtP.month &&
+    anchor.day === tgtP.day &&
+    nowTimeSec > tgtTimeSec
+  ) {
+    totalMonths -= 1;
+    anchor = anchorFor(totalMonths);
+  }
+
+  let days =
+    utcDayNumber(tgtP.year, tgtP.month, tgtP.day) -
+    utcDayNumber(anchor.year, anchor.month, anchor.day);
+  let timeSec = tgtTimeSec - nowTimeSec;
+  if (timeSec < 0) {
+    days -= 1;
+    timeSec += 86_400;
+  }
+  return {
+    years: Math.floor(totalMonths / 12),
+    months: totalMonths % 12,
+    days,
+    hours: Math.floor(timeSec / 3600),
+    minutes: Math.floor((timeSec % 3600) / 60),
+    seconds: timeSec % 60,
+  };
+}
+
+export function formatCountdownFull(parts: FullCountdownParts, lang: Lang): string {
+  const ru = lang === "ru";
+  const prefix = [
+    { value: parts.years, unit: ru ? "г" : "y" },
+    { value: parts.months, unit: ru ? "м" : "mo" },
+    { value: parts.days, unit: ru ? "д" : "d" },
+  ]
+    .filter((item) => item.value > 0)
+    .map((item) => `${item.value}${item.unit}`)
+    .join(" ");
+  const time = `${pad2(parts.hours)}:${pad2(parts.minutes)}:${pad2(parts.seconds)}`;
+  return prefix ? `${prefix} ${time}` : time;
+}
+
 export function formatReleaseTimeAt(ts: number, tz: TzSpec, lang: Lang): string {
   const parts = zonedDateParts(ts, tz);
   if (lang === "ru") return `в ${pad2(parts.hour)}ч ${pad2(parts.minute)}м`;
@@ -216,4 +315,58 @@ export function epochFromWallClock(date: string, time: string, tz: TzSpec): numb
     guessMs += deltaMs;
   }
   return Math.round(guessMs / 1000);
+}
+
+export interface ReleaseCountdownCandidate {
+  appid: number;
+  name: string;
+  releaseDate: string;
+  targetTs: number;
+  /** True when the exact release moment is unknown and 18:00 local time is the target. */
+  approximate: boolean;
+}
+
+const CANDIDATE_RELEASE_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** Fallback wall-clock target for releases without a precise moment. */
+const APPROXIMATE_RELEASE_TIME = "18:00";
+
+/**
+ * Upcoming releases with an exact calendar date, nearest first. Games that
+ * carry a precise timestamp count down to it; the rest target 18:00 local
+ * time on the release day (flagged approximate). Past targets are dropped and
+ * at most `limit` candidates are returned.
+ */
+export function nextReleaseCandidates(
+  games: readonly UpcomingGame[],
+  tz: TzSpec,
+  nowTs = Date.now() / 1000,
+  limit = 5
+): ReleaseCountdownCandidate[] {
+  const candidates: ReleaseCountdownCandidate[] = [];
+  for (const game of games) {
+    if (game.dateSource !== "steam" && game.dateSource !== "manual") continue;
+    if (!game.releaseDate || !CANDIDATE_RELEASE_DATE.test(game.releaseDate)) continue;
+    let targetTs: number | undefined;
+    let approximate = false;
+    if (
+      typeof game.releaseTs === "number" &&
+      Number.isFinite(game.releaseTs) &&
+      game.releaseTs > 0
+    ) {
+      targetTs = game.releaseTs;
+    } else {
+      targetTs = epochFromWallClock(game.releaseDate, APPROXIMATE_RELEASE_TIME, tz);
+      approximate = true;
+    }
+    if (targetTs === undefined || targetTs <= nowTs) continue;
+    candidates.push({
+      appid: game.appid,
+      name: game.name,
+      releaseDate: game.releaseDate,
+      targetTs,
+      approximate,
+    });
+  }
+  candidates.sort((a, b) => a.targetTs - b.targetTs);
+  return candidates.slice(0, limit);
 }

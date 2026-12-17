@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+
+const headerSource = readFileSync(new URL("../components/Header.tsx", import.meta.url), "utf8");
+const appHeaderSource = readFileSync(
+  new URL("../components/AppHeader.tsx", import.meta.url),
+  "utf8"
+);
+const countdownSource = readFileSync(
+  new URL("../components/NextReleaseCountdown.tsx", import.meta.url),
+  "utf8"
+);
+
+test("the header clock is replaced by the next-release countdown", () => {
+  assert.ok(
+    !existsSync(new URL("../components/LocalTimeClock.tsx", import.meta.url)),
+    "LocalTimeClock.tsx must stay removed"
+  );
+  assert.ok(!headerSource.includes("LocalTimeClock"));
+  assert.ok(headerSource.includes('import { NextReleaseCountdown } from "./NextReleaseCountdown";'));
+  assert.ok(headerSource.includes("<NextReleaseCountdown"));
+  assert.ok(headerSource.includes("candidates={releaseCandidates ?? []}"));
+  assert.ok(headerSource.includes("lang={lang}"));
+  // The countdown keeps the centered header slot.
+  assert.ok(headerSource.includes("md:absolute md:left-1/2 md:top-1/2"));
+  assert.ok(headerSource.includes("md:-translate-x-1/2 md:-translate-y-1/2"));
+});
+
+test("AppHeader feeds the countdown from the calendar collection, best-effort", () => {
+  assert.ok(appHeaderSource.includes('import { loadCalendarFeedData } from "@/lib/calendar-feed-data";'));
+  assert.ok(appHeaderSource.includes('import { nextReleaseCandidates } from "@/lib/release-time-core";'));
+  assert.ok(appHeaderSource.includes("loadCalendarFeedData(identifiedSession, tz)"));
+  assert.ok(appHeaderSource.includes("nextReleaseCandidates(result.games, tz)"));
+  // No Date.now() in the component — the purity rule rejects it there.
+  assert.ok(!appHeaderSource.includes("Date.now()"));
+  assert.ok(appHeaderSource.includes("releaseCandidates={releaseCandidates}"));
+  // A feed failure must not break the header.
+  assert.match(appHeaderSource, /try \{\s*const \{ result \} = await loadCalendarFeedData/);
+  assert.ok(appHeaderSource.includes("} catch {"));
+});
+
+test("NextReleaseCountdown ticks, marks approximate targets and names the game", () => {
+  assert.ok(countdownSource.includes('"use client";'));
+  assert.ok(countdownSource.includes("subscribeReleaseTime"));
+  assert.ok(countdownSource.includes("getReleaseNowSeconds"));
+  assert.ok(countdownSource.includes("countdownPartsFull(candidate.targetTs, nowSeconds * 1000, tz ?? null)"));
+  assert.ok(countdownSource.includes("formatCountdownFull(parts, lang)"));
+  // Approximate (18:00 fallback) targets are prefixed with ~.
+  assert.ok(countdownSource.includes('candidate.approximate ? "~" : ""'));
+  // The game name and release date live in the tooltip only.
+  assert.ok(countdownSource.includes("title={`${candidate.name} — ${candidate.releaseDate}`}"));
+  // Rolls over to the next candidate once a release passes; nothing on the server.
+  assert.ok(countdownSource.includes("candidates.find((item) => item.targetTs > nowSeconds)"));
+  assert.ok(countdownSource.includes("const serverSnapshot = () => null;"));
+});

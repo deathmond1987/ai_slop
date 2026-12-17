@@ -4,13 +4,16 @@ import {
   UTC_OFFSET_MAX_MINUTES,
   UTC_OFFSET_MIN_MINUTES,
   countdownParts,
+  countdownPartsFull,
   epochFromWallClock,
   formatCountdown,
   formatCountdownCompact,
+  formatCountdownFull,
   formatReleaseTimeAt,
   isValidIanaZone,
   localDateFromTs,
   localTimeFromTs,
+  nextReleaseCandidates,
   normalizeTzOffsetMinutes,
   resolveTzSpec,
   shiftReleaseDatesToLocal,
@@ -241,4 +244,136 @@ test("formatReleaseTimeAt renders the localized release time", () => {
   assert.equal(formatReleaseTimeAt(STVH_TS, utc, "en"), "at 05:00");
   assert.equal(formatReleaseTimeAt(STVH_TS, la, "ru"), "в 21ч 00м");
   assert.equal(formatReleaseTimeAt(STVH_TS, null, "en"), "at 21:00");
+});
+
+test("countdownPartsFull breaks the remainder into calendar years/months/days/HH:MM:SS", () => {
+  const almaty = { kind: "offset" as const, minutes: 300 };
+  // Same local day: 17:00 -> 23:00 = 6h.
+  const nowMs = Date.parse("2027-01-10T12:00:00.000Z"); // 17:00 UTC+5
+  assert.deepEqual(
+    countdownPartsFull(Date.parse("2027-01-10T18:00:00.000Z") / 1000, nowMs, almaty),
+    { years: 0, months: 0, days: 0, hours: 6, minutes: 0, seconds: 0 }
+  );
+  // Crossing local midnight with a time borrow: 17:00 -> next day 10:00 = 17h.
+  assert.deepEqual(
+    countdownPartsFull(Date.parse("2027-01-11T05:00:00.000Z") / 1000, nowMs, almaty),
+    { years: 0, months: 0, days: 0, hours: 17, minutes: 0, seconds: 0 }
+  );
+  // Exactly one calendar month later (day-of-month preserved).
+  assert.deepEqual(
+    countdownPartsFull(
+      Date.parse("2027-02-15T12:00:00.000Z") / 1000,
+      Date.parse("2027-01-15T12:00:00.000Z"),
+      almaty
+    ),
+    { years: 0, months: 1, days: 0, hours: 0, minutes: 0, seconds: 0 }
+  );
+  // Years + months + days + time: 2027-01-10 10:00 -> 2028-03-15 12:30:45 local.
+  assert.deepEqual(
+    countdownPartsFull(
+      Date.parse("2028-03-15T07:30:45.000Z") / 1000,
+      Date.parse("2027-01-10T05:00:00.000Z"),
+      almaty
+    ),
+    { years: 1, months: 2, days: 5, hours: 2, minutes: 30, seconds: 45 }
+  );
+  // Day-of-month clamping: Jan 31 -> Feb 28 is one whole month.
+  assert.deepEqual(
+    countdownPartsFull(
+      Date.parse("2027-02-28T07:00:00.000Z") / 1000,
+      Date.parse("2027-01-31T07:00:00.000Z"),
+      almaty
+    ),
+    { years: 0, months: 1, days: 0, hours: 0, minutes: 0, seconds: 0 }
+  );
+  // The anchor keeps the current wall clock: Jan 31 12:00 -> Feb 28 07:00 local
+  // drops a whole month because the target time is earlier in the day.
+  assert.deepEqual(
+    countdownPartsFull(
+      Date.parse("2027-02-28T02:00:00.000Z") / 1000, // 07:00 UTC+5
+      Date.parse("2027-01-31T07:00:00.000Z"), // 12:00 UTC+5
+      almaty
+    ),
+    { years: 0, months: 0, days: 27, hours: 19, minutes: 0, seconds: 0 }
+  );
+  // Past or current target yields null.
+  const now = Date.parse("2027-01-10T12:00:00.000Z");
+  assert.equal(countdownPartsFull(now / 1000, now, almaty), null);
+  assert.equal(countdownPartsFull(now / 1000 - 10, now, almaty), null);
+});
+
+test("formatCountdownFull localizes units and hides zero components", () => {
+  assert.equal(
+    formatCountdownFull({ years: 1, months: 2, days: 5, hours: 2, minutes: 30, seconds: 45 }, "ru"),
+    "1г 2м 5д 02:30:45"
+  );
+  assert.equal(
+    formatCountdownFull({ years: 1, months: 2, days: 5, hours: 2, minutes: 30, seconds: 45 }, "en"),
+    "1y 2mo 5d 02:30:45"
+  );
+  // All calendar components zero -> time only.
+  assert.equal(
+    formatCountdownFull({ years: 0, months: 0, days: 0, hours: 5, minutes: 0, seconds: 0 }, "ru"),
+    "05:00:00"
+  );
+  // Interior calendar zeros are hidden, but HH:MM:SS is always present.
+  assert.equal(
+    formatCountdownFull({ years: 0, months: 3, days: 0, hours: 0, minutes: 0, seconds: 0 }, "ru"),
+    "3м 00:00:00"
+  );
+  assert.equal(
+    formatCountdownFull({ years: 2, months: 0, days: 0, hours: 0, minutes: 0, seconds: 0 }, "en"),
+    "2y 00:00:00"
+  );
+  assert.equal(
+    formatCountdownFull({ years: 0, months: 0, days: 7, hours: 0, minutes: 0, seconds: 0 }, "en"),
+    "7d 00:00:00"
+  );
+});
+
+test("nextReleaseCandidates picks the nearest exact-date releases", () => {
+  const almaty = { kind: "offset" as const, minutes: 300 };
+  const nowTs = Math.floor(Date.parse("2027-01-10T12:00:00.000Z") / 1000); // 17:00 UTC+5
+  const game = (overrides: Partial<UpcomingGame>): UpcomingGame => ({
+    appid: 0,
+    name: "Game",
+    sources: ["wishlist"],
+    releaseDate: null,
+    dateSource: "unknown",
+    steamUrl: "https://store.steampowered.com/app/0/",
+    ...overrides,
+  });
+  const games: UpcomingGame[] = [
+    game({
+      appid: 1,
+      name: "Exact",
+      dateSource: "steam",
+      releaseDate: "2027-02-01",
+      releaseTs: Math.floor(Date.parse("2027-02-01T05:00:00.000Z") / 1000),
+    }),
+    game({ appid: 2, name: "NoTs", dateSource: "steam", releaseDate: "2027-01-20" }),
+    game({ appid: 3, name: "Manual", dateSource: "manual", releaseDate: "2027-01-15" }),
+    game({ appid: 4, name: "YearOnly", dateSource: "steamYear", releaseDate: null, releaseYear: 2027 }),
+    game({ appid: 5, name: "Unknown", dateSource: "unknown", releaseDate: null }),
+    game({
+      appid: 6,
+      name: "Past",
+      dateSource: "steam",
+      releaseDate: "2027-01-01",
+      releaseTs: Math.floor(Date.parse("2027-01-01T05:00:00.000Z") / 1000),
+    }),
+    game({ appid: 7, name: "BadDate", dateSource: "steam", releaseDate: "2027-1-5" }),
+  ];
+  const candidates = nextReleaseCandidates(games, almaty, nowTs);
+  // Nearest first: Jan 15, Jan 20, Feb 1; year-only/unknown/past/invalid dropped.
+  assert.deepEqual(candidates.map((c) => c.appid), [3, 2, 1]);
+  assert.equal(candidates[0].approximate, true);
+  assert.equal(candidates[1].approximate, true);
+  assert.equal(candidates[2].approximate, false);
+  assert.equal(candidates[2].targetTs, Math.floor(Date.parse("2027-02-01T05:00:00.000Z") / 1000));
+  // Approximate targets land on 18:00 in the user's zone.
+  assert.equal(candidates[0].targetTs, epochFromWallClock("2027-01-15", "18:00", almaty));
+  assert.equal(candidates[1].targetTs, epochFromWallClock("2027-01-20", "18:00", almaty));
+  // The limit caps the result count.
+  assert.deepEqual(nextReleaseCandidates(games, almaty, nowTs, 2).map((c) => c.appid), [3, 2]);
 });

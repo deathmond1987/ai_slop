@@ -8,11 +8,14 @@ import {
   calendarCardScaleFactor,
   resolveCalendarCardScalePct,
 } from "@/lib/calendar-card-scale";
+import { loadCalendarFeedData } from "@/lib/calendar-feed-data";
 import { getLang } from "@/lib/i18n";
 import { runWithProxyContext } from "@/lib/proxy";
+import { nextReleaseCandidates } from "@/lib/release-time-core";
 import { resolveRequestTz } from "@/lib/request-tz";
 import { getSteamSession } from "@/lib/session";
 import type { ThemePreference } from "@/lib/theme-mode";
+import type { IdentifiedSession } from "@/lib/types";
 import { getWishlistTotalForSession } from "@/lib/wishlist-total-cache";
 import { Header } from "@/components/Header";
 
@@ -29,6 +32,19 @@ export async function AppHeader({ theme }: { theme: ThemePreference }) {
         getWishlistTotalForSession(session, { refresh: false, tz })
       )
     : undefined;
+  // Header countdown source: nearest exact-date releases from the calendar feed.
+  // Best-effort — a feed failure must not break the header.
+  let releaseCandidates: ReturnType<typeof nextReleaseCandidates> = [];
+  const steamId = session?.steamId;
+  if (steamId) {
+    const identifiedSession: IdentifiedSession = { ...session, steamId };
+    try {
+      const { result } = await loadCalendarFeedData(identifiedSession, tz);
+      releaseCandidates = nextReleaseCandidates(result.games, tz);
+    } catch {
+      releaseCandidates = [];
+    }
+  }
   const cardScale = calendarCardScaleFactor(
     resolveCalendarCardScalePct(prefs?.calendarCardScalePct)
   );
@@ -47,6 +63,7 @@ export async function AppHeader({ theme }: { theme: ThemePreference }) {
         avatar={session?.avatar}
         storeCc={session?.storeCc}
         initialTotal={wishlistTotal}
+        releaseCandidates={releaseCandidates}
         tz={tz}
       />
     </>
