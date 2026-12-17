@@ -90,6 +90,53 @@ test("loadWithCacheAndDedupe caches negative values and avoids repeat factory ca
   assert.equal(cache.sets[0].ttlMs, 900_000);
 });
 
+test("loadWithCacheAndDedupe bypassCache skips the cached row and rewrites it", async () => {
+  const cache = createCacheStore();
+  cache.values.set("appdetails:v2:4225980:kz", "stale-details");
+  const pending = new Map<string, Promise<string>>();
+  let calls = 0;
+
+  const result = await loadWithCacheAndDedupe({
+    cacheKey: "appdetails:v2:4225980:kz",
+    pending,
+    cacheGet: cache.get,
+    cacheSet: cache.set,
+    factory: async () => {
+      calls += 1;
+      return "fresh-details";
+    },
+    ttlMs: 1000,
+    bypassCache: true,
+  });
+
+  assert.equal(result, "fresh-details");
+  assert.equal(calls, 1);
+  assert.equal(cache.values.get("appdetails:v2:4225980:kz"), "fresh-details");
+  assert.equal(cache.sets.length, 1);
+});
+
+test("loadWithCacheAndDedupe without bypassCache serves the cached row", async () => {
+  const cache = createCacheStore();
+  cache.values.set("appdetails:v2:4225980:kz", "stale-details");
+  const pending = new Map<string, Promise<string>>();
+  let calls = 0;
+
+  const result = await loadWithCacheAndDedupe({
+    cacheKey: "appdetails:v2:4225980:kz",
+    pending,
+    cacheGet: cache.get,
+    cacheSet: cache.set,
+    factory: async () => {
+      calls += 1;
+      return "fresh-details";
+    },
+    ttlMs: 1000,
+  });
+
+  assert.equal(result, "stale-details");
+  assert.equal(calls, 0);
+});
+
 test("loadWithCacheAndDedupe clears pending entries after factory rejection", async () => {
   const cache = createCacheStore();
   const pending = new Map<string, Promise<string>>();

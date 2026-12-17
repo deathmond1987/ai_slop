@@ -475,7 +475,8 @@ function normalizeSteamId(steamId?: string | null): string | undefined {
 async function loadAppDetailsRaw(
   appid: number,
   priority: AppDetailsPriority = "normal",
-  storeCc?: string | null
+  storeCc?: string | null,
+  bypassCache = false
 ): Promise<AppDetails | null | AppDetailsTransientMiss> {
   const normalizedStoreCc = normalizeSteamStoreCc(storeCc);
   return loadWithCacheAndDedupe({
@@ -485,6 +486,7 @@ async function loadAppDetailsRaw(
     ttlMs: appDetailsCacheTtl,
     cacheGet,
     cacheSet,
+    bypassCache,
   });
 }
 
@@ -521,10 +523,11 @@ async function loadAppDetails(
   appid: number,
   priority: AppDetailsPriority = "normal",
   storeCc?: string | null,
-  steamId?: string | null
+  steamId?: string | null,
+  bypassCache = false
 ): Promise<AppDetails | null> {
   const normalizedStoreCc = normalizeSteamStoreCc(storeCc);
-  const details = await loadAppDetailsRaw(appid, priority, normalizedStoreCc);
+  const details = await loadAppDetailsRaw(appid, priority, normalizedStoreCc, bypassCache);
 
   if (isTransientAppDetailsCache(details)) {
     const normalizedSteamId = normalizeSteamId(steamId);
@@ -549,6 +552,7 @@ export async function getAppDetails(
     priority?: AppDetailsPriority;
     storeCc?: string | null;
     steamId?: string | null;
+    refresh?: boolean;
   } = {}
 ): Promise<Map<number, AppDetails | null>> {
   const out = new Map<number, AppDetails | null>();
@@ -557,6 +561,7 @@ export async function getAppDetails(
   const targets = ids.slice(0, Math.max(0, limit));
   const concurrency = Math.max(1, Math.min(options.concurrency ?? steamAppDetailsConcurrency(), 10));
   const priority = options.priority ?? "normal";
+  const refresh = options.refresh === true;
   const normalizedStoreCc = normalizeSteamStoreCc(options.storeCc);
   const normalizedSteamId = normalizeSteamId(options.steamId);
   const maxAttempts = steamAppDetailsMaxAttempts(normalizedStoreCc);
@@ -577,7 +582,7 @@ export async function getAppDetails(
   async function worker(): Promise<void> {
     while (cursor < targets.length) {
       const id = targets[cursor++];
-      const cached = await loadAppDetails(id, priority, normalizedStoreCc, normalizedSteamId);
+      const cached = await loadAppDetails(id, priority, normalizedStoreCc, normalizedSteamId, refresh);
       out.set(id, cached);
     }
   }

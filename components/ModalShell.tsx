@@ -7,6 +7,7 @@ export function ModalShell({
   title,
   titleId,
   closeLabel,
+  headerRight,
   children,
   subtitle = null,
   contentClassName = "wishlist-modal-cards mt-3",
@@ -15,7 +16,8 @@ export function ModalShell({
 }: {
   title: string;
   titleId: string;
-  closeLabel: string;
+  closeLabel?: string;
+  headerRight?: ReactNode;
   children: ReactNode;
   subtitle?: ReactNode;
   contentClassName?: string;
@@ -43,13 +45,16 @@ export function ModalShell({
             </h2>
             {subtitle ? <div className="mt-0.5 text-xs opacity-70">{subtitle}</div> : null}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-          >
-            {closeLabel}
-          </button>
+          {headerRight ??
+            (closeLabel ? (
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+              >
+                {closeLabel}
+              </button>
+            ) : null)}
         </div>
 
         <div className={contentClassName}>{children}</div>

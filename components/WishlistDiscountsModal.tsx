@@ -2,6 +2,7 @@
 
 import { GameCard } from "@/components/GameCard";
 import { ModalShell } from "@/components/ModalShell";
+import { Spinner } from "@/components/Spinner";
 import { formatMoney, formatTemplate, tFor } from "@/lib/i18n-core";
 import type { Lang, SteamPriceOverview, UpcomingGame } from "@/lib/types";
 import type { WishlistItemEntry } from "@/lib/wishlist-total";
@@ -11,12 +12,16 @@ export function WishlistDiscountsModal({
   items,
   totalSavingsCents,
   currency,
+  refreshing,
+  refreshingLabel,
   onClose,
 }: {
   lang: Lang;
   items: WishlistItemEntry[];
   totalSavingsCents: number;
   currency: string | null | undefined;
+  refreshing: boolean;
+  refreshingLabel: string;
   onClose: () => void;
 }) {
   const t = tFor(lang);
@@ -32,7 +37,18 @@ export function WishlistDiscountsModal({
       subtitle={
         savings ? formatTemplate(t("discount.savings"), { amount: savings }) : null
       }
-      closeLabel={t("modal.close")}
+      headerRight={
+        refreshing ? (
+          <span
+            role="status"
+            title={refreshingLabel}
+            aria-label={refreshingLabel}
+            className="inline-flex items-center"
+          >
+            <Spinner className="h-3.5 w-3.5" />
+          </span>
+        ) : null
+      }
       onClose={onClose}
     >
       {items.map((item) => {

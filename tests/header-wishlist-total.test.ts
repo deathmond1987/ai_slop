@@ -23,6 +23,31 @@ test("header counter can open the wishlist modal from initial items", () => {
   assert.ok(counterSource.includes("<WishlistDiscountsModal"));
 });
 
+test("opening the wishlist modal refreshes prices in the background", () => {
+  assert.match(
+    counterSource,
+    /setDiscountsOpen\(true\);\s*void loadTotal\(\{ force: true \}\);/,
+    "the counter button must queue a force refresh when the modal opens"
+  );
+
+  const modalSource = readFileSync(
+    new URL("../components/WishlistDiscountsModal.tsx", import.meta.url),
+    "utf8"
+  );
+  assert.ok(
+    modalSource.includes("refreshing") && modalSource.includes("<Spinner"),
+    "the modal must show the shared spinner while the background refresh runs"
+  );
+  assert.ok(
+    !modalSource.includes("closeLabel"),
+    "the modal drops its close button in favor of the refresh spinner"
+  );
+  assert.ok(
+    !counterSource.includes("refreshButton"),
+    "the manual refresh button is gone: refresh happens automatically when the modal opens"
+  );
+});
+
 test("counter status is built once without english label defaults", () => {
   assert.ok(counterStatusSource.includes("export function buildWishlistCounterStatus"));
   assert.ok(counterStatusSource.includes('kind: "money"'));

@@ -42,7 +42,6 @@ const appdetailsWithPrice = (appid: number, name: string, finalCents: number) =>
 
 const labels = {
   label: "Wishlist",
-  refresh: "Refresh",
   refreshing: "Refreshing…",
   calculating: "Calculating…",
   private: "Private",
@@ -244,6 +243,51 @@ test("concurrent fetchWishlist calls still share one in-flight Steam request", a
       assert.deepEqual(first.items.map((item) => item.appid), [503]);
       assert.deepEqual(second.items.map((item) => item.appid), [503]);
       assert.equal(countCalls(libs.calls, "/GetWishlist/v1"), 1);
+    }
+  );
+});
+
+test("fetchWishlist refresh bypasses a stale appdetails cache row", async () => {
+  await withIsolatedCache(
+    (url) => {
+      if (url.pathname.includes("GetWishlistItemCount")) return countWishlist();
+      if (url.pathname.includes("/GetWishlist/v1")) return jsonWishlist(800);
+      if (url.pathname.includes("/api/appdetails")) {
+        return Response.json({
+          "800": {
+            success: true,
+            data: {
+              name: "Sale Game",
+              type: "game",
+              price_overview: { currency: "eur", initial: 10000, final: 8000, discount_percent: 20 },
+            },
+          },
+        });
+      }
+      return new Response("not mocked", { status: 404 });
+    },
+    async (libs) => {
+      const { fetchWishlist } = await import("../lib/wishlist.ts");
+      const { appDetailsCacheKey } = await import("../lib/steam-core.ts");
+      const steamId = "10000000000000019";
+      await libs.cacheStore.cacheSet(
+        appDetailsCacheKey(800, "DE"),
+        {
+          name: "Sale Game",
+          type: "game",
+          price_overview: { currency: "eur", initial: 10000, final: 10000, discount_percent: 0 },
+        },
+        6 * 60 * 60 * 1000
+      );
+
+      const result = await fetchWishlist(steamId, "DE", { refresh: true });
+
+      assert.equal(countCalls(libs.calls, "/api/appdetails"), 1);
+      const entry = result.details?.find((detail) => detail.appid === 800);
+      const price = entry?.details?.price_overview;
+      assert.equal(price?.initial, 10000);
+      assert.equal(price?.final, 8000);
+      assert.equal(price?.discount_percent, 20);
     }
   );
 });

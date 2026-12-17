@@ -206,7 +206,8 @@ async function finalizeApiWishlist(
   totalCount: number,
   pageItems: WishlistItem[],
   steamId: string,
-  storeCc?: string | null
+  storeCc?: string | null,
+  refresh = false
 ): Promise<WishlistResult> {
   const normalizedStoreCc = normalizeSteamStoreCc(storeCc);
   const apiMap = wishlistApiAppidMap(apiItems);
@@ -221,6 +222,7 @@ async function finalizeApiWishlist(
           limit: Math.min(enrichAppids.length, MAX_EXTRA_WISHLIST_METADATA),
           storeCc: normalizedStoreCc,
           steamId,
+          refresh,
         })
       : new Map<number, AppDetails | null>();
 
@@ -344,7 +346,7 @@ export async function fetchWishlist(
   if (inflight) return inflight;
 
   const uncachedStart = Date.now();
-  const promise = fetchWishlistUncached(steamId, normalizedStoreCc)
+  const promise = fetchWishlistUncached(steamId, normalizedStoreCc, options.refresh === true)
     .then((result) => withWishlistStatus(result))
     .finally(() => {
       pendingWishlist.delete(pendingKey);
@@ -367,7 +369,8 @@ export async function fetchWishlist(
 
 async function fetchWishlistUncached(
   steamId: string,
-  storeCc?: string | null
+  storeCc?: string | null,
+  refresh = false
 ): Promise<WishlistResult> {
   const emptyPage: WishlistResult = {
     items: [],
@@ -413,7 +416,8 @@ async function fetchWishlistUncached(
       api.count ?? api.items.length,
       page.items,
       steamId,
-      storeCc
+      storeCc,
+      refresh
     );
     logDebug("wishlist.phase.finalize", {
       ms: Date.now() - finalizeStart,
@@ -438,7 +442,8 @@ async function fetchWishlistUncached(
       api.count ?? api.items.length,
       [],
       steamId,
-      storeCc
+      storeCc,
+      refresh
     );
     logDebug("wishlist.phase.finalize", {
       ms: Date.now() - finalizeStart,

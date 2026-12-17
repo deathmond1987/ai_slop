@@ -9,7 +9,7 @@ test("the in-flight wishlist promise is status-normalized before joiners see it"
   // used to wrap only its own await, leaving deduped joiners with raw results.
   assert.match(
     wishlist,
-    /fetchWishlistUncached\(steamId, normalizedStoreCc\)\s*\.then\(\(result\) => withWishlistStatus\(result\)\)\s*\.finally/
+    /fetchWishlistUncached\(steamId, normalizedStoreCc(?:, [^)]*)?\)\s*\.then\(\(result\) => withWishlistStatus\(result\)\)\s*\.finally/
   );
   assert.match(wishlist, /pendingWishlist\.set\(pendingKey, promise\);\s*\n\s*const result = await promise;/);
 });

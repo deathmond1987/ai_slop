@@ -13,6 +13,7 @@ export interface LoadWithCacheAndDedupeOptions<T> {
   cacheSet: CacheSet;
   factory: () => Promise<T>;
   ttlMs: number | ((value: T) => number);
+  bypassCache?: boolean;
 }
 
 export async function loadWithCacheAndDedupe<T>({
@@ -22,9 +23,12 @@ export async function loadWithCacheAndDedupe<T>({
   cacheSet,
   factory,
   ttlMs,
+  bypassCache = false,
 }: LoadWithCacheAndDedupeOptions<T>): Promise<T> {
-  const cached = await cacheGet<T>(cacheKey);
-  if (cached !== undefined) return cached;
+  if (!bypassCache) {
+    const cached = await cacheGet<T>(cacheKey);
+    if (cached !== undefined) return cached;
+  }
 
   const inflight = pending.get(cacheKey);
   if (inflight) return inflight;

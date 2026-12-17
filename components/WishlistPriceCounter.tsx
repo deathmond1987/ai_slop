@@ -153,20 +153,6 @@ export function WishlistPriceCounter({
   const status = buildWishlistCounterStatus(total, pending, refreshing, labels);
   const { discountTotalCents, hasDiscount, items } = status;
 
-  const refreshButton = (
-    <button
-      type="button"
-      onClick={() => void loadTotal({ force: true })}
-      disabled={refreshing}
-      title={refreshing ? labels.refreshing : labels.refresh}
-      aria-label={refreshing ? labels.refreshing : labels.refresh}
-      className="inline-flex items-center gap-1 rounded border border-zinc-300 dark:border-zinc-700 px-2 py-0.5 text-xs hover:bg-zinc-200 dark:hover:bg-zinc-800 disabled:opacity-60"
-    >
-      {refreshing ? <Spinner /> : null}
-      <span>{refreshing ? labels.refreshing : labels.refresh}</span>
-    </button>
-  );
-
   const statusSpinner = status.isWorking ? <Spinner /> : null;
 
   const statusContent = (
@@ -185,7 +171,10 @@ export function WishlistPriceCounter({
         <span className="inline-flex items-center gap-1 text-xs whitespace-nowrap">
           <button
             type="button"
-            onClick={() => setDiscountsOpen(true)}
+            onClick={() => {
+              setDiscountsOpen(true);
+              void loadTotal({ force: true });
+            }}
             title={`${labels.label}: ${status.value}`}
             aria-label={`${labels.label}: ${status.value}`}
             aria-haspopup="dialog"
@@ -193,7 +182,6 @@ export function WishlistPriceCounter({
           >
             {statusContent}
           </button>
-          {refreshButton}
         </span>
         {discountsOpen ? (
           <WishlistDiscountsModal
@@ -201,6 +189,8 @@ export function WishlistPriceCounter({
             items={items}
             totalSavingsCents={discountTotalCents ?? 0}
             currency={total?.currency}
+            refreshing={refreshing}
+            refreshingLabel={labels.refreshing}
             onClose={() => setDiscountsOpen(false)}
           />
         ) : null}
@@ -211,7 +201,6 @@ export function WishlistPriceCounter({
   return (
     <span className="inline-flex items-center gap-1 text-xs whitespace-nowrap">
       <span title={`${labels.label}: ${status.value}`}>{statusContent}</span>
-      {refreshButton}
     </span>
   );
 }

@@ -70,7 +70,6 @@ export function Header({
           initialTotal={initialTotal}
           labels={{
             label: t("header.wishlistTotal"),
-            refresh: t("wishlist.refresh"),
             refreshing: t("wishlist.refreshing"),
             calculating: t("wishlist.calculating"),
             private: t("error.wishlistHidden"),

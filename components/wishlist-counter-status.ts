@@ -3,7 +3,6 @@ import type { WishlistItemEntry, WishlistTotalResponse } from "@/lib/wishlist-to
 
 export type WishlistCounterLabels = {
   label: string;
-  refresh: string;
   refreshing: string;
   calculating: string;
   private: string;
