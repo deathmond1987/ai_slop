@@ -1,12 +1,18 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import type { Client as Ssh2Client } from "ssh2";
 import { proxiedFetch } from "./proxy";
+import { isVersionOlder, parseVersion } from "./version-compare";
 
 export const DEFAULT_BRIDGE_IMAGE_REPO = "ghcr.io/deathmond1987/steam-calendar-bridge";
 export const DEFAULT_REMOTE_DIR = "/opt/steam-calendar-bridge";
 const DEFAULT_IMAGE_TAG = "latest";
 const DEFAULT_BRIDGE_PORT = 3001;
+const LOCAL_IMAGE_REPO = "steam-calendar-bridge";
+const SOURCE_SUBDIR = "src";
+const BRIDGE_SOURCE_ROOT_FILES = ["Dockerfile", "package.json", "server.mjs"] as const;
 
 const DOMAIN_RE = /^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/;
 const SSH_USER_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -28,8 +34,17 @@ export type BridgeDeployErrorCode =
   | "compose_missing"
   | "remote"
   | "pull"
+  | "build"
+  | "source_missing"
   | "up"
   | "health";
+
+export type BridgeDeployMode = "auto" | "source";
+
+export interface BridgeHealthzResult {
+  ok: boolean;
+  version?: string;
+}
 
 export interface BridgeSshSession {
   exec(command: string): Promise<{ code: number; stdout: string; stderr: string }>;
@@ -51,7 +66,7 @@ export interface SshConnectResult {
 }
 
 export type SshConnector = (options: SshConnectOptions) => Promise<SshConnectResult>;
-export type HealthChecker = (url: string) => Promise<boolean>;
+export type HealthChecker = (url: string) => Promise<BridgeHealthzResult>;
 export type Sleeper = (ms: number) => Promise<void>;
 
 export interface BridgeDeployConfig {
@@ -65,6 +80,17 @@ export interface BridgeDeployConfig {
   imageTag?: string;
   ingestKey?: string;
   expectedHostKeyFingerprint?: string;
+  /** `auto` pulls the registry image and falls back to a local source build; `source` always builds locally. */
+  mode?: BridgeDeployMode;
+  /** App version the bridge is expected to report; a bridge older than this triggers the source fallback. */
+  expectedVersion?: string;
+  /** Directory with the bridge sources bundled with the app (defaults to `<cwd>/bridge`). */
+  bridgeSourceDir?: string;
+}
+
+export interface BridgeSourceFile {
+  relPath: string;
+  content: string;
 }
 
 export type BridgeDeployOutcome =
@@ -77,6 +103,9 @@ export type BridgeDeployOutcome =
       imageTag: string;
       ingestKey: string;
       hostKeyFingerprint: string;
+      mode: BridgeDeployMode;
+      effectiveMode: "registry" | "source";
+      bridgeVersion?: string;
     }
   | { ok: false; code: BridgeDeployErrorCode; detail?: string };
 
@@ -139,6 +168,38 @@ export function bridgeImageRef(imageRepo: string, imageTag: string): string {
   return `${imageRepo}:${imageTag}`;
 }
 
+export function defaultBridgeSourceDir(): string {
+  return process.env.BRIDGE_SOURCE_DIR || path.join(process.cwd(), "bridge");
+}
+
+/**
+ * Reads the bridge sources bundled with the app (the runtime image ships
+ * `bridge/Dockerfile`, `package.json`, `server.mjs` and `lib/*.mjs`). These
+ * files are uploaded to the remote host and built there when the registry
+ * path is unavailable or its image is outdated.
+ */
+export async function readBridgeSourceFiles(dir: string): Promise<BridgeSourceFile[]> {
+  const files: BridgeSourceFile[] = [];
+  for (const name of BRIDGE_SOURCE_ROOT_FILES) {
+    files.push({ relPath: name, content: await readFile(path.join(dir, name), "utf8") });
+  }
+  let libNames: string[] = [];
+  try {
+    const entries = await readdir(path.join(dir, "lib"), { withFileTypes: true });
+    libNames = entries
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".mjs"))
+      .map((entry) => entry.name)
+      .sort();
+  } catch {
+    libNames = [];
+  }
+  if (!libNames.length) throw new Error(`no bridge lib sources found in ${dir}`);
+  for (const name of libNames) {
+    files.push({ relPath: `lib/${name}`, content: await readFile(path.join(dir, "lib", name), "utf8") });
+  }
+  return files;
+}
+
 export function formatHostKeyFingerprint(key: Buffer): string {
   return `SHA256:${createHash("sha256").update(key).digest("base64").replace(/=+$/, "")}`;
 }
@@ -153,28 +214,21 @@ export function sanitizeRemoteDetail(raw: string | undefined): string | undefine
   return singleLine.slice(0, 300);
 }
 
-export function buildRemoteCompose(input: {
-  imageRef: string;
-  ingestKey: string;
-  domain: string;
-  bridgeVersion?: string;
-}): string {
-  const { imageRef, ingestKey, domain, bridgeVersion } = input;
-  return `# Managed by Steam Calendar — do not edit manually.
-services:
-  bridge:
-    image: "${imageRef}"
-    restart: unless-stopped
-    environment:
-      BRIDGE_INGEST_KEYS: "${ingestKey}"${bridgeVersion ? `\n      BRIDGE_VERSION: "${bridgeVersion}"` : ""}
-    volumes:
-      - bridge_data:/app/data
-    healthcheck:
+const REMOTE_HEALTHCHECK = `    healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:${DEFAULT_BRIDGE_PORT}/healthz').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 10s`;
+
+function buildRemoteComposeFile(input: {
+  bridgeService: string;
+  ingestKey: string;
+  domain: string;
+}): string {
+  return `# Managed by Steam Calendar — do not edit manually.
+services:
+${input.bridgeService}
 
   caddy:
     image: "caddy:2-alpine"
@@ -183,7 +237,7 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      BRIDGE_DOMAIN: "${domain}"
+      BRIDGE_DOMAIN: "${input.domain}"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -196,6 +250,59 @@ volumes:
   caddy_data:
   caddy_config:
 `;
+}
+
+/**
+ * Compose for the registry deployment path. The bridge version is intentionally
+ * not passed as a runtime env var: release images embed `BRIDGE_VERSION` as an
+ * image env (build arg), and a compose env would override it with the tag
+ * (e.g. `latest`), breaking outdated-bridge detection via /healthz.
+ */
+export function buildRemoteCompose(input: {
+  imageRef: string;
+  ingestKey: string;
+  domain: string;
+}): string {
+  const bridgeService = `  bridge:
+    image: "${input.imageRef}"
+    restart: unless-stopped
+    environment:
+      BRIDGE_INGEST_KEYS: "${input.ingestKey}"
+    volumes:
+      - bridge_data:/app/data
+${REMOTE_HEALTHCHECK}`;
+  return buildRemoteComposeFile({
+    bridgeService,
+    ingestKey: input.ingestKey,
+    domain: input.domain,
+  });
+}
+
+/** Compose for the local-source deployment path: builds `./src` on the remote host. */
+export function buildRemoteSourceCompose(input: {
+  imageRef: string;
+  ingestKey: string;
+  domain: string;
+  version?: string;
+}): string {
+  const buildArgs = input.version
+    ? `\n      args:\n        BRIDGE_VERSION: "${input.version}"`
+    : "";
+  const bridgeService = `  bridge:
+    build:
+      context: ./${SOURCE_SUBDIR}${buildArgs}
+    image: "${input.imageRef}"
+    restart: unless-stopped
+    environment:
+      BRIDGE_INGEST_KEYS: "${input.ingestKey}"
+    volumes:
+      - bridge_data:/app/data
+${REMOTE_HEALTHCHECK}`;
+  return buildRemoteComposeFile({
+    bridgeService,
+    ingestKey: input.ingestKey,
+    domain: input.domain,
+  });
 }
 
 export function buildRemoteCaddyfile(domain: string): string {
@@ -325,18 +432,41 @@ function createSsh2Session(conn: Ssh2Client): BridgeSshSession {
   };
 }
 
-async function defaultHealthCheck(url: string): Promise<boolean> {
+async function defaultHealthCheck(url: string): Promise<BridgeHealthzResult> {
   try {
     const response = await proxiedFetch(url, { signal: AbortSignal.timeout(8_000) });
-    if (!response.ok) return false;
-    const body = (await response.json()) as { ok?: boolean };
-    return body.ok === true;
+    if (!response.ok) return { ok: false };
+    const body = (await response.json()) as { ok?: boolean; version?: unknown };
+    const version = typeof body.version === "string" && body.version ? body.version : undefined;
+    return { ok: body.ok === true, version };
   } catch {
-    return false;
+    return { ok: false };
   }
 }
 
 const defaultSleep: Sleeper = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function pollBridgeHealth(options: {
+  bridgeUrl: string;
+  emit: (message: string) => void;
+  checkHealth: HealthChecker;
+  sleep: Sleeper;
+  attempts: number;
+  intervalMs: number;
+}): Promise<BridgeHealthzResult> {
+  const { bridgeUrl, emit, checkHealth, sleep, attempts, intervalMs } = options;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    emit(`health: attempt ${attempt + 1}/${attempts} ${bridgeUrl}/healthz`);
+    const result = await checkHealth(`${bridgeUrl}/healthz`);
+    if (result.ok) {
+      emit("health: ok");
+      return result;
+    }
+    if (attempt < attempts - 1) await sleep(intervalMs);
+  }
+  emit(`health: failed after ${attempts} attempts`);
+  return { ok: false };
+}
 
 function withSessionLogging(
   session: BridgeSshSession,
@@ -394,6 +524,10 @@ export async function deployBridge(
   const imageTag = normalizeImageTag(config.imageTag ?? defaultImageTag());
   if (!imageTag) return { ok: false, code: "invalid_image" };
 
+  const mode: BridgeDeployMode = config.mode === "source" ? "source" : "auto";
+  const expectedVersion = config.expectedVersion?.trim() || undefined;
+  const bridgeSourceDir = config.bridgeSourceDir?.trim() || defaultBridgeSourceDir();
+
   const ingestKey = config.ingestKey?.trim() || generateIngestKey();
   const bridgeUrl = `https://${domain}`;
   const imageRef = bridgeImageRef(imageRepo, imageTag);
@@ -445,17 +579,103 @@ export async function deployBridge(
       return { ok: false, code: "remote", detail: sanitizeRemoteDetail(mkdir.stderr || mkdir.stdout) };
     }
 
+    await logged.writeFile(`${remoteDir}/Caddyfile`, buildRemoteCaddyfile(domain));
+
+    const healthOptions = {
+      bridgeUrl,
+      emit,
+      checkHealth,
+      sleep,
+      attempts: healthAttempts,
+      intervalMs: healthIntervalMs,
+    };
+    const success = (
+      effectiveMode: "registry" | "source",
+      bridgeVersion?: string
+    ): BridgeDeployOutcome => ({
+      ok: true,
+      domain,
+      bridgeUrl,
+      remoteDir,
+      imageRepo,
+      imageTag,
+      ingestKey,
+      hostKeyFingerprint: connected.hostKeyFingerprint,
+      mode,
+      effectiveMode,
+      bridgeVersion,
+    });
+
+    // Local-source deployment: upload the bridge sources bundled with the app
+    // to <remoteDir>/src and build the image on the remote host. Used when the
+    // registry is unreachable or reports an outdated bridge.
+    const deployFromSource = async (): Promise<BridgeDeployOutcome> => {
+      let sourceFiles: BridgeSourceFile[];
+      try {
+        sourceFiles = await readBridgeSourceFiles(bridgeSourceDir);
+      } catch (error) {
+        const detail = sanitizeRemoteDetail((error as Error).message);
+        emit(`source: unavailable${detail ? `: ${detail}` : ""}`);
+        return { ok: false, code: "source_missing", detail };
+      }
+
+      const localVersion = expectedVersion && parseVersion(expectedVersion) ? expectedVersion : undefined;
+      const localImageRef = `${LOCAL_IMAGE_REPO}:${localVersion ? `local-${localVersion}` : "local"}`;
+      const srcDir = `${remoteDir}/${SOURCE_SUBDIR}`;
+      emit(`source: local build ${localImageRef} from ${sourceFiles.length} files`);
+
+      const prep = await logged.exec(`rm -rf '${srcDir}' && mkdir -p '${srcDir}'`);
+      if (prep.code !== 0) {
+        return { ok: false, code: "remote", detail: sanitizeRemoteDetail(prep.stderr || prep.stdout) };
+      }
+      for (const file of sourceFiles) {
+        await logged.writeFile(`${srcDir}/${file.relPath}`, file.content);
+      }
+      await logged.writeFile(`${remoteDir}/compose.yml`, buildRemoteSourceCompose({
+        imageRef: localImageRef,
+        ingestKey,
+        domain,
+        version: localVersion,
+      }));
+
+      const build = await logged.exec(`cd ${dirArg} && ${composeCmd} build`);
+      if (build.code !== 0) {
+        return { ok: false, code: "build", detail: sanitizeRemoteDetail(build.stderr || build.stdout) };
+      }
+      emit("build: ok");
+
+      const up = await logged.exec(`cd ${dirArg} && ${composeCmd} up -d --remove-orphans`);
+      if (up.code !== 0) {
+        return { ok: false, code: "up", detail: sanitizeRemoteDetail(up.stderr || up.stdout) };
+      }
+
+      const health = await pollBridgeHealth(healthOptions);
+      if (!health.ok) {
+        return {
+          ok: false,
+          code: "health",
+          detail: `${bridgeUrl}/healthz did not become healthy in time`,
+        };
+      }
+      return success("source", health.version ?? localVersion);
+    };
+
+    if (mode === "source") {
+      return await deployFromSource();
+    }
+
     await logged.writeFile(`${remoteDir}/compose.yml`, buildRemoteCompose({
       imageRef,
       ingestKey,
       domain,
-      bridgeVersion: imageTag,
     }));
-    await logged.writeFile(`${remoteDir}/Caddyfile`, buildRemoteCaddyfile(domain));
 
     const pull = await logged.exec(`cd ${dirArg} && ${composeCmd} pull`);
     if (pull.code !== 0) {
-      return { ok: false, code: "pull", detail: sanitizeRemoteDetail(pull.stderr || pull.stdout) };
+      const detail = sanitizeRemoteDetail(pull.stderr || pull.stdout);
+      emit(`registry pull failed${detail ? `: ${detail}` : ""}`);
+      emit("falling back to a local source build");
+      return await deployFromSource();
     }
 
     const up = await logged.exec(`cd ${dirArg} && ${composeCmd} up -d --remove-orphans`);
@@ -463,30 +683,27 @@ export async function deployBridge(
       return { ok: false, code: "up", detail: sanitizeRemoteDetail(up.stderr || up.stdout) };
     }
 
-    for (let attempt = 0; attempt < healthAttempts; attempt += 1) {
-      emit(`health: attempt ${attempt + 1}/${healthAttempts} ${bridgeUrl}/healthz`);
-      if (await checkHealth(`${bridgeUrl}/healthz`)) {
-        emit("health: ok");
-        return {
-          ok: true,
-          domain,
-          bridgeUrl,
-          remoteDir,
-          imageRepo,
-          imageTag,
-          ingestKey,
-          hostKeyFingerprint: connected.hostKeyFingerprint,
-        };
-      }
-      if (attempt < healthAttempts - 1) await sleep(healthIntervalMs);
+    const health = await pollBridgeHealth(healthOptions);
+    if (!health.ok) {
+      return {
+        ok: false,
+        code: "health",
+        detail: `${bridgeUrl}/healthz did not become healthy in time`,
+      };
     }
 
-    emit(`health: failed after ${healthAttempts} attempts`);
-    return {
-      ok: false,
-      code: "health",
-      detail: `${bridgeUrl}/healthz did not become healthy in time`,
-    };
+    if (
+      expectedVersion &&
+      health.version &&
+      parseVersion(expectedVersion) &&
+      isVersionOlder(health.version, expectedVersion)
+    ) {
+      emit(`bridge version ${health.version} is older than the app version ${expectedVersion}`);
+      emit("rebuilding the bridge from local sources");
+      return await deployFromSource();
+    }
+
+    return success("registry", health.version);
   } catch (error) {
     return { ok: false, code: "remote", detail: sanitizeRemoteDetail((error as Error).message) };
   } finally {

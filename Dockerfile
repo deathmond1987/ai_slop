@@ -44,6 +44,12 @@ COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --chown=node:node docker/entrypoint.mjs ./docker/entrypoint.mjs
 
+# Bridge sources ship inside the app image: when the registry is unreachable
+# (or its image is older than the app), the bridge deploy uploads these files
+# over SSH and builds the image on the remote host instead of pulling it.
+COPY --chown=node:node bridge/Dockerfile bridge/package.json bridge/server.mjs ./bridge/
+COPY --chown=node:node bridge/lib ./bridge/lib
+
 USER node
 EXPOSE 3000
 VOLUME ["/app/data"]

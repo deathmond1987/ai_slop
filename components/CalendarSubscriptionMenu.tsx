@@ -5,6 +5,7 @@ import { CalendarSubscriptionModalTrigger } from "@/components/CalendarSubscript
 import { BridgeActionsForms } from "@/components/BridgeActionsForms";
 import { FeedCreateActions, SubscriptionLinks } from "@/components/SubscriptionLinks";
 import { buildBridgeStatusSection } from "@/components/bridge-status-section";
+import { getAppVersion } from "@/lib/app-version";
 import { getBridgeEvents, type BridgeEvent, type BridgeStatus } from "@/lib/bridge-store";
 import { checkBridgeHealth, fetchBridgeFeedStats } from "@/lib/calendar-bridge";
 import { webcalFeedUrl } from "@/lib/calendar-feed-link";
@@ -21,6 +22,8 @@ const BRIDGE_ERROR_STATUSES = new Set([
   "host_key",
   "compose_missing",
   "pull",
+  "build",
+  "source_missing",
   "up",
   "health",
   "remote",
@@ -71,11 +74,13 @@ export async function CalendarSubscriptionMenu({
   openGoogle?: boolean;
 }) {
   const t = await getT(steamId);
-  const [bridgeEvents, bridgeHealth, bridgeFeedStats] = await Promise.all([
+  const [bridgeEvents, bridgeHealthInfo, bridgeFeedStats] = await Promise.all([
     bridgeFlash ? getBridgeEvents(steamId, 25) : Promise.resolve(undefined),
     checkBridgeHealth(bridge?.configured ? bridge.bridgeUrl : undefined, proxyUrl),
     fetchBridgeFeedStats(steamId),
   ]);
+  const bridgeHealth = bridgeHealthInfo.health;
+  const bridgeVersion = bridgeHealthInfo.version;
   const borderedLink = borderedButtonClass;
   const stackedButton = `${borderedLink} flex w-full items-center justify-center`;
   const sideQuery = calendarSideQueryValue(side);
@@ -122,7 +127,14 @@ export async function CalendarSubscriptionMenu({
     status: bridgeButtonStatus,
     statusTitle: bridgeButtonStatusTitle,
     statusInfo: bridgeStatusInfo,
-  } = buildBridgeStatusSection({ bridge, bridgeHealth, bridgeFeedStats, t });
+  } = buildBridgeStatusSection({
+    bridge,
+    bridgeHealth,
+    bridgeVersion,
+    appVersion: getAppVersion(),
+    bridgeFeedStats,
+    t,
+  });
   const bridgeActionsNode = bridge?.configured ? (
     <BridgeActionsForms t={t} monthValue={monthValue} view={view} side={sideQuery} />
   ) : null;
@@ -143,6 +155,8 @@ export async function CalendarSubscriptionMenu({
         sshKey: t("calendar.bridge.deploy.sshKey"),
         sshKeyPlaceholder: t("calendar.bridge.deploy.sshKeyPlaceholder"),
         remoteDir: t("calendar.bridge.deploy.remoteDir"),
+        localBuild: t("calendar.bridge.deploy.localBuild"),
+        localBuildHelp: t("calendar.bridge.deploy.localBuildHelp"),
         submit: t("calendar.bridge.deploy.submit"),
         pending: t("calendar.bridge.deploy.pending"),
       }}

@@ -156,6 +156,7 @@ jobs:
           set -- -t "$bridge:$version-amd64" -t "$bridge:$version"
           if [ "$stable" = 1 ]; then set -- "$@" -t "$bridge:latest"; fi
           docker build \
+            --build-arg "BRIDGE_VERSION=$version" \
             "$@" \
             --label "org.opencontainers.image.source=$SERVER/$REPO" \
             --label "org.opencontainers.image.revision=$SHA" \

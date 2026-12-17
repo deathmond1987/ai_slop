@@ -4,6 +4,8 @@ export interface BridgeDeployDraft {
   sshUser: string;
   sshPort: string;
   remoteDir: string;
+  /** "1" when the local source build toggle is on; not persisted as a secret. */
+  localBuild: string;
 }
 
 export const EMPTY_BRIDGE_DEPLOY_DRAFT: BridgeDeployDraft = {
@@ -12,6 +14,7 @@ export const EMPTY_BRIDGE_DEPLOY_DRAFT: BridgeDeployDraft = {
   sshUser: "",
   sshPort: "22",
   remoteDir: "",
+  localBuild: "",
 };
 
 const DRAFT_KEY = "bridge-deploy-draft-v2";
@@ -23,6 +26,7 @@ const DRAFT_FIELDS: Array<keyof BridgeDeployDraft> = [
   "sshUser",
   "sshPort",
   "remoteDir",
+  "localBuild",
 ];
 
 const listeners = new Set<() => void>();

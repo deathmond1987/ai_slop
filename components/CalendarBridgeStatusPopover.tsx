@@ -8,6 +8,9 @@ export interface BridgeStatusPopoverInfo {
   domainLabel: string;
   connectionLabel: string;
   statusLabel: string;
+  versionLabel?: string;
+  versionValue?: string;
+  versionStaleLabel?: string;
   lastSyncLabel: string;
   lastSyncValue: string;
   googleSyncLabel?: string;
@@ -52,6 +55,17 @@ export function CalendarBridgeStatusPopover({
         <div className="flex flex-wrap items-baseline gap-1.5">
           <span className="opacity-70">{info.domainLabel}:</span>
           <span className="min-w-0 break-all">{info.domain}</span>
+        </div>
+      ) : null}
+      {info.versionLabel && info.versionValue ? (
+        <div className="flex flex-wrap items-baseline gap-1.5">
+          <span className="opacity-70">{info.versionLabel}:</span>
+          <span className="min-w-0 break-words">{info.versionValue}</span>
+          {info.versionStaleLabel ? (
+            <span className="min-w-0 break-words text-amber-600 dark:text-amber-400">
+              {info.versionStaleLabel}
+            </span>
+          ) : null}
         </div>
       ) : null}
       <div className="flex flex-wrap items-baseline gap-1.5">

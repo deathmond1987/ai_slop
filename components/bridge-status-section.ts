@@ -1,6 +1,7 @@
 import type { BridgeStatusPopoverInfo } from "@/components/CalendarBridgeStatusPopover";
 import type { BridgeFeedStats, BridgeHealth } from "@/lib/calendar-bridge";
 import type { BridgeStatus } from "@/lib/bridge-store";
+import { isVersionOlder } from "@/lib/version-compare";
 
 function formatPushTime(ms: number): string {
   return `${new Date(ms).toISOString().slice(0, 16).replace("T", " ")} UTC`;
@@ -9,11 +10,15 @@ function formatPushTime(ms: number): string {
 export function buildBridgeStatusSection({
   bridge,
   bridgeHealth,
+  bridgeVersion,
+  appVersion,
   bridgeFeedStats,
   t,
 }: {
   bridge?: BridgeStatus;
   bridgeHealth: BridgeHealth;
+  bridgeVersion?: string;
+  appVersion?: string;
   bridgeFeedStats?: BridgeFeedStats;
   t: (key: string) => string;
 }): {
@@ -32,6 +37,11 @@ export function buildBridgeStatusSection({
           : t("calendar.bridge.status.offline")
       }`
     : undefined;
+  const versionStale =
+    status === "online" &&
+    bridgeVersion &&
+    appVersion &&
+    isVersionOlder(bridgeVersion, appVersion);
   const statusInfo =
     bridge?.configured && status
       ? {
@@ -42,6 +52,11 @@ export function buildBridgeStatusSection({
             status === "online"
               ? t("calendar.bridge.status.online")
               : t("calendar.bridge.status.offline"),
+          versionLabel: t("calendar.bridge.status.version"),
+          versionValue: bridgeVersion || t("calendar.bridge.status.unknown"),
+          versionStaleLabel: versionStale
+            ? t("calendar.bridge.status.outdated")
+            : undefined,
           lastSyncLabel: t("calendar.bridge.status.lastSync"),
           lastSyncValue: bridge.lastPushAt
             ? formatPushTime(bridge.lastPushAt)

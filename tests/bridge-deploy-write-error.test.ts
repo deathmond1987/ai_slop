@@ -66,7 +66,7 @@ test("H-02: deploy reports failure when a remote write fails", async () => {
   };
   const outcome = await deployBridge(BASE_CONFIG, {
     connect: async () => ({ session, hostKeyFingerprint: "SHA256:fakefingerprint" }),
-    checkHealth: async () => true,
+    checkHealth: async () => ({ ok: true }),
     sleep: async () => {},
   });
   assert.equal(outcome.ok, false);

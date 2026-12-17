@@ -2,6 +2,8 @@ services:
   bridge:
     build:
       context: .
+      args:
+        BRIDGE_VERSION: "${BRIDGE_VERSION:-dev}"
     image: steam-calendar-bridge:local
     restart: unless-stopped
     environment:

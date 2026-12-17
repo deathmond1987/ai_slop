@@ -6,6 +6,12 @@ ENV NODE_ENV=production \
     BRIDGE_PORT=3001 \
     BRIDGE_DB_PATH=/app/data/bridge.sqlite
 
+# The release workflows stamp the package version into the image so that
+# /healthz can report it and the app can detect an outdated bridge when
+# pulling floating tags like `latest`.
+ARG BRIDGE_VERSION=dev
+ENV BRIDGE_VERSION=${BRIDGE_VERSION}
+
 COPY package.json ./
 COPY lib/ ./lib/
 COPY server.mjs ./

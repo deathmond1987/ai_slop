@@ -23,19 +23,28 @@ const BRIDGE_CACHE_CAP = 256;
 
 export type BridgeHealth = "online" | "offline" | "unknown";
 
-const healthCache = new LruMap<string, { at: number; health: BridgeHealth }>({
+export interface BridgeHealthInfo {
+  health: BridgeHealth;
+  /** Version embedded in the bridge image (`BRIDGE_VERSION` build arg); `undefined` for old bridges. */
+  version?: string;
+}
+
+const healthCache = new LruMap<string, { at: number; health: BridgeHealth; version?: string }>({
   cap: BRIDGE_CACHE_CAP,
 });
 
 export async function checkBridgeHealth(
   bridgeUrl: string | undefined,
   proxyUrl?: string
-): Promise<BridgeHealth> {
-  if (!bridgeUrl) return "unknown";
+): Promise<BridgeHealthInfo> {
+  if (!bridgeUrl) return { health: "unknown" };
   const cached = healthCache.get(bridgeUrl);
-  if (cached && Date.now() - cached.at < HEALTH_CACHE_TTL_MS) return cached.health;
+  if (cached && Date.now() - cached.at < HEALTH_CACHE_TTL_MS) {
+    return { health: cached.health, version: cached.version };
+  }
 
   let health: BridgeHealth = "offline";
+  let version: string | undefined;
   try {
     const response = await runWithProxyContext(proxyUrl, () =>
       proxiedFetch(bridgeEndpointUrl(bridgeUrl, "/healthz"), {
@@ -43,12 +52,20 @@ export async function checkBridgeHealth(
         cache: "no-store",
       })
     );
-    health = response.ok ? "online" : "offline";
+    if (response.ok) {
+      health = "online";
+      try {
+        const body = (await response.json()) as { version?: unknown };
+        if (typeof body?.version === "string" && body.version) version = body.version;
+      } catch {
+        // Non-JSON body (e.g. a proxy error page): version stays unknown.
+      }
+    }
   } catch {
     health = "offline";
   }
-  healthCache.set(bridgeUrl, { at: Date.now(), health });
-  return health;
+  healthCache.set(bridgeUrl, { at: Date.now(), health, version });
+  return { health, version };
 }
 
 /**
