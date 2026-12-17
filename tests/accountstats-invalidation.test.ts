@@ -1,11 +1,9 @@
+import "./register-test-resolver.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
 import { mkdtempSync } from "node:fs";
-import { register } from "node:module";
-
-register(new URL("./ts-extension-resolver.mjs", import.meta.url).href, import.meta.url);
 
 process.env.DB_SQLITE_PATH = path.join(mkdtempSync(path.join(os.tmpdir(), "accountstats-inval-")), "db.sqlite");
 

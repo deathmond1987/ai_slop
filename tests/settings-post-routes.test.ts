@@ -1,12 +1,10 @@
+import "./register-test-resolver.mjs";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { register } from "node:module";
 import type { NextRequest } from "next/server";
-
-register(new URL("./ts-extension-resolver.mjs", import.meta.url).href, import.meta.url);
 
 const tempDir = mkdtempSync(path.join(os.tmpdir(), "steam-calendar-settings-post-"));
 process.env.DB_SQLITE_PATH = path.join(tempDir, "settings-post.sqlite");

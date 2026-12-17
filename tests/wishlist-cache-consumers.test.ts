@@ -1,7 +1,7 @@
+import "./register-test-resolver.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { register } from "node:module";
 import {
   countCalls,
   pricedWishlist,
@@ -13,8 +13,6 @@ import {
   wishlistKey,
   withIsolatedCache,
 } from "./isolated-steam-cache.ts";
-
-register(new URL("./ts-extension-resolver.mjs", import.meta.url).href, import.meta.url);
 
 const read = (relativePath: string) =>
   readFileSync(new URL(`../${relativePath}`, import.meta.url), "utf8");

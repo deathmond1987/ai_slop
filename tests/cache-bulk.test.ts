@@ -1,11 +1,9 @@
+import "./register-test-resolver.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { register } from "node:module";
-
-register(new URL("./ts-extension-resolver.mjs", import.meta.url).href, import.meta.url);
 
 const tempDir = mkdtempSync(path.join(os.tmpdir(), "steam-calendar-cache-bulk-"));
 const originalDbSqlitePath = process.env.DB_SQLITE_PATH;

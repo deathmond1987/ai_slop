@@ -1,6 +1,6 @@
 import { resolve as baseResolve } from "./ts-extension-resolver.mjs";
 
-export async function resolve(specifier, context, nextResolve) {
+export function resolve(specifier, context, nextResolve) {
   if (
     specifier === "./upcoming" &&
     context.parentURL?.endsWith("lib/wishlist-total-cache.ts")

@@ -1,6 +1,6 @@
+import "./register-test-resolver.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { register } from "node:module";
 import {
   aggregateGame,
   countCalls,
@@ -13,8 +13,6 @@ import {
   wishlistKey,
   withIsolatedCache,
 } from "./isolated-steam-cache.ts";
-
-register(new URL("./ts-extension-resolver.mjs", import.meta.url).href, import.meta.url);
 
 const noPricesAnywhere = (url: URL): Response => {
   if (url.pathname.includes("GetWishlistItemCount")) {

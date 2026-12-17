@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 const extensions = [".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", ".json"];
 
-export async function load(url, context, nextLoad) {
+export function load(url, context, nextLoad) {
   if (url.startsWith("file:") && url.endsWith(".json")) {
     const source = `export default ${readFileSync(fileURLToPath(url), "utf8")};`;
     return { format: "module", source, shortCircuit: true };
@@ -11,7 +11,7 @@ export async function load(url, context, nextLoad) {
   return nextLoad(url, context);
 }
 
-export async function resolve(specifier, context, nextResolve) {
+export function resolve(specifier, context, nextResolve) {
   if (specifier === "server-only") {
     return {
       url: new URL("./server-only-stub.mjs", import.meta.url).href,

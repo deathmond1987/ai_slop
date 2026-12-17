@@ -1,12 +1,10 @@
+import "./register-test-resolver.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { register } from "node:module";
 import { resetSteamStoreRateLimitState } from "../lib/steam-rate-limit.ts";
-
-register(new URL("./ts-extension-resolver.mjs", import.meta.url).href, import.meta.url);
 
 const originalEnvNames = [
   "DB_SQLITE_PATH",

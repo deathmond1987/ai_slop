@@ -1,9 +1,9 @@
+import "./register-test-resolver.mjs";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { register } from "node:module";
 import { DatabaseSync } from "node:sqlite";
 
 import {
@@ -12,8 +12,6 @@ import {
   MANUAL_RELEASE_DATES_TABLE_SQL,
   MANUAL_RELEASE_DATES_UPSERT_SQL,
 } from "../lib/manual-release-dates-core.ts";
-
-register(new URL("./ts-extension-resolver.mjs", import.meta.url).href, import.meta.url);
 
 test("isValidReleaseTime accepts only 24h HH:MM wall-clock strings", () => {
   assert.equal(isValidReleaseTime("00:00"), true);

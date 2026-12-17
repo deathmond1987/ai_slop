@@ -1,10 +1,10 @@
+import "./register-test-resolver.mjs";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { mkdtempSync, rmSync } from "node:fs";
-import { register } from "node:module";
 import {
   buildSteamOpenIdLoginUrl,
   collectSignedOpenIdParams,
@@ -12,8 +12,6 @@ import {
   STEAM_OPENID_IDENTIFIER_SELECT,
   STEAM_OPENID_NS,
 } from "../lib/auth.ts";
-
-register(new URL("./ts-extension-resolver.mjs", import.meta.url).href, import.meta.url);
 
 const tempDir = mkdtempSync(path.join(os.tmpdir(), "steam-calendar-auth-flow-"));
 const steamId = "10000000000000001";

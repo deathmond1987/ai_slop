@@ -2,18 +2,15 @@
 // ожидаемо (не 5xx, редиректы, ключевые маркеры) и до, и после логина.
 // Каркас сервера/сидирования повторяет tests/auth-render.test.mjs, но без
 // OpenID-флоу: сессия подставляется напрямую cookie-й sessionToken.
+import "./register-test-resolver.mjs";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { register } from "node:module";
 import { mkdtempSync, rmSync } from "node:fs";
-import { pathToFileURL } from "node:url";
 
 const projectRoot = path.resolve(import.meta.dirname, "..");
-const resolverPath = path.join(projectRoot, "tests", "ts-extension-resolver.mjs");
-register(pathToFileURL(resolverPath).href, import.meta.url);
 
 const steamId = "10000000000000002";
 const gameName = "Smoke Test Game";

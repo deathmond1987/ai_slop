@@ -1,11 +1,9 @@
+import "./register-test-resolver.mjs";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { register } from "node:module";
-
-register(new URL("./ts-extension-resolver.mjs", import.meta.url).href, import.meta.url);
 
 // A regular file blocks directory creation, so opening the database under it
 // fails the same way a late-mounted or unwritable volume would.

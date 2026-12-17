@@ -1,3 +1,4 @@
+import "./register-test-resolver.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
@@ -5,13 +6,9 @@ import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { register } from "node:module";
 import { mkdtempSync, rmSync } from "node:fs";
-import { pathToFileURL } from "node:url";
 
 const projectRoot = path.resolve(import.meta.dirname, "..");
-const resolverPath = path.join(projectRoot, "tests", "ts-extension-resolver.mjs");
-register(pathToFileURL(resolverPath).href, import.meta.url);
 
 const steamId = "10000000000000001";
 const gameName = "Auth Test Game";
