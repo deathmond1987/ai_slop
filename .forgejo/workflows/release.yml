@@ -55,8 +55,8 @@ jobs:
     outputs:
       image: ${{ steps.meta.outputs.image }}
     steps:
-      - name: Prerequisites - git (checkout), curl (registry manifest probe), iproute2 (dind gateway), docker-cli + buildx
-        run: apk add --no-cache git curl iproute2 docker-cli docker-cli-buildx
+      - name: Prerequisites - nodejs (actions/checkout@v4 is a node action), git, curl (registry manifest probe), iproute2 (dind gateway), docker-cli + buildx
+        run: apk add --no-cache nodejs git curl iproute2 docker-cli docker-cli-buildx
 
       - name: Checkout source
         uses: https://data.forgejo.org/actions/checkout@v4
@@ -113,8 +113,8 @@ jobs:
       SHA: ${{ github.sha }}
       DEPS_IMAGE: ${{ needs.deps.outputs.image }}
     steps:
-      - name: Prerequisites - git (checkout), iproute2 (dind gateway), docker-cli + buildx
-        run: apk add --no-cache git iproute2 docker-cli docker-cli-buildx
+      - name: Prerequisites - nodejs (actions/checkout@v4 is a node action), git, iproute2 (dind gateway), docker-cli + buildx
+        run: apk add --no-cache nodejs git iproute2 docker-cli docker-cli-buildx
 
       - name: Checkout source at tag
         uses: https://data.forgejo.org/actions/checkout@v4
