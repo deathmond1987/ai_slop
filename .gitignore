@@ -99,6 +99,7 @@ next-env.d.ts
 # desktop build artifacts
 /desktop/.build/
 /desktop/dist/
+/desktop/deps-stub/
 /desktop/src-tauri/target/
 /desktop/src-tauri/binaries/
 /desktop/src-tauri/gen/

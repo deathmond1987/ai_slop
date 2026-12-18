@@ -98,6 +98,74 @@ jobs:
           docker build -f Dockerfile.deps -t "$image" .
           docker push "$image"
 
+  # Пропечённые rust-образы (Dockerfile.deps.linux/.windows) для linux- и
+  # windows-билдеров: тулчейн + скомпилированное дерево зависимостей. Теги =
+  # deps-<platform>-<хеш от Cargo.lock + нормализованного Cargo.toml +
+  # генератора заглушки + Dockerfile.deps.*>, то есть меняются только вместе с
+  # графом зависимостей или версией тулчейна — обычный релиз (бамп версии)
+  # переиспользует запушенные образы, а пересозданный dind-демон не сбрасывает
+  # этот кеш. Билдеры подключают их через COPY --from (BuildKit).
+  # needs: checks — без зелёных проверок deps-образы не собираем.
+  desktop-deps:
+    needs: checks
+    runs-on: ubuntu-latest
+    container:
+      image: alpine:3.25
+    outputs:
+      linux_image: ${{ steps.meta.outputs.linux_image }}
+      windows_image: ${{ steps.meta.outputs.windows_image }}
+    steps:
+      - name: Prerequisites - bash (build-rust-deps.sh), nodejs (actions/checkout@v4 + content-hash.mjs), git, curl (registry manifest probe), iproute2 (dind gateway), docker-cli + buildx
+        run: apk add --no-cache bash nodejs git curl iproute2 docker-cli docker-cli-buildx
+
+      - name: Checkout source
+        uses: https://data.forgejo.org/actions/checkout@v4
+
+      - name: Compute rust-deps-<platform>-<hash> for both platforms and probe the registry for them
+        id: meta
+        run: |
+          set -eu
+          registry="${SERVER#*://}"; registry="${registry%/}"
+          owner=$(printf '%s' "${REPO%%/*}" | tr '[:upper:]' '[:lower:]')
+          token="${TOKEN:-$GITHUB_TOKEN}"
+          repo_path="$owner/steam-calendar-desktop-deps"
+          for plat in linux windows; do
+            hash=$(node desktop/scripts/content-hash.mjs rust "$plat")
+            code=$(curl -s -o /dev/null -w '%{http_code}' \
+              -u "$owner:$token" \
+              -H 'Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
+              "http://$registry/v2/$repo_path/manifests/deps-$plat-$hash")
+            {
+              echo "${plat}_image=$registry/$repo_path:deps-$plat-$hash"
+              if [ "$code" = "200" ]; then echo "${plat}_exists=true"; else echo "${plat}_exists=false"; fi
+            } >> "$GITHUB_OUTPUT"
+            echo "rust-deps $plat tag: deps-$plat-$hash, registry answer: $code"
+          done
+
+      - name: Build and push missing steam-calendar-desktop-deps images on dind (skipped when both tags already exist)
+        if: steps.meta.outputs.linux_exists != 'true' || steps.meta.outputs.windows_exists != 'true'
+        run: |
+          set -eu
+          registry="${SERVER#*://}"; registry="${registry%/}"
+          owner=$(printf '%s' "${REPO%%/*}" | tr '[:upper:]' '[:lower:]')
+          token="${TOKEN:-$GITHUB_TOKEN}"
+          gw="$(ip route show default | awk '{print $3; exit}')"
+          [ -n "$gw" ] || { echo "no default gateway detected"; exit 1; }
+          export DOCKER_HOST="tcp://${gw}:2375"
+          export DOCKER_BUILDKIT=1
+          docker info > /dev/null || { echo "cannot reach docker daemon at $DOCKER_HOST"; exit 1; }
+          mkdir -p ~/.docker
+          printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$registry" \
+            "$(printf '%s:%s' "$owner" "$token" | base64 | tr -d '\n')" > ~/.docker/config.json
+          if [ "${{ steps.meta.outputs.linux_exists }}" != "true" ]; then
+            IMAGE="${{ steps.meta.outputs.linux_image }}" bash desktop/scripts/build-rust-deps.sh linux
+            docker push "${{ steps.meta.outputs.linux_image }}"
+          fi
+          if [ "${{ steps.meta.outputs.windows_exists }}" != "true" ]; then
+            IMAGE="${{ steps.meta.outputs.windows_image }}" bash desktop/scripts/build-rust-deps.sh windows
+            docker push "${{ steps.meta.outputs.windows_image }}"
+          fi
+
   # Оба образа собираются в одном джобе: раннер один и однопоточный, а
   # повторная установка docker CLI в отдельном джобе — лишняя минута.
   # Многоразрядная сборка отброшена (как и в goSOPDS): раннер amd64.
@@ -174,17 +242,23 @@ jobs:
   # docker cp. Сборка здесь, а не в отдельном джобе, потому что артефакты
   # между джобами не передаются, а вложения прикрепляются к релизу.
   # Base-образ не кешируется в реестре: он содержит .next/standalone для
-  # sidecar, и хеш от локфайла дал бы устаревшую сборку приложения.
+  # sidecar, и хеш от локфайла дал бы устаревшую сборку приложения. Вместо
+  # этого он тегается src-<хеш содержимого контекста сборки> (content-hash.mjs)
+  # и переиспользуется только при байт-идентичном содержимом — так фиксится
+  # stale-баг, когда релиз переиспользовал base от старого тега. Тяжёлые rust-
+  # зависимости приходят из образов desktop-deps (RUST_DEPS_IMAGE_* ниже).
   # Повторный запуск обновляет существующий релиз и догружает только
   # отсутствующие вложения.
   release:
-    needs: [checks, docker]
+    needs: [checks, docker, desktop-deps]
     runs-on: ubuntu-latest
     container:
       image: node:26-alpine
     env:
       TAG: ${{ github.ref_name }}
       SHA: ${{ github.sha }}
+      RUST_DEPS_IMAGE_LINUX: ${{ needs.desktop-deps.outputs.linux_image }}
+      RUST_DEPS_IMAGE_WINDOWS: ${{ needs.desktop-deps.outputs.windows_image }}
     steps:
       - name: Prerequisites - bash (desktop/build.sh), git (checkout@v4 + changelog), findutils (find -printf in export scripts), docker-cli + buildx (dind), iproute2 (dind gateway)
         run: apk add --no-cache bash git findutils docker-cli docker-cli-buildx iproute2
@@ -197,11 +271,20 @@ jobs:
       - name: Build desktop packages on dind (linux deb/rpm/AppImage/arch + windows NSIS exe into out/)
         run: |
           set -eu
+          registry="${SERVER#*://}"; registry="${registry%/}"
+          owner=$(printf '%s' "${REPO%%/*}" | tr '[:upper:]' '[:lower:]')
+          token="${TOKEN:-$GITHUB_TOKEN}"
           gw="$(ip route show default | awk '{print $3; exit}')"
           [ -n "$gw" ] || { echo "no default gateway detected"; exit 1; }
           export DOCKER_HOST="tcp://${gw}:2375"
           export DOCKER_BUILDKIT=1
           docker info > /dev/null || { echo "cannot reach docker daemon at $DOCKER_HOST"; exit 1; }
+          # Auth for pulling the desktop-deps images from the registry (public
+          # repos allow anonymous pulls, but keep the credential in place so a
+          # future visibility change cannot break the release).
+          mkdir -p ~/.docker
+          printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$registry" \
+            "$(printf '%s:%s' "$owner" "$token" | base64 | tr -d '\n')" > ~/.docker/config.json
           STEAM_CALENDAR_VERSION="${TAG#v}" EXPORT_KIND=all VERIFY_ARCH=1 bash desktop/build.sh all
 
       - name: Create or update Forgejo release with changelog, container pulls and desktop package list; upload out/ as release assets

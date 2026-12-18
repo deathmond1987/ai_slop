@@ -1,4 +1,10 @@
 ARG BASE_IMAGE=steam-calendar-desktop-base:latest
+# Prebaked toolchain + dependency tree (Dockerfile.deps.linux); build scripts
+# pass the hash-tagged (CI: registry) image. COPY --from does not expand
+# variables, so the global ARG materializes the image as a stage via FROM.
+ARG RUST_DEPS_IMAGE
+
+FROM ${RUST_DEPS_IMAGE} AS rust-deps
 
 FROM ${BASE_IMAGE}
 
@@ -27,7 +33,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   zstd \
   && rm -rf /var/lib/apt/lists/*
 
-RUN curl --proto '=https' --tlsv1.2 https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal --default-toolchain stable
+# Toolchain (registry cache, rustup home) and the prebuilt release target from
+# the deps image. The paths match the deps image exactly, so cargo fingerprints
+# stay valid; .dockerignore keeps the worktree's src-tauri/target out of COPY.
+COPY --from=rust-deps /usr/local/cargo /usr/local/cargo
+COPY --from=rust-deps /usr/local/rustup /usr/local/rustup
+COPY --from=rust-deps /workspace/desktop/src-tauri/target /workspace/desktop/src-tauri/target
 
 COPY . .
 
@@ -39,8 +50,7 @@ RUN cd desktop/.build/app && \
   curl -fsS http://127.0.0.1:3721/api/health && \
   curl -fsS http://127.0.0.1:3721/ >/dev/null
 
-WORKDIR /workspace/desktop/src-tauri
-RUN cargo build
-
+# Compiles only the app crate (plus the tauri-build tree and anything whose
+# features differ from the deps image) and bundles deb/rpm/appimage.
 WORKDIR /workspace
 RUN npm run desktop:tauri:build:linux

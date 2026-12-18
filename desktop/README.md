@@ -16,9 +16,13 @@ The desktop app does not run Next.js inside the WebView. It starts a local Node.
 - `assets/app-icon.svg`: source desktop icon combining Steam-style circular geometry with a calendar page along the diagonal.
 - `web/index.html`: Tauri shell page that polls sidecar status and redirects to the local app.
 - `desktop/build.sh`: repository-root-invoked desktop entry point that runs the Linux and Windows packaging flows from these `desktop` components.
-- `Dockerfile.base`: shared desktop builder base image.
+- `Dockerfile.base`: shared desktop builder base image (npm ci + `next build` + icons). Tagged `steam-calendar-desktop-base:src-<content-hash>` so it is reused only when the build context is byte-identical.
 - `Dockerfile.linux`: validates and builds the Linux desktop packages with Tauri webkit/GTK dependencies.
 - `Dockerfile.windows`: cross-builds the Windows NSIS installer with `cargo-xwin` and NSIS.
+- `Dockerfile.deps.linux` / `Dockerfile.deps.windows`: prebaked rust images (pinned toolchain + compiled dependency tree, plus cargo-xwin and a warmed MSVC SDK cache on Windows), tagged `steam-calendar-desktop-deps:deps-<platform>-<hash>`. The linux/windows builders mount them via `COPY --from` so only the app crate recompiles.
+- `scripts/content-hash.mjs`: deterministic content hashes for the cache tags above (`base` = docker build context, mirroring `.dockerignore`; `rust <platform>` = Cargo.lock + version-normalized Cargo.toml + stub generator + deps Dockerfile).
+- `scripts/make-deps-stub.mjs`: generates `deps-stub/` (version-normalized manifest without build.rs) for the deps images.
+- `scripts/build-rust-deps.sh`: builds a deps image locally (CI's `desktop-deps` job does the same against the registry).
 
 ## Local Sidecar Validation
 
@@ -121,7 +125,7 @@ npm run build:linux
 
 This wrapper runs:
 
-1. `desktop/scripts/build-linux.sh`: builds `steam-calendar-linux-build:latest` from `desktop/Dockerfile.linux`.
+1. `desktop/scripts/build-linux.sh`: builds the content-hash-tagged base image if missing, ensures the rust deps image (`RUST_DEPS_IMAGE_LINUX` or a local `deps-linux-<hash>` build), then builds `steam-calendar-linux-build:latest` from `desktop/Dockerfile.linux`.
 2. `desktop/scripts/export-linux.sh`: copies normalized `.deb`, `.rpm` and AppImage artifacts from the build image into `out/linux`, then converts the exported `.deb` into an Arch Linux package using `archlinux:latest`.
 
 The expected artifacts are:
@@ -247,7 +251,7 @@ npm run build:windows
 
 This wrapper runs:
 
-1. `desktop/scripts/build-windows.sh`: builds `steam-calendar-windows-build:latest` from `desktop/Dockerfile.windows`.
+1. `desktop/scripts/build-windows.sh`: builds the content-hash-tagged base image if missing, ensures the rust deps image (`RUST_DEPS_IMAGE_WINDOWS` or a local `deps-windows-<hash>` build), then builds `steam-calendar-windows-build:latest` from `desktop/Dockerfile.windows`.
 2. `desktop/scripts/export-windows.sh`: copies the NSIS installer from the build image into `out/windows`.
 
 The expected artifact is:

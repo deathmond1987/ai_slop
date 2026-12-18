@@ -2,8 +2,14 @@ FROM node:26-bookworm
 
 WORKDIR /workspace
 
+# Split COPY: the npm ci layer keys off package.json/package-lock.json only,
+# so on a warm daemon it stays cached when just app code changed, even though
+# the src-<hash> tag (and therefore the image) is new. npm ci has no
+# postinstall/prepare scripts, so copying just the two files is safe.
+COPY package.json package-lock.json ./
+RUN npm ci
+
 COPY . .
 
-RUN npm ci
 RUN npm run build
 RUN node desktop/scripts/gen-icons.mjs
