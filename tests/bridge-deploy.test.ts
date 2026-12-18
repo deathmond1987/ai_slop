@@ -1,17 +1,13 @@
 import "./register-test-resolver.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
 
 const {
   DEFAULT_BRIDGE_IMAGE_REPO,
   DEFAULT_REMOTE_DIR,
   buildRemoteCompose,
   buildRemoteCaddyfile,
-  buildRemoteSourceCompose,
   deployBridge,
   disconnectBridge,
   formatHostKeyFingerprint,
@@ -22,7 +18,6 @@ const {
   normalizeSshHost,
   normalizeSshPort,
   normalizeSshUser,
-  readBridgeSourceFiles,
   sanitizeRemoteDetail,
 } = await import("../lib/bridge-deploy.ts");
 
@@ -46,11 +41,8 @@ interface FakeSessionOptions {
   composePlugin?: boolean;
   composeLegacy?: boolean;
   mkdirCode?: number;
-  rmCode?: number;
   pullCode?: number;
   pullStderr?: string;
-  buildCode?: number;
-  buildStderr?: string;
   upCode?: number;
   upStderr?: string;
   downCode?: number;
@@ -73,20 +65,10 @@ function makeFakeSession(options: FakeSessionOptions = {}) {
           ? { code: 0, stdout: "docker-compose version 1.29.2", stderr: "" }
           : { code: 1, stdout: "", stderr: "docker-compose: not found" };
       }
-      if (command.startsWith("rm -rf") && options.rmCode !== undefined) {
-        return { code: options.rmCode, stdout: "", stderr: "rm failed" };
-      }
       if (command.includes("mkdir -p")) {
         const mkdirPart = command.slice(command.indexOf("mkdir -p"));
         for (const match of mkdirPart.matchAll(/'([^']+)'/g)) dirs.add(match[1]);
         return { code: options.mkdirCode ?? 0, stdout: "", stderr: "" };
-      }
-      if (command.includes(" build")) {
-        return {
-          code: options.buildCode ?? 0,
-          stdout: "",
-          stderr: options.buildStderr ?? "",
-        };
       }
       if (command.includes(" pull")) {
         return { code: options.pullCode ?? 0, stdout: "", stderr: options.pullStderr ?? "" };
@@ -108,23 +90,6 @@ function makeFakeSession(options: FakeSessionOptions = {}) {
     async end() {},
   };
   return { session, commands, files };
-}
-
-async function makeSourceFixture(): Promise<string> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "bridge-src-"));
-  await mkdir(path.join(dir, "lib"), { recursive: true });
-  await writeFile(path.join(dir, "Dockerfile"), "FROM node:26-alpine\n");
-  await writeFile(
-    path.join(dir, "package.json"),
-    '{"name":"steam-calendar-bridge","version":"1.2.18"}\n'
-  );
-  await writeFile(path.join(dir, "server.mjs"), "console.log('bridge');\n");
-  await writeFile(path.join(dir, "lib", "handler.mjs"), "export function handle() {}\n");
-  return dir;
-}
-
-async function makeEmptyDir(): Promise<string> {
-  return mkdtemp(path.join(os.tmpdir(), "bridge-empty-"));
 }
 
 function makeConnector(
@@ -257,28 +222,6 @@ test("registry compose never overrides the embedded bridge version", () => {
   assert.ok(!compose.includes("BRIDGE_VERSION"));
 });
 
-test("source compose builds ./src and stamps the bridge version", () => {
-  const compose = buildRemoteSourceCompose({
-    imageRef: "steam-calendar-bridge:local-1.2.18",
-    ingestKey: "abc123",
-    domain: "bridge.example.com",
-    version: "1.2.18",
-  });
-  assert.ok(compose.includes("build:"));
-  assert.ok(compose.includes("context: ./src"));
-  assert.ok(compose.includes(`BRIDGE_VERSION: "1.2.18"`));
-  assert.ok(compose.includes(`image: "steam-calendar-bridge:local-1.2.18"`));
-  assert.ok(compose.includes("healthcheck"));
-  assert.ok(compose.includes('caddy:2-alpine'));
-
-  const unversioned = buildRemoteSourceCompose({
-    imageRef: "steam-calendar-bridge:local",
-    ingestKey: "abc123",
-    domain: "bridge.example.com",
-  });
-  assert.ok(!unversioned.includes("BRIDGE_VERSION"));
-});
-
 test("caddyfile template proxies to the bridge container", () => {
   const caddyfile = buildRemoteCaddyfile("bridge.example.com");
   assert.ok(caddyfile.startsWith("bridge.example.com {"));
@@ -306,8 +249,6 @@ test("deploy happy path writes files, pulls, starts and health-checks", async ()
   assert.equal(outcome.imageRepo, DEFAULT_BRIDGE_IMAGE_REPO);
   assert.match(outcome.ingestKey, /^[A-Za-z0-9_-]{32}$/);
   assert.equal(outcome.hostKeyFingerprint, "SHA256:fakefingerprint");
-  assert.equal(outcome.mode, "auto");
-  assert.equal(outcome.effectiveMode, "registry");
   assert.equal(outcome.bridgeVersion, "1.2.18");
   assert.deepEqual(healthUrls, ["https://bridge.example.duckdns.org/healthz"]);
 
@@ -353,32 +294,26 @@ test("deploy logs each step without leaking secrets", async () => {
   assert.ok(!lines.some((line) => line.includes("BEGIN OPENSSH PRIVATE KEY")));
 });
 
-test("deploy logs registry pull failures and falls back to local sources", async () => {
-  const sourceDir = await makeSourceFixture();
+test("deploy reports a sanitized registry pull failure", async () => {
   const fake = makeFakeSession({
     pullCode: 1,
-    pullStderr: "denied: requested access to the resource is denied",
+    pullStderr: "\u001b[31mdenied: requested access\u001b[0m\nfor ghcr.io",
   });
   const lines: string[] = [];
-  const outcome = await deployBridge(
-    { ...BASE_CONFIG, bridgeSourceDir: sourceDir },
-    {
-      connect: makeConnector(fake).connect,
-      ...HEALTHY_DEPS,
-      onLog: (message: string) => {
-        lines.push(message);
-      },
-    }
-  );
+  const outcome = await deployBridge(BASE_CONFIG, {
+    connect: makeConnector(fake).connect,
+    ...HEALTHY_DEPS,
+    onLog: (message: string) => {
+      lines.push(message);
+    },
+  });
 
-  assert.equal(outcome.ok, true);
-  if (!outcome.ok) return;
-  assert.equal(outcome.effectiveMode, "source");
+  assert.equal(outcome.ok, false);
+  if (outcome.ok) return;
+  assert.equal(outcome.code, "pull");
+  assert.equal(outcome.detail, "denied: requested access for ghcr.io");
   assert.ok(lines.some((line) => line.startsWith("registry pull failed")));
-  assert.ok(lines.includes("! exit 1: denied: requested access to the resource is denied"));
-  assert.ok(lines.includes("falling back to a local source build"));
-  assert.ok(fake.commands.some((command) => command.includes("docker compose build")));
-  await rm(sourceDir, { recursive: true, force: true });
+  assert.ok(!fake.commands.some((command) => command.includes(" up -d")));
 });
 
 test("disconnect logs remote steps", async () => {
@@ -487,7 +422,7 @@ test("deploy falls back to docker-compose when the plugin is absent", async () =
   assert.ok(fake.commands.some((command) => command.includes("docker-compose up -d")));
 });
 
-test("deploy surfaces sanitized up, mkdir and source failures", async () => {
+test("deploy surfaces sanitized up and mkdir failures", async () => {
   const upFake = makeFakeSession({ upCode: 1, upStderr: "port is already allocated" });
   const upOutcome = await deployBridge(BASE_CONFIG, {
     connect: makeConnector(upFake).connect,
@@ -506,28 +441,6 @@ test("deploy surfaces sanitized up, mkdir and source failures", async () => {
   assert.equal(mkdirOutcome.ok, false);
   if (mkdirOutcome.ok) return;
   assert.equal(mkdirOutcome.code, "remote");
-
-  const emptyDir = await makeEmptyDir();
-  const pullFake = makeFakeSession({
-    pullCode: 1,
-    pullStderr: "\u001b[31mpull access denied\u001b[0m\nfor ghcr.io",
-  });
-  const lines: string[] = [];
-  const pullOutcome = await deployBridge(
-    { ...BASE_CONFIG, bridgeSourceDir: emptyDir },
-    {
-      connect: makeConnector(pullFake).connect,
-      ...HEALTHY_DEPS,
-      onLog: (message: string) => {
-        lines.push(message);
-      },
-    }
-  );
-  assert.equal(pullOutcome.ok, false);
-  if (pullOutcome.ok) return;
-  assert.equal(pullOutcome.code, "source_missing");
-  assert.ok(lines.includes("registry pull failed: pull access denied for ghcr.io"));
-  await rm(emptyDir, { recursive: true, force: true });
 });
 
 test("deploy reports health failure after exhausting retries", async () => {
@@ -547,131 +460,6 @@ test("deploy reports health failure after exhausting retries", async () => {
   assert.equal(outcome.code, "health");
   assert.ok(outcome.detail?.includes("/healthz"));
   assert.deepEqual(sleeps, [250, 250]);
-});
-
-test("readBridgeSourceFiles collects the deployable bridge tree", async () => {
-  const sourceDir = await makeSourceFixture();
-  const files = await readBridgeSourceFiles(sourceDir);
-  const relPaths = files.map((file) => file.relPath);
-  assert.deepEqual(relPaths, ["Dockerfile", "package.json", "server.mjs", "lib/handler.mjs"]);
-  assert.ok(files.every((file) => file.content.length > 0));
-  await rm(sourceDir, { recursive: true, force: true });
-});
-
-test("deploy in source mode uploads sources and builds on the remote host", async () => {
-  const sourceDir = await makeSourceFixture();
-  const fake = makeFakeSession();
-  const outcome = await deployBridge(
-    { ...BASE_CONFIG, mode: "source", expectedVersion: "1.2.18", bridgeSourceDir: sourceDir },
-    { connect: makeConnector(fake).connect, ...HEALTHY_DEPS }
-  );
-
-  assert.equal(outcome.ok, true);
-  if (!outcome.ok) return;
-  assert.equal(outcome.mode, "source");
-  assert.equal(outcome.effectiveMode, "source");
-  assert.equal(outcome.bridgeVersion, "1.2.18");
-
-  assert.ok(fake.files.has(`${DEFAULT_REMOTE_DIR}/src/Dockerfile`));
-  assert.ok(fake.files.has(`${DEFAULT_REMOTE_DIR}/src/package.json`));
-  assert.ok(fake.files.has(`${DEFAULT_REMOTE_DIR}/src/server.mjs`));
-  assert.ok(fake.files.has(`${DEFAULT_REMOTE_DIR}/src/lib/handler.mjs`));
-  const compose = fake.files.get(`${DEFAULT_REMOTE_DIR}/compose.yml`) ?? "";
-  assert.ok(compose.includes("context: ./src"));
-  assert.ok(compose.includes(`BRIDGE_VERSION: "1.2.18"`));
-  assert.ok(compose.includes("steam-calendar-bridge:local-1.2.18"));
-  assert.ok(fake.commands.some((command) => command.startsWith(`rm -rf '${DEFAULT_REMOTE_DIR}/src'`)));
-  assert.ok(
-    fake.commands.some((command) =>
-      command.includes(`mkdir -p '${DEFAULT_REMOTE_DIR}/src' '${DEFAULT_REMOTE_DIR}/src/lib'`)
-    )
-  );
-  assert.ok(fake.commands.some((command) => command.includes("docker compose build")));
-  assert.ok(!fake.commands.some((command) => command.includes(" pull")));
-  await rm(sourceDir, { recursive: true, force: true });
-});
-
-test("deploy reports remote build failures", async () => {
-  const sourceDir = await makeSourceFixture();
-  const fake = makeFakeSession({
-    buildCode: 1,
-    buildStderr: "\u001b[31mERROR: failed to solve\u001b[0m\nprocess exited",
-  });
-  const outcome = await deployBridge(
-    { ...BASE_CONFIG, mode: "source", bridgeSourceDir: sourceDir },
-    { connect: makeConnector(fake).connect, ...HEALTHY_DEPS }
-  );
-  assert.equal(outcome.ok, false);
-  if (outcome.ok) return;
-  assert.equal(outcome.code, "build");
-  assert.equal(outcome.detail, "ERROR: failed to solve process exited");
-  await rm(sourceDir, { recursive: true, force: true });
-});
-
-test("auto mode rebuilds from local sources when the registry image is outdated", async () => {
-  const sourceDir = await makeSourceFixture();
-  const fake = makeFakeSession();
-  const lines: string[] = [];
-  let healthCalls = 0;
-  const outcome = await deployBridge(
-    { ...BASE_CONFIG, expectedVersion: "1.2.18", bridgeSourceDir: sourceDir },
-    {
-      connect: makeConnector(fake).connect,
-      checkHealth: async () => {
-        healthCalls += 1;
-        return healthCalls === 1
-          ? { ok: true, version: "1.0.0" }
-          : { ok: true, version: "1.2.18" };
-      },
-      sleep: async () => {},
-      onLog: (message: string) => {
-        lines.push(message);
-      },
-    }
-  );
-
-  assert.equal(outcome.ok, true);
-  if (!outcome.ok) return;
-  assert.equal(outcome.mode, "auto");
-  assert.equal(outcome.effectiveMode, "source");
-  assert.equal(outcome.bridgeVersion, "1.2.18");
-  assert.ok(lines.includes("bridge version 1.0.0 is older than the app version 1.2.18"));
-  assert.ok(lines.includes("rebuilding the bridge from local sources"));
-  assert.ok(fake.commands.some((command) => command.includes("docker compose build")));
-  await rm(sourceDir, { recursive: true, force: true });
-});
-
-test("auto mode keeps the registry image when its version is current", async () => {
-  const fake = makeFakeSession();
-  const outcome = await deployBridge(
-    { ...BASE_CONFIG, expectedVersion: "1.2.18" },
-    {
-      connect: makeConnector(fake).connect,
-      checkHealth: async () => ({ ok: true, version: "1.2.18" }),
-      sleep: async () => {},
-    }
-  );
-  assert.equal(outcome.ok, true);
-  if (!outcome.ok) return;
-  assert.equal(outcome.effectiveMode, "registry");
-  assert.equal(outcome.bridgeVersion, "1.2.18");
-  assert.ok(!fake.commands.some((command) => command.includes(" build")));
-});
-
-test("auto mode skips the staleness check for unversioned bridges", async () => {
-  const fake = makeFakeSession();
-  const outcome = await deployBridge(
-    { ...BASE_CONFIG, expectedVersion: "1.2.18" },
-    {
-      connect: makeConnector(fake).connect,
-      checkHealth: async () => ({ ok: true, version: "dev" }),
-      sleep: async () => {},
-    }
-  );
-  assert.equal(outcome.ok, true);
-  if (!outcome.ok) return;
-  assert.equal(outcome.effectiveMode, "registry");
-  assert.ok(!fake.commands.some((command) => command.includes(" build")));
 });
 
 test("disconnect stops the stack and reports errors", async () => {
@@ -798,8 +586,6 @@ test("bridge UI and actions are wired together", () => {
   assert.ok(deployFormSource.includes('name="sshPort"'));
   assert.ok(deployFormSource.includes('name="sshKey"'));
   assert.ok(deployFormSource.includes('name="remoteDir"'));
-  assert.ok(deployFormSource.includes('name="localBuild"'));
-  assert.ok(actionsFormsSource.includes('name="localBuild"'));
   assert.ok(!deployFormSource.includes("localBuildHelp"));
   assert.ok(!actionsFormsSource.includes("localBuildHelp"));
   assert.ok(!menuSource.includes("localBuildHelp"));
@@ -830,8 +616,6 @@ test("bridge UI and actions are wired together", () => {
   assert.ok(actionsSource.includes("pushCalendarSnapshot"));
   assert.ok(actionsSource.includes("activeDeploys"));
   assert.ok(actionsSource.includes("deploy_in_progress"));
-  assert.ok(actionsSource.includes("getAppVersion"));
-  assert.ok(actionsSource.includes("localBuild"));
 
   assert.ok(feedActionsSource.includes("notifyBridgeRevocation"));
   assert.ok(feedActionsSource.includes("pushCalendarSnapshot"));

@@ -26,7 +26,6 @@ import { monthFromFormData, sideFromFormData, viewFromFormData } from "@/lib/dis
 import { processSingleton } from "@/lib/process-singleton";
 import { runWithProxyContext } from "@/lib/proxy";
 import { requireSteamSession } from "@/lib/session";
-import { getAppVersion } from "@/lib/app-version";
 
 function redirectBridge(status: string, formData?: FormData): never {
   const params = new URLSearchParams({ bridge: status });
@@ -95,7 +94,6 @@ async function runDeployBridgeAction(
   const sshPort = normalizeSshPort(stringField(formData, "sshPort")) ?? 22;
   const sshKey = String(stringField(formData, "sshKey") ?? "").trim();
   const remoteDir = normalizeRemoteDir(stringField(formData, "remoteDir"));
-  const localBuild = stringField(formData, "localBuild") === "1";
   const logger = createBridgeLogger(steamId);
 
   if (!domain || !sshHost || !sshUser || !remoteDir || !sshKey) {
@@ -116,8 +114,6 @@ async function runDeployBridgeAction(
         sshKey,
         remoteDir,
         expectedHostKeyFingerprint: existing?.hostKeyFingerprint,
-        mode: localBuild ? "source" : "auto",
-        expectedVersion: getAppVersion(),
       },
       { onLog: logger.onLog }
     )
@@ -208,7 +204,6 @@ async function runRedeployBridgeAction(
     redirectBridge("not_configured", formData);
   }
 
-  const localBuild = stringField(formData, "localBuild") === "1";
   const outcome = await runWithProxyContext(proxyUrl, () =>
     deployBridge(
       {
@@ -221,8 +216,6 @@ async function runRedeployBridgeAction(
         imageTag: deployment.imageTag,
         ingestKey: deployment.ingestKey,
         expectedHostKeyFingerprint: deployment.hostKeyFingerprint,
-        mode: localBuild ? "source" : "auto",
-        expectedVersion: getAppVersion(),
       },
       { onLog: logger.onLog }
     )

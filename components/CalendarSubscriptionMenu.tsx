@@ -22,8 +22,6 @@ const BRIDGE_ERROR_STATUSES = new Set([
   "host_key",
   "compose_missing",
   "pull",
-  "build",
-  "source_missing",
   "up",
   "health",
   "remote",
@@ -155,7 +153,6 @@ export async function CalendarSubscriptionMenu({
         sshKey: t("calendar.bridge.deploy.sshKey"),
         sshKeyPlaceholder: t("calendar.bridge.deploy.sshKeyPlaceholder"),
         remoteDir: t("calendar.bridge.deploy.remoteDir"),
-        localBuild: t("calendar.bridge.deploy.localBuild"),
         submit: t("calendar.bridge.deploy.submit"),
         pending: t("calendar.bridge.deploy.pending"),
       }}
