@@ -33,7 +33,16 @@ test("H-02: an SFTP write failure rejects instead of resolving", () => {
 
 test("H-02: the successful write path still chmods and resolves", () => {
   // Side effect: normal writes keep their permissions and resolve.
-  assert.ok(source.includes("sftp.chmod(remotePath, mode, () => resolve());"));
+  assert.ok(source.includes("sftp.chmod(remotePath, mode, () => {"));
+  assert.ok(/sftp\.destroy\(\);\s*resolve\(\);/.test(source));
+});
+
+test("H-03: every SFTP write destroys its channel", () => {
+  // sshd counts every open SFTP session channel against MaxSessions
+  // (default 10). A source deploy uploads 11 files, so leaking one channel
+  // per write made the 11th open fail with "(SSH) Channel open failure".
+  const destroys = (source.match(/sftp\.destroy\(\)/g) ?? []).length;
+  assert.equal(destroys, 2, "writeFile must destroy the channel on both the success and the write-error path");
 });
 
 const BASE_CONFIG = {
