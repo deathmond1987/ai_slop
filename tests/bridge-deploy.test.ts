@@ -58,6 +58,7 @@ interface FakeSessionOptions {
 
 function makeFakeSession(options: FakeSessionOptions = {}) {
   const files = new Map<string, string>();
+  const dirs = new Set<string>();
   const commands: string[] = [];
   const session = {
     async exec(command: string) {
@@ -72,14 +73,12 @@ function makeFakeSession(options: FakeSessionOptions = {}) {
           ? { code: 0, stdout: "docker-compose version 1.29.2", stderr: "" }
           : { code: 1, stdout: "", stderr: "docker-compose: not found" };
       }
-      if (command.startsWith("rm -rf")) {
-        return {
-          code: options.rmCode ?? 0,
-          stdout: "",
-          stderr: options.rmCode !== undefined ? "rm failed" : "",
-        };
+      if (command.startsWith("rm -rf") && options.rmCode !== undefined) {
+        return { code: options.rmCode, stdout: "", stderr: "rm failed" };
       }
-      if (command.startsWith("mkdir")) {
+      if (command.includes("mkdir -p")) {
+        const mkdirPart = command.slice(command.indexOf("mkdir -p"));
+        for (const match of mkdirPart.matchAll(/'([^']+)'/g)) dirs.add(match[1]);
         return { code: options.mkdirCode ?? 0, stdout: "", stderr: "" };
       }
       if (command.includes(" build")) {
@@ -101,6 +100,9 @@ function makeFakeSession(options: FakeSessionOptions = {}) {
       return { code: 1, stdout: "", stderr: `unexpected command: ${command}` };
     },
     async writeFile(remotePath: string, content: string) {
+      // Real SFTP writes fail when the parent directory does not exist.
+      const parent = remotePath.slice(0, remotePath.lastIndexOf("/"));
+      if (parent && !dirs.has(parent)) throw new Error("No such file");
       files.set(remotePath, content);
     },
     async end() {},
@@ -579,6 +581,11 @@ test("deploy in source mode uploads sources and builds on the remote host", asyn
   assert.ok(compose.includes(`BRIDGE_VERSION: "1.2.18"`));
   assert.ok(compose.includes("steam-calendar-bridge:local-1.2.18"));
   assert.ok(fake.commands.some((command) => command.startsWith(`rm -rf '${DEFAULT_REMOTE_DIR}/src'`)));
+  assert.ok(
+    fake.commands.some((command) =>
+      command.includes(`mkdir -p '${DEFAULT_REMOTE_DIR}/src' '${DEFAULT_REMOTE_DIR}/src/lib'`)
+    )
+  );
   assert.ok(fake.commands.some((command) => command.includes("docker compose build")));
   assert.ok(!fake.commands.some((command) => command.includes(" pull")));
   await rm(sourceDir, { recursive: true, force: true });

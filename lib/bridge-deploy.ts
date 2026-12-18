@@ -632,7 +632,19 @@ export async function deployBridge(
       const srcDir = `${remoteDir}/${SOURCE_SUBDIR}`;
       emit(`source: local build ${localImageRef} from ${sourceFiles.length} files`);
 
-      const prep = await logged.exec(`rm -rf '${srcDir}' && mkdir -p '${srcDir}'`);
+      // SFTP writes do not create parent directories, so every subdirectory
+      // implied by the source tree (e.g. `lib/`) must exist before uploading.
+      const sourceSubDirs = Array.from(
+        new Set(
+          sourceFiles
+            .map((file) => path.posix.dirname(file.relPath))
+            .filter((dir) => dir && dir !== ".")
+        )
+      ).sort();
+      const prepDirs = [srcDir, ...sourceSubDirs.map((dir) => `${srcDir}/${dir}`)];
+      const prep = await logged.exec(
+        `rm -rf '${srcDir}' && mkdir -p ${prepDirs.map((dir) => `'${dir}'`).join(" ")}`
+      );
       if (prep.code !== 0) {
         return { ok: false, code: "remote", detail: sanitizeRemoteDetail(prep.stderr || prep.stdout) };
       }
