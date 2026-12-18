@@ -239,7 +239,9 @@ jobs:
 
   desktop:
     name: Build ${{ matrix.platform }} desktop packages
-    needs: [preflight, checks]
+    # Container images are the priority: the Tauri build starts only after
+    # both container images are published (parity with the Forgejo workflow).
+    needs: [preflight, checks, docker, docker-bridge]
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     strategy:
