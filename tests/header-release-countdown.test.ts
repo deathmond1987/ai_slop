@@ -48,8 +48,16 @@ test("NextReleaseCountdown ticks, marks approximate targets and names the game",
   assert.ok(countdownSource.includes("formatCountdownFull(parts, lang)"));
   // Approximate (18:00 fallback) targets are prefixed with ~.
   assert.ok(countdownSource.includes('candidate.approximate ? "~" : ""'));
-  // The game name and release date live in the tooltip only.
-  assert.ok(countdownSource.includes("title={`${candidate.name} — ${candidate.releaseDate}`}"));
+  // Hovering opens a popover card with the header image, name and date; the
+  // old text tooltip is gone.
+  assert.ok(!countdownSource.includes("title="));
+  assert.ok(countdownSource.includes("release-countdown-popover"));
+  assert.ok(countdownSource.includes("candidate.headerImage"));
+  assert.ok(countdownSource.includes("proxyImageUrl(candidate.headerImage)"));
+  assert.ok(countdownSource.includes("release-countdown-popover-name"));
+  assert.ok(countdownSource.includes("release-countdown-popover-date"));
+  // The countdown text keeps the muted mono styling inside the popover host.
+  assert.ok(countdownSource.includes("opacity-80 font-mono tabular-nums"));
   // Rolls over to the next candidate once a release passes; nothing on the server.
   assert.ok(countdownSource.includes("candidates.find((item) => item.targetTs > nowSeconds)"));
   assert.ok(countdownSource.includes("const serverSnapshot = () => null;"));

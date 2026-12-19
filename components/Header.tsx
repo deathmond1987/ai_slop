@@ -64,7 +64,7 @@ export function Header({
           candidates={releaseCandidates ?? []}
           tz={tz}
           lang={lang}
-          className="hidden font-mono tabular-nums opacity-80 md:absolute md:left-1/2 md:top-1/2 md:inline-flex md:-translate-x-1/2 md:-translate-y-1/2"
+          className="hidden md:absolute md:left-1/2 md:top-1/2 md:inline-flex md:-translate-x-1/2 md:-translate-y-1/2"
         />
         <WishlistPriceCounter
           key={counterKey}

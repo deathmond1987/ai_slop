@@ -320,6 +320,8 @@ export function epochFromWallClock(date: string, time: string, tz: TzSpec): numb
 export interface ReleaseCountdownCandidate {
   appid: number;
   name: string;
+  /** Steam header image URL for the hover card under the header countdown. */
+  headerImage?: string;
   releaseDate: string;
   targetTs: number;
   /** True when the exact release moment is unknown and 18:00 local time is the target. */
@@ -362,6 +364,7 @@ export function nextReleaseCandidates(
     candidates.push({
       appid: game.appid,
       name: game.name,
+      headerImage: game.headerImage,
       releaseDate: game.releaseDate,
       targetTs,
       approximate,

@@ -350,6 +350,7 @@ test("nextReleaseCandidates picks the nearest exact-date releases", () => {
       dateSource: "steam",
       releaseDate: "2027-02-01",
       releaseTs: Math.floor(Date.parse("2027-02-01T05:00:00.000Z") / 1000),
+      headerImage: "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/header.jpg",
     }),
     game({ appid: 2, name: "NoTs", dateSource: "steam", releaseDate: "2027-01-20" }),
     game({ appid: 3, name: "Manual", dateSource: "manual", releaseDate: "2027-01-15" }),
@@ -374,6 +375,13 @@ test("nextReleaseCandidates picks the nearest exact-date releases", () => {
   // Approximate targets land on 18:00 in the user's zone.
   assert.equal(candidates[0].targetTs, epochFromWallClock("2027-01-15", "18:00", almaty));
   assert.equal(candidates[1].targetTs, epochFromWallClock("2027-01-20", "18:00", almaty));
+  // The header image passes through for the hover card; games without one
+  // leave it undefined so the popover falls back to text only.
+  assert.equal(
+    candidates[2].headerImage,
+    "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/header.jpg"
+  );
+  assert.equal(candidates[0].headerImage, undefined);
   // The limit caps the result count.
   assert.deepEqual(nextReleaseCandidates(games, almaty, nowTs, 2).map((c) => c.appid), [3, 2]);
 });

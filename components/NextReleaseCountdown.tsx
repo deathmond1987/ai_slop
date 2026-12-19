@@ -1,6 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import Image from "next/image";
+import { proxyImageUrl } from "@/lib/image-url";
 import {
   countdownPartsFull,
   formatCountdownFull,
@@ -15,7 +17,9 @@ const serverSnapshot = () => null;
 /**
  * Header countdown to the nearest upcoming release with an exact date. Ticks
  * every second and rolls over to the next candidate once a release passes;
- * renders nothing on the server or when no future release is left.
+ * renders nothing on the server or when no future release is left. Hovering
+ * the counter opens a card below it with the game header image, name and
+ * release date (text-only when the game has no header image).
  */
 export function NextReleaseCountdown({
   candidates,
@@ -40,8 +44,24 @@ export function NextReleaseCountdown({
   if (!parts) return null;
   const text = `${candidate.approximate ? "~" : ""}${formatCountdownFull(parts, lang)}`;
   return (
-    <span className={className} title={`${candidate.name} — ${candidate.releaseDate}`}>
-      {text}
+    <span className={className ? `${className} release-countdown` : "release-countdown"}>
+      <span className="opacity-80 font-mono tabular-nums">{text}</span>
+      <span className="release-countdown-popover">
+        {candidate.headerImage ? (
+          <span className="release-countdown-popover-media">
+            <Image
+              src={proxyImageUrl(candidate.headerImage)}
+              alt=""
+              fill
+              unoptimized
+              sizes="300px"
+              style={{ objectFit: "cover" }}
+            />
+          </span>
+        ) : null}
+        <span className="release-countdown-popover-name">{candidate.name}</span>
+        <span className="release-countdown-popover-date">{candidate.releaseDate}</span>
+      </span>
     </span>
   );
 }
