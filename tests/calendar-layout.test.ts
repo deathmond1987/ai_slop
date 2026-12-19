@@ -292,3 +292,40 @@ test("out-of-month cards still affect calendar row weights", () => {
 
   assert.deepEqual(weights, [2, 1]);
 });
+
+// Проверка сжатия ячеек: кружок даты и пилюля «+N» обрезаются границей ячейки clip-обёртками,
+// карточка игры — overflow: hidden контент-обёртки (строка ячейки minmax(0, 1fr)),
+// а дропдаун скрытых игр остаётся вне clip-обёрток и висит поверх соседних ячеек.
+test("calendar day date, +N pill and game cards are clipped at the cell boundary when the cell shrinks", () => {
+  const gridSource = readFileSync("components/CalendarGrid.tsx", "utf8");
+  const globalsSource = readFileSync("app/globals.css", "utf8");
+  const dateClipRule = globalsSource.match(/\.calendar-day-date-clip,\s*\.calendar-day-pill-clip\s*{[^}]*}/)?.[0] ?? "";
+  const dateClipZRule = globalsSource.match(/\.calendar-day-date-clip\s*{[^}]*}/)?.[0] ?? "";
+  const listRule = globalsSource.match(/\.calendar-day-hidden-list\s*{[^}]*}/)?.[0] ?? "";
+
+  // Обе clip-обёртки рисуются в JSX ячейки.
+  assert.match(gridSource, /className="calendar-day-date-clip"/);
+  assert.match(gridSource, /className="calendar-day-pill-clip"/);
+  // Дропдаун вынесен из <details>: рендерится после закрывающего тега clip-обёртки пилюли.
+  assert.match(gridSource, /<details className="calendar-day-hidden">\s*<summary/);
+  assert.match(gridSource, /<\/details>\s*<\/div>\s*<div className="calendar-day-hidden-list">/);
+  // Clip-обёртки: абсолютное перекрытие ячейки, обрезка и прозрачность для drag-n-drop.
+  assert.match(dateClipRule, /position: absolute;/);
+  assert.match(dateClipRule, /inset: 0;/);
+  assert.match(dateClipRule, /overflow: hidden;/);
+  assert.match(dateClipRule, /pointer-events: none;/);
+  assert.match(dateClipZRule, /z-index: 3;/);
+  assert.match(globalsSource, /\.calendar-day-pill-clip\s*{\s*z-index: 4;/);
+  // Дропдаун: скрыт по умолчанию, поверх соседних ячеек, открывается состоянием details.
+  assert.match(listRule, /display: none;/);
+  assert.match(listRule, /z-index: 5;/);
+  assert.match(globalsSource, /\.calendar-day-pill-clip:has\(details\[open\]\) ~ \.calendar-day-hidden-list\s*{[^}]*display: flex;[^}]*}/);
+  // Ячейка по-прежнему overflow: visible — дропдаун выходит за её пределы легально.
+  const dayCellRule = globalsSource.match(/\n\.calendar-day-cell\s*{[^}]*}/)?.[0] ?? "";
+  assert.match(dayCellRule, /overflow: visible;/);
+  // Карточка игры режется границей ячейки: строка ячейки minmax(0, 1fr) растягивает
+  // .calendar-day-content на всю высоту ячейки, overflow: hidden контента режет переполнение.
+  assert.match(dayCellRule, /grid-template-rows: minmax\(0, 1fr\);/);
+  const contentRule = globalsSource.match(/\n\.calendar-day-content\s*{[^}]*}/)?.[0] ?? "";
+  assert.match(contentRule, /overflow: hidden;/);
+});
