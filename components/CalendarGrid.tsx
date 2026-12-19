@@ -136,14 +136,22 @@ export function CalendarGrid({
                             />
                           ))}
                         </div>
-                        <div className="calendar-day-date">
-                          <div className="font-medium leading-none">{cell.day}</div>
+                        {/* Clip-обёртка обрезает кружок даты границей ячейки при вертикальном сжатии. */}
+                        <div className="calendar-day-date-clip">
+                          <div className="calendar-day-date">
+                            <div className="font-medium leading-none">{cell.day}</div>
+                          </div>
                         </div>
                         {hiddenCount > 0 && (
-                          <details className="calendar-day-hidden">
-                            <summary className="cursor-pointer select-none leading-none">
-                              {formatTemplate(t("calendar.more"), { count: hiddenCount })}
-                            </summary>
+                          <>
+                            {/* Пилюля «+N» клипается отдельно; дропдаун живёт вне clip-обёртки и висит поверх соседних ячеек. */}
+                            <div className="calendar-day-pill-clip">
+                              <details className="calendar-day-hidden">
+                                <summary className="cursor-pointer select-none leading-none">
+                                  {formatTemplate(t("calendar.more"), { count: hiddenCount })}
+                                </summary>
+                              </details>
+                            </div>
                             <div className="calendar-day-hidden-list">
                               {hiddenGames.map((game) => (
                                 <GameCard
@@ -156,7 +164,7 @@ export function CalendarGrid({
                                 />
                               ))}
                             </div>
-                          </details>
+                          </>
                         )}
                       </DayDropZone>
                     );

@@ -1112,6 +1112,28 @@ body:has(.calendar-bg-layer) .calendar-week-row:not(:last-child) .calendar-day-c
   white-space: nowrap;
 }
 
+/* Clip-обёртки режут кружок даты и пилюлю «+N» границей ячейки при вертикальном сжатии;
+   pointer-events: none, чтобы drag-n-drop на ячейку проходил сквозь них. */
+.calendar-day-date-clip,
+.calendar-day-pill-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.calendar-day-date-clip {
+  z-index: 3;
+}
+
+.calendar-day-pill-clip {
+  z-index: 4;
+}
+
+.calendar-day-pill-clip details {
+  pointer-events: auto;
+}
+
 .calendar-day-date {
   position: absolute;
   top: calc(0.2rem * var(--ui-scale));
@@ -1167,11 +1189,14 @@ body:has(.calendar-bg-layer) .calendar-week-row:not(:last-child) .calendar-day-c
   background: rgb(0 0 0 / 0.85);
 }
 
+/* Дропдаун скрытых игр — сосед пилюли, а не её потомок: clip-обёртка пилюли его не режет.
+   Открывается через :has(details[open]) и висит поверх ячеек ниже (z-index 5). */
 .calendar-day-hidden-list {
   position: absolute;
-  top: calc(100% + 0.25rem);
-  right: 0;
-  display: flex;
+  top: calc(1.6rem * var(--ui-scale));
+  right: calc(0.2rem * var(--ui-scale));
+  z-index: 5;
+  display: none;
   min-width: calc(10rem * var(--ui-scale));
   max-width: calc(16rem * var(--ui-scale));
   max-height: calc(18rem * var(--ui-scale));
@@ -1185,16 +1210,20 @@ body:has(.calendar-bg-layer) .calendar-week-row:not(:last-child) .calendar-day-c
   overflow: auto;
 }
 
-.calendar-day-hidden .compact-game-card {
+.calendar-day-pill-clip:has(details[open]) ~ .calendar-day-hidden-list {
+  display: flex;
+}
+
+.calendar-day-hidden-list .compact-game-card {
   min-height: 0;
   height: auto;
 }
 
-.calendar-day-hidden .compact-game-media {
+.calendar-day-hidden-list .compact-game-media {
   display: none;
 }
 
-.calendar-day-hidden .compact-game-info {
+.calendar-day-hidden-list .compact-game-info {
   padding: calc(0.25rem * var(--ui-scale));
   overflow: hidden;
 }
