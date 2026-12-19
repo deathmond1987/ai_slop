@@ -946,9 +946,12 @@ body:has(.onboarding-page) .settings-remove-btn {
   pointer-events: none;
 }
 
+/* z-index шапки выше .calendar-view-bar (z-10): попап меню пользователя и
+   hover-карточка счётчика релиза свисают из шапки в область view-бара и должны
+   рисоваться поверх кнопки календарной подписки. */
 header.app-shell {
   position: relative;
-  z-index: 10;
+  z-index: 20;
   background: var(--background);
 }
 
